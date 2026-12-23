@@ -1,0 +1,17 @@
+# Результаты сборки и служебные файлы Gradle
+.gradle/
+build/
+app/build/
+
+# Локальные настройки машины
+local.properties
+
+# Ключи подписи и пароли — в репозиторий не попадают
+*.jks
+*.keystore
+keystore.properties
+*.pass
+
+# Файлы Android Studio
+.idea/
+*.iml

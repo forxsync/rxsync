@@ -1,0 +1,1358 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingLeft="16dp"
+        android:paddingTop="10dp"
+        android:paddingRight="16dp"
+        android:paddingBottom="24dp">
+
+        <!-- Шапка: название слева, сохранение и меню справа -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/app_name"
+                android:textColor="@color/brand"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+
+            <FrameLayout
+                android:id="@+id/header_save"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginLeft="4dp"
+                android:background="@drawable/circle_run"
+                android:tag="themebg:circle_run">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="Сохранить"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_check"
+                    android:tint="@color/accent" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/header_close"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginLeft="6dp"
+                android:background="@drawable/circle_run"
+                android:tag="themebg:circle_run">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="Закрыть без сохранения"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_close"
+                    android:tint="@color/accent" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/header_menu"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginLeft="2dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:gravity="center"
+                android:text="⋮"
+                android:textColor="@color/accent"
+                android:textSize="24sp" />
+        </LinearLayout>
+
+        <Spinner
+            android:id="@+id/edit_direction"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <!-- Где находится сервер -->
+        <LinearLayout
+            android:id="@+id/block_where"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/label_where"
+                style="@style/FieldLabel"
+                android:text="Где находится сервер" />
+
+            <RadioGroup
+                android:id="@+id/edit_network_group"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <RadioButton
+                    android:id="@+id/net_lan"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Локальная сеть (LAN)" />
+
+                <RadioButton
+                    android:id="@+id/net_internet"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Интернет" />
+            </RadioGroup>
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/label_name"
+            style="@style/FieldLabel"
+            android:text="Название профиля" />
+
+        <TextView
+            android:id="@+id/link_name_prefix"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/lab_text_secondary"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
+        <EditText
+            android:id="@+id/edit_name"
+            style="@style/FieldInput"
+            android:inputType="text" />
+
+        <!-- Адрес сервера + поиск в сети -->
+        <LinearLayout
+            android:id="@+id/block_host"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/label_host"
+                style="@style/FieldLabel"
+                android:text="Адрес сервера" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="bottom"
+                android:orientation="horizontal">
+
+                <EditText
+                    android:id="@+id/edit_host"
+                    style="@style/FieldInput"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:inputType="textUri" />
+
+                <ImageView
+                    android:id="@+id/search_net"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginLeft="8dp"
+                    android:background="@drawable/circle_tool"
+                android:tag="themebg:circle_tool"
+                    android:contentDescription="Поиск в сети"
+                    android:padding="8dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_search"
+                    android:tint="@color/lab_text_secondary" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Тип доступа (обзор папок) -->
+        <LinearLayout
+            android:id="@+id/block_access"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/label_access"
+                style="@style/FieldLabel"
+                android:text="Тип доступа (обзор папок)" />
+
+            <Spinner
+                android:id="@+id/edit_access"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <TextView
+                android:id="@+id/access_ftp_note"
+                style="@style/SettingNote"
+                android:layout_marginLeft="0dp"
+                android:text="Обычный FTP передаёт логин и пароль открытым текстом. Для интернета выбирай FTPS или SFTP."
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <!-- Порт и логин FTP/FTPS, ниже пароль -->
+        <LinearLayout
+            android:id="@+id/block_ftp_auth"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/label_ftp_port"
+                        style="@style/FieldLabelCol"
+                        android:text="Порт" />
+
+                    <EditText
+                        android:id="@+id/edit_ftp_port"
+                        style="@style/FieldInput"
+                        android:inputType="number" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="12dp"
+                    android:layout_weight="2"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/label_ftp_user"
+                        style="@style/FieldLabelCol"
+                        android:text="Логин" />
+
+                    <EditText
+                        android:id="@+id/edit_ftp_user"
+                        style="@style/FieldInput"
+                        android:hint="Пусто — анонимно"
+                        android:inputType="text" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <Button
+            android:tag="themebg:theme_btn_bg"
+                android:id="@+id/ftp_port_default"
+                android:layout_width="match_parent"
+                android:layout_height="38dp"
+                android:layout_marginTop="6dp"
+                android:text="Порт по умолчанию"
+                android:textAllCaps="false"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/label_ftp_pass"
+                style="@style/FieldLabel"
+                android:text="Пароль" />
+
+            <EditText
+                android:id="@+id/edit_ftp_pass"
+                style="@style/FieldInput"
+                android:inputType="textPassword" />
+
+            <!-- Сертификат сервера FTPS: свёрнуто в спойлер -->
+            <LinearLayout
+                android:id="@+id/ftp_cert_spoiler"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:id="@+id/ftp_cert_header"
+                    style="@style/SpoilerHeader"
+                    android:layout_marginTop="0dp">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Сертификат сервера (FTPS)"
+                        android:textColor="@color/lab_text_secondary"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/ftp_cert_arrow"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="8dp"
+                        android:text="▸"
+                        android:textColor="@color/lab_text_secondary"
+                        android:textSize="14sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/ftp_cert_summary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:singleLine="true"
+                    android:textColor="@color/lab_text_secondary"
+                    android:textSize="12sp" />
+
+                <LinearLayout
+                    android:id="@+id/ftp_cert_body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        style="@style/SettingNote"
+                        android:layout_marginLeft="0dp"
+                        android:layout_marginTop="4dp"
+                        android:text="При первом подключении к FTPS-серверу Rxsync покажет отпечаток (SHA-256) его сертификата и спросит, доверять ли серверу. При следующих подключениях отпечаток сверяется с сохранённым: если сертификат сменится (сервер переустановлен или по тому же адресу другой сервер), обзор остановится с предупреждением, чтобы пароль не ушёл чужому серверу. Сброс доверия нужен, если сервер заменён осознанно: тогда отпечаток спросят заново при следующем подключении. При смене адреса или порта доверие сбрасывается само." />
+
+                    <TextView
+                        android:id="@+id/ftp_cert_state"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textColor="@color/lab_text_secondary"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/ftp_cert_reset"
+                        style="@style/SmallLink"
+                        android:layout_gravity="start"
+                        android:layout_marginLeft="0dp"
+                        android:paddingLeft="0dp"
+                        android:text="Сбросить доверие" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- SSH: SFTP-обзор -->
+        <LinearLayout
+            android:id="@+id/block_ssh"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/label_ssh_port"
+                        style="@style/FieldLabelCol"
+                        android:text="Порт (SSH)" />
+
+                    <EditText
+                        android:id="@+id/edit_ssh_port"
+                        style="@style/FieldInput"
+                        android:inputType="number" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="12dp"
+                    android:layout_weight="2"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/label_ssh_user"
+                        style="@style/FieldLabelCol"
+                        android:text="Логин (SSH)" />
+
+                    <EditText
+                        android:id="@+id/edit_ssh_user"
+                        style="@style/FieldInput"
+                        android:inputType="text" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <Button
+            android:tag="themebg:theme_btn_bg"
+                android:id="@+id/ssh_port_default"
+                android:layout_width="match_parent"
+                android:layout_height="38dp"
+                android:layout_marginTop="6dp"
+                android:text="Порт по умолчанию"
+                android:textAllCaps="false"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/label_ssh_auth"
+                style="@style/FieldLabel"
+                android:text="Способ входа (SSH)" />
+
+            <Spinner
+                android:id="@+id/edit_ssh_auth"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <!-- Вход по ключу -->
+            <LinearLayout
+                android:id="@+id/block_ssh_key"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/label_ssh_key"
+                    style="@style/FieldLabel"
+                    android:text="Ключ SSH" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/ssh_key_view"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:singleLine="true"
+                        android:text="Ключ не выбран"
+                        android:textColor="@color/lab_text_secondary"
+                        android:textSize="15sp" />
+
+                    <ImageView
+                        android:id="@+id/ssh_key_pick"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:layout_marginLeft="8dp"
+                        android:background="@drawable/circle_tool"
+                android:tag="themebg:circle_tool"
+                        android:contentDescription="Выбрать ключ SSH"
+                        android:padding="8dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_key"
+                        android:tint="@color/lab_text_secondary" />
+                </LinearLayout>
+
+                <!-- Парольная фраза ключа: спойлер в одну строку -->
+                <LinearLayout
+                    android:id="@+id/ssh_keypass_spoiler"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="vertical">
+
+                    <LinearLayout
+                        android:id="@+id/ssh_keypass_header"
+                        style="@style/SpoilerHeader"
+                        android:layout_marginTop="0dp">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Парольная фраза ключа"
+                            android:textColor="@color/lab_text_secondary"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/ssh_keypass_arrow"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginLeft="8dp"
+                            android:text="▸"
+                            android:textColor="@color/lab_text_secondary"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/ssh_keypass_summary"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:singleLine="true"
+                        android:textColor="@color/lab_text_secondary"
+                        android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:id="@+id/ssh_keypass_body"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <TextView
+                            style="@style/SettingNote"
+                            android:layout_marginLeft="0dp"
+                            android:layout_marginTop="4dp"
+                            android:text="Парольная фраза нужна, только если приватный ключ ею защищён — при импорте такого ключа Rxsync спросит её сам, а при создании нового ключ парольной фразой не защищается. Фраза хранится на устройстве в зашифрованном виде (ключом Android Keystore) и используется, чтобы открыть ключ при подключении. Если ключ без парольной фразы, поле оставь пустым." />
+
+                        <EditText
+                            android:id="@+id/edit_ssh_keypass"
+                            style="@style/FieldInput"
+                            android:inputType="textPassword" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Вход по паролю -->
+            <LinearLayout
+                android:id="@+id/block_ssh_pass"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/label_ssh_pass"
+                    style="@style/FieldLabel"
+                    android:text="Пароль (SSH)" />
+
+                <EditText
+                    android:id="@+id/edit_ssh_pass"
+                    style="@style/FieldInput"
+                    android:inputType="textPassword" />
+
+                <TextView
+                    android:id="@+id/ssh_pass_note"
+                    style="@style/SettingNote"
+                    android:text="Для доступа из интернета ключ безопаснее пароля."
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <!-- Доверие к ключу сервера: свёрнуто в спойлер -->
+            <LinearLayout
+                android:id="@+id/ssh_hostkey_spoiler"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:id="@+id/ssh_hostkey_header"
+                    style="@style/SpoilerHeader"
+                    android:layout_marginTop="0dp">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Ключ сервера (host key)"
+                        android:textColor="@color/lab_text_secondary"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/ssh_hostkey_arrow"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="8dp"
+                        android:text="▸"
+                        android:textColor="@color/lab_text_secondary"
+                        android:textSize="14sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/ssh_hostkey_summary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:singleLine="true"
+                    android:textColor="@color/lab_text_secondary"
+                    android:textSize="12sp" />
+
+                <LinearLayout
+                    android:id="@+id/ssh_hostkey_body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        style="@style/SettingNote"
+                        android:layout_marginLeft="0dp"
+                        android:layout_marginTop="4dp"
+                        android:text="При первом подключении Rxsync покажет отпечаток ключа сервера и спросит, доверять ли ему. При следующих подключениях отпечаток сверяется с сохранённым: если ключ сервера сменится (переустановка или другой сервер по тому же адресу), синхронизация остановится с предупреждением, чтобы данные не ушли чужому серверу. Доверие общее для всех подключений к этому адресу и порту: если сервер уже подтверждён (например, при SFTP-обзоре на тот же порт), строка сразу показывает «доверен» — это ключ сервера, а не выбранный тобой ключ SSH. Сброс доверия нужен, если сервер переустановлен осознанно: тогда отпечаток спросят заново при следующем подключении." />
+
+                    <TextView
+                        android:id="@+id/ssh_hostkey_state"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textColor="@color/lab_text_secondary"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/ssh_hostkey_reset"
+                        style="@style/SmallLink"
+                        android:layout_gravity="start"
+                        android:layout_marginLeft="0dp"
+                        android:paddingLeft="0dp"
+                        android:text="Сбросить доверие" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Источники -->
+        <TextView
+            android:id="@+id/label_source"
+            style="@style/FieldLabel"
+            android:text="Источники" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="bottom"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/edit_source"
+                style="@style/FieldInput"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:inputType="textMultiLine" />
+
+            <ImageView
+                android:id="@+id/browse_source"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginLeft="8dp"
+                android:background="@drawable/circle_tool"
+                android:tag="themebg:circle_tool"
+                android:contentDescription="Выбрать источники"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_folder_solid"
+                android:tint="@color/lab_text_secondary" />
+        </LinearLayout>
+
+        <!-- Назначение -->
+        <TextView
+            android:id="@+id/label_dest"
+            style="@style/FieldLabel"
+            android:text="Назначение" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="bottom"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/edit_destination"
+                style="@style/FieldInput"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:inputType="textUri" />
+
+            <ImageView
+                android:id="@+id/browse_dest"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginLeft="8dp"
+                android:background="@drawable/circle_tool"
+                android:tag="themebg:circle_tool"
+                android:contentDescription="Выбрать назначение"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_folder_solid"
+                android:tint="@color/lab_text_secondary" />
+        </LinearLayout>
+
+        <!-- Протокол синхронизации -->
+        <LinearLayout
+            android:id="@+id/block_protocol"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/label_protocol"
+                style="@style/FieldLabel"
+                android:text="Протокол синхронизации и доступ" />
+
+            <Spinner
+                android:id="@+id/edit_protocol"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <!-- Rsync-демон: логин/анонимно, порт, пароль -->
+        <LinearLayout
+            android:id="@+id/block_rsync_auth"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/label_rsync_auth"
+                style="@style/FieldLabel"
+                android:text="Способ входа (rsync)" />
+
+            <Spinner
+                android:id="@+id/edit_rsync_auth"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/label_rsync_port"
+                        style="@style/FieldLabelCol"
+                        android:text="Порт" />
+
+                    <EditText
+                        android:id="@+id/edit_port"
+                        style="@style/FieldInput"
+                        android:inputType="number" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="12dp"
+                    android:layout_weight="2"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/label_rsync_user"
+                        style="@style/FieldLabelCol"
+                        android:text="Логин" />
+
+                    <EditText
+                        android:id="@+id/edit_rsync_user"
+                        style="@style/FieldInput"
+                        android:inputType="text" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <Button
+            android:tag="themebg:theme_btn_bg"
+                android:id="@+id/rsync_port_default"
+                android:layout_width="match_parent"
+                android:layout_height="38dp"
+                android:layout_marginTop="6dp"
+                android:text="Порт по умолчанию"
+                android:textAllCaps="false"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/rsync_anon_note"
+                style="@style/SettingNote"
+                android:text="Логин и пароль не используются: сервер должен разрешать анонимный доступ к модулю (в rsyncd.conf у модуля не задано auth users)."
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/block_rsync_pass"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/label_rsync_pass"
+                    style="@style/FieldLabel"
+                    android:text="Пароль" />
+
+                <EditText
+                    android:id="@+id/edit_rsync_pass"
+                    style="@style/FieldInput"
+                    android:inputType="textPassword" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Rsync через SSH: что взять из SFTP-обзора, что задать отдельно -->
+        <LinearLayout
+            android:id="@+id/block_rsync_ssh"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <CheckBox
+                android:id="@+id/rsync_browse_login"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Использовать SSH-логин SFTP-обзора для rsync"
+                android:textSize="14sp" />
+
+            <CheckBox
+                android:id="@+id/rsync_browse_auth"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Использовать SSH-ключи/пароль SFTP-обзора для rsync"
+                android:textSize="14sp" />
+
+            <!-- Свои порт и логин для rsync (когда логин обзора не используется) -->
+            <LinearLayout
+                android:id="@+id/block_rssh_login"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/label_rssh_port"
+                            style="@style/FieldLabelCol"
+                            android:text="Порт" />
+
+                        <EditText
+                            android:id="@+id/edit_rssh_port"
+                            style="@style/FieldInput"
+                            android:inputType="number" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="12dp"
+                        android:layout_weight="2"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/label_rssh_user"
+                            style="@style/FieldLabelCol"
+                            android:text="Логин rsync" />
+
+                        <EditText
+                            android:id="@+id/edit_rssh_user"
+                            style="@style/FieldInput"
+                            android:inputType="text" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <Button
+            android:tag="themebg:theme_btn_bg"
+                    android:id="@+id/rssh_port_default"
+                    android:layout_width="match_parent"
+                    android:layout_height="38dp"
+                    android:layout_marginTop="6dp"
+                    android:text="Порт по умолчанию"
+                    android:textAllCaps="false"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <!-- Свой ключ/пароль для rsync (когда ключ обзора не используется) -->
+            <LinearLayout
+                android:id="@+id/block_rssh_auth"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/label_rssh_auth"
+                    style="@style/FieldLabel"
+                    android:text="Способ входа (SSH для rsync)" />
+
+                <Spinner
+                    android:id="@+id/edit_rssh_auth"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+
+                <LinearLayout
+                    android:id="@+id/block_rssh_key"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/label_rssh_key"
+                        style="@style/FieldLabel"
+                        android:text="Ключ SSH" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/rssh_key_view"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:singleLine="true"
+                            android:text="Ключ не выбран"
+                            android:textColor="@color/lab_text_secondary"
+                            android:textSize="15sp" />
+
+                        <ImageView
+                            android:id="@+id/rssh_key_pick"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
+                            android:layout_marginLeft="8dp"
+                            android:background="@drawable/circle_tool"
+                android:tag="themebg:circle_tool"
+                            android:contentDescription="Выбрать ключ SSH"
+                            android:padding="8dp"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/ic_key"
+                            android:tint="@color/lab_text_secondary" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/rssh_keypass_spoiler"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="vertical">
+
+                        <LinearLayout
+                            android:id="@+id/rssh_keypass_header"
+                            style="@style/SpoilerHeader"
+                            android:layout_marginTop="0dp">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="Парольная фраза ключа"
+                                android:textColor="@color/lab_text_secondary"
+                                android:textSize="13sp" />
+
+                            <TextView
+                                android:id="@+id/rssh_keypass_arrow"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginLeft="8dp"
+                                android:text="▸"
+                                android:textColor="@color/lab_text_secondary"
+                                android:textSize="14sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/rssh_keypass_summary"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:singleLine="true"
+                            android:textColor="@color/lab_text_secondary"
+                            android:textSize="12sp" />
+
+                        <LinearLayout
+                            android:id="@+id/rssh_keypass_body"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:visibility="gone">
+
+                            <TextView
+                                style="@style/SettingNote"
+                                android:layout_marginLeft="0dp"
+                                android:layout_marginTop="4dp"
+                                android:text="Парольная фраза нужна, только если приватный ключ ею защищён — при импорте такого ключа Rxsync спросит её сам, а при создании нового ключ парольной фразой не защищается. Фраза хранится на устройстве в зашифрованном виде (ключом Android Keystore) и используется, чтобы открыть ключ при подключении. Если ключ без парольной фразы, поле оставь пустым." />
+
+                            <EditText
+                                android:id="@+id/edit_rssh_keypass"
+                                style="@style/FieldInput"
+                                android:inputType="textPassword" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/block_rssh_pass"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/label_rssh_pass"
+                        style="@style/FieldLabel"
+                        android:text="Пароль (SSH для rsync)" />
+
+                    <EditText
+                        android:id="@+id/edit_rssh_pass"
+                        style="@style/FieldInput"
+                        android:inputType="textPassword" />
+
+                    <TextView
+                        android:id="@+id/rssh_pass_note"
+                        style="@style/SettingNote"
+                        android:text="Для доступа из интернета ключ безопаснее пароля."
+                        android:visibility="gone" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Доверие к ключу сервера для отдельного порта rsync -->
+            <LinearLayout
+                android:id="@+id/rssh_hostkey_spoiler"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:id="@+id/rssh_hostkey_header"
+                    style="@style/SpoilerHeader"
+                    android:layout_marginTop="0dp">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Ключ сервера (host key)"
+                        android:textColor="@color/lab_text_secondary"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/rssh_hostkey_arrow"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="8dp"
+                        android:text="▸"
+                        android:textColor="@color/lab_text_secondary"
+                        android:textSize="14sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/rssh_hostkey_summary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:singleLine="true"
+                    android:textColor="@color/lab_text_secondary"
+                    android:textSize="12sp" />
+
+                <LinearLayout
+                    android:id="@+id/rssh_hostkey_body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        style="@style/SettingNote"
+                        android:layout_marginLeft="0dp"
+                        android:layout_marginTop="4dp"
+                        android:text="Ключ сервера проверяется один раз для пары «адрес:порт». При первом подключении Rxsync покажет отпечаток и спросит, доверять ли ему; если ключ сервера потом сменится, синхронизация остановится с предупреждением. Доверие общее для всех подключений к этому адресу и порту: если сервер уже подтверждён (например, при SFTP-обзоре на тот же порт), строка сразу показывает «доверен» — это ключ сервера, а не выбранный тобой ключ SSH. Сброс доверия нужен, если сервер переустановлен осознанно: отпечаток спросят заново." />
+
+                    <TextView
+                        android:id="@+id/rssh_hostkey_state"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textColor="@color/lab_text_secondary"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/rssh_hostkey_reset"
+                        style="@style/SmallLink"
+                        android:layout_gravity="start"
+                        android:layout_marginLeft="0dp"
+                        android:paddingLeft="0dp"
+                        android:text="Сбросить доверие" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Дополнительные опции rsync -->
+        <TextView
+            style="@style/FieldLabel"
+            android:text="Дополнительные опции rsync" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="bottom"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/edit_options"
+                style="@style/FieldInput"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:cursorVisible="false"
+                android:focusable="false"
+                android:inputType="none" />
+
+            <ImageView
+                android:id="@+id/browse_options"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginLeft="8dp"
+                android:background="@drawable/circle_tool"
+                android:tag="themebg:circle_tool"
+                android:contentDescription="Опции rsync"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_tune"
+                android:tint="@color/lab_text_secondary" />
+        </LinearLayout>
+
+        <!-- Спойлер: корни путей и путь к rsync на сервере -->
+        <LinearLayout
+            android:id="@+id/block_advanced"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:id="@+id/advanced_header"
+                style="@style/SpoilerHeader">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Настройки для опытных пользователей"
+                    android:textColor="@color/lab_text_secondary"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/advanced_arrow"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="8dp"
+                    android:text="▸"
+                    android:textColor="@color/lab_text_secondary"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/advanced_body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/label_ssh_root"
+                    style="@style/FieldLabel"
+                    android:text="Корень путей (SFTP-обзор)" />
+
+                <EditText
+                    android:id="@+id/edit_ssh_root"
+                    style="@style/FieldInput"
+                    android:inputType="textUri"
+                    android:hint="/" />
+
+                <TextView
+                    android:id="@+id/ssh_root_note"
+                    style="@style/SettingNote"
+                    android:layout_marginLeft="0dp"
+                    android:text="Путь на сервере, который SFTP-обзор показывает как «/». Обычно «/»; укажи папку (например /srv/data), если SFTP ограничен ею." />
+
+                <TextView
+                    android:id="@+id/label_rssh_root"
+                    style="@style/FieldLabel"
+                    android:text="Корень путей (rsync)" />
+
+                <EditText
+                    android:id="@+id/edit_rssh_root"
+                    style="@style/FieldInput"
+                    android:inputType="textUri"
+                    android:hint="/" />
+
+                <TextView
+                    android:id="@+id/rssh_root_note"
+                    style="@style/SettingNote"
+                    android:layout_marginLeft="0dp"
+                    android:text="Папка на сервере, к которой ограничен rsync-пользователь (например, rrsync -ro /var/backups/rxsync). Обычно «/»." />
+
+                <TextView
+                    android:id="@+id/label_remote_rsync"
+                    style="@style/FieldLabel"
+                    android:text="Путь к rsync на сервере" />
+
+                <EditText
+                    android:id="@+id/edit_rsync_remote_path"
+                    style="@style/FieldInput"
+                    android:inputType="text"
+                    android:hint="rsync" />
+
+                <TextView
+                    android:id="@+id/rsync_path_preview"
+                    style="@style/SettingNote"
+                    android:layout_marginLeft="0dp"
+                    android:text="Обычно «rsync»; меняй, только если rsync лежит в другом месте или запускается через rrsync. Пути из источников и назначения — это пути сервера; если корень rsync-пользователя задан папкой, rsync получает путь относительно неё." />
+            </LinearLayout>
+        </LinearLayout>
+        <!-- Синхронизация по расписанию -->
+        <LinearLayout
+            android:id="@+id/block_schedule"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/label_schedule"
+                style="@style/FieldLabel"
+                android:text="Синхронизация по расписанию" />
+
+            <CheckBox
+                android:id="@+id/sched_after_leader"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:checked="true"
+                android:text="После успешного выполнения связанной задачи"
+                android:textSize="15sp"
+                android:visibility="gone" />
+
+            <CheckBox
+                android:id="@+id/sched_enabled"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="Запускать профиль по расписанию"
+                android:textSize="15sp" />
+
+            <RadioGroup
+                android:id="@+id/sched_mode_group"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp">
+
+                <RadioButton
+                    android:id="@+id/sched_mode_global"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="Как в общих настройках"
+                    android:textSize="15sp" />
+
+                <RadioButton
+                    android:id="@+id/sched_mode_own"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Своё расписание"
+                    android:textSize="15sp" />
+            </RadioGroup>
+
+            <TextView
+                android:id="@+id/sched_note"
+                style="@style/SettingNote"
+                android:layout_marginLeft="0dp"
+                android:text="По расписанию запускаются активные и настроенные профили. Деактивированный профиль пропускается." />
+
+            <LinearLayout
+                android:id="@+id/sched_own_block"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/sched_rows"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:orientation="vertical" />
+
+                <TextView
+                    android:id="@+id/sched_add"
+                    style="@style/SmallLink"
+                    android:layout_gravity="start"
+                    android:layout_marginLeft="0dp"
+                    android:paddingLeft="0dp"
+                    android:text="+ Добавить время" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Транзитная синхронизация: создание связанного профиля и шифрование архива -->
+        <LinearLayout
+            android:id="@+id/block_transit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/label_transit"
+                style="@style/FieldLabel"
+                android:text="Транзитная синхронизация" />
+
+            <Button
+            android:tag="themebg:theme_btn_bg"
+                android:id="@+id/create_linked"
+                android:layout_width="match_parent"
+                android:layout_height="38dp"
+                android:layout_marginTop="6dp"
+                android:text="Создать связанный профиль"
+                android:textAllCaps="false"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/transit_leader_note"
+                style="@style/SettingNote"
+                android:layout_marginLeft="0dp"
+                android:text="Шифрование транзитного архива настраивается в связанном профиле."
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/block_encrypt"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <CheckBox
+                    android:id="@+id/encrypt_check"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="Шифровать архив"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/label_enc_pass"
+                    style="@style/FieldLabel"
+                    android:text="Пароль шифрования" />
+
+                <EditText
+                    android:id="@+id/edit_enc_pass"
+                    style="@style/FieldInput"
+                    android:hint="От 8 знаков"
+                    android:inputType="textPassword" />
+
+                <CheckBox
+                    android:id="@+id/delete_plain"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="Удалять незашифрованные транзитные данные на устройстве"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/enc_note"
+                    style="@style/SettingNote"
+                    android:layout_marginLeft="0dp"
+                    android:text="Данные шифруются на устройстве и записываются в папку Encrypted внутри назначения; имена файлов скрыты." />
+            </LinearLayout>
+        </LinearLayout>
+
+    </LinearLayout>
+</ScrollView>

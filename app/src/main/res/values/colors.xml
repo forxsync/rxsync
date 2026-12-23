@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_light">#E2E5EA</color>
+    <color name="bg_dark">#151517</color>
+    <color name="accent">#C62828</color>
+    <color name="accent_bg">#1FC62828</color>
+    <color name="lab_text_primary">#1B1B1D</color>
+    <color name="lab_text_secondary">#6B6F78</color>
+    <!-- Тональность надписи на иконке: ею же покрашено название Rxsync в шапках. -->
+    <color name="brand">#9E1414</color>
+    <color name="text_light">#1B1B1D</color>
+    <color name="text_dark">#E8E8EA</color>
+
+    <color name="card_bg">#FFFFFF</color>
+    <color name="card_stroke">#4D000000</color>
+    <color name="tag_stroke">#66000000</color>
+    <color name="tag_text">#6B6F78</color>
+    <color name="arrow_color">#6B6F78</color>
+    <color name="tool_circle_bg">#1F000000</color>
+    <color name="button_bg">#1F000000</color>
+
+    <color name="plate_ok_bg">#1A2E7D32</color>
+    <color name="plate_ok_text">#2E7D32</color>
+    <color name="plate_err_bg">#1AC62828</color>
+    <color name="plate_err_text">#C62828</color>
+    <color name="plate_warn_bg">#1AB26A00</color>
+    <color name="plate_warn_text">#B26A00</color>
+    <color name="plate_idle_bg">#1A757575</color>
+    <color name="plate_idle_text">#757575</color>
+</resources>

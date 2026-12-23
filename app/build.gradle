@@ -1,0 +1,92 @@
+apply plugin: 'com.android.application'
+apply plugin: 'kotlin-android'
+
+// Подпись release-сборок (бета). Ключ и пароль в проект не входят:
+// путь к файлу свойств задаётся переменной окружения RXSYNC_KEYSTORE_PROPS
+// или файлом keystore.properties в корне проекта (в репозиторий не кладётся).
+def keystorePropsFile = null
+def envProps = System.getenv('RXSYNC_KEYSTORE_PROPS')
+if (envProps != null && file(envProps).exists()) {
+    keystorePropsFile = file(envProps)
+} else if (file('keystore.properties').exists()) {
+    keystorePropsFile = file('keystore.properties')
+}
+def keystoreProps = new Properties()
+if (keystorePropsFile != null) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+def hasReleaseSigning = keystorePropsFile != null
+
+android {
+    compileSdkVersion 28
+
+    defaultConfig {
+        applicationId "org.rxsync.app"
+        minSdkVersion 26
+        targetSdkVersion 28
+        versionCode 102
+        versionName "0.8.72-beta"
+        vectorDrawables.useSupportLibrary = true
+    }
+
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    kotlinOptions {
+        jvmTarget = '1.8'
+    }
+
+    lintOptions {
+        abortOnError false
+    }
+}
+
+configurations.all {
+    resolutionStrategy {
+        // Сборка идёт на AGP 7.1.2 (D8 не переваривает более новые class-файлы),
+        // поэтому версии жёстко зафиксированы.
+        force 'org.bouncycastle:bcprov-jdk18on:1.77'
+        force 'org.bouncycastle:bcpkix-jdk18on:1.77'
+        force 'org.bouncycastle:bcutil-jdk18on:1.77'
+        force 'org.slf4j:slf4j-api:2.0.7'
+        force 'org.slf4j:slf4j-nop:2.0.7'
+    }
+}
+
+dependencies {
+    implementation "org.jetbrains.kotlin:kotlin-stdlib:$kotlin_version"
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.6.4'
+    implementation 'androidx.appcompat:appcompat:1.0.0-beta01'
+    implementation 'com.google.android.material:material:1.0.0-beta01'
+    implementation 'androidx.recyclerview:recyclerview:1.0.0-beta01'
+    // Криптография: Argon2id для резервных копий и современные алгоритмы для SSH (Ed25519/X25519)
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.77'
+    implementation 'org.bouncycastle:bcpkix-jdk18on:1.77'
+    // SSH: SFTP-обзор и rsync через SSH
+    implementation 'com.hierynomus:sshj:0.50.0'
+    implementation 'org.slf4j:slf4j-api:2.0.7'
+    runtimeOnly 'org.slf4j:slf4j-nop:2.0.7'
+}

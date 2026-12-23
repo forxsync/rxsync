@@ -1,0 +1,1 @@
+# rxsync proguard rules

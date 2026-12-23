@@ -1,0 +1,450 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/set_scroll"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingLeft="16dp"
+        android:paddingTop="8dp"
+        android:paddingRight="16dp"
+        android:paddingBottom="24dp">
+
+        <!-- Шапка -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/app_name"
+                android:textColor="@color/brand"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+
+            <FrameLayout
+                android:id="@+id/settings_close"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="@drawable/circle_run"
+                android:tag="themebg:circle_run">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="Закрыть"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/ic_close"
+                    android:tint="@color/accent" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <!-- ================= Выбор языка ================= -->
+        <TextView
+            android:id="@+id/set_lang_title"
+            style="@style/SectionTitle"
+            android:text="Выбор языка" />
+
+        <org.rxsync.ui.ThemedSpinner
+            android:id="@+id/set_lang_spinner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp" />
+
+        <!-- ================= Внешний вид ================= -->
+        <TextView
+            style="@style/SectionTitle"
+            android:text="Внешний вид" />
+
+        <LinearLayout
+            android:id="@+id/set_appearance_box"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+        <!-- ================= Уведомления ================= -->
+        <TextView
+            style="@style/SectionTitle"
+            android:text="Уведомления" />
+
+        <CheckBox
+            android:id="@+id/set_notifications"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Включить уведомления"
+            android:textSize="15sp" />
+
+        <TextView
+            style="@style/SettingNote"
+            android:text="Показывать ход синхронизации и её итог в шторке уведомлений." />
+
+        <CheckBox
+            android:id="@+id/set_silent"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Без звука"
+            android:textSize="15sp" />
+
+        <TextView
+            style="@style/SettingNote"
+            android:text="Уведомления приходят без звука и вибрации. Если выключить — итог синхронизации будет со звуком." />
+
+        <TextView
+            android:id="@+id/set_sys_notif"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="?attr/selectableItemBackground"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:text="Уведомления приложения выключены в системе — открыть настройки"
+            android:textColor="@color/accent"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
+        <!-- ================= Настройки синхронизации ================= -->
+        <TextView
+            style="@style/SectionTitle"
+            android:text="Настройки синхронизации" />
+
+        <CheckBox
+            android:id="@+id/set_sched_enabled"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Включить синхронизацию по расписанию"
+            android:textSize="15sp" />
+
+        <TextView
+            style="@style/SettingNote"
+            android:text="Запускать активные профили по времени, без вашего участия." />
+
+        <LinearLayout
+            android:id="@+id/set_sched_block"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/label_set_sched_rows"
+                style="@style/FieldLabel"
+                android:layout_marginLeft="32dp"
+                android:text="Время запуска" />
+
+            <LinearLayout
+                android:id="@+id/set_sched_rows"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="32dp"
+                android:layout_marginTop="2dp"
+                android:orientation="vertical" />
+
+        </LinearLayout>
+
+        <CheckBox
+            android:id="@+id/set_wifi_only"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Синхронизировать только по Wi-Fi"
+            android:textSize="15sp" />
+
+        <TextView
+            style="@style/SettingNote"
+            android:text="Запускать синхронизацию (вручную, батчем и по расписанию) только при подключении к Wi-Fi. По мобильной сети запуск не происходит." />
+
+        <LinearLayout
+            android:id="@+id/set_wifi_block"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <CheckBox
+                android:id="@+id/set_wifi_ssid_only"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="32dp"
+                android:layout_marginTop="6dp"
+                android:text="Только указанные SSID"
+                android:textSize="15sp" />
+
+            <EditText
+                android:id="@+id/set_wifi_ssids"
+                style="@style/FieldInput"
+                android:layout_marginLeft="32dp"
+                android:layout_marginTop="6dp"
+                android:hint="Имена сетей Wi-Fi: по одному в строке или через запятую.&#10;Например: HomeWiFi, Office_5G"
+                android:inputType="textMultiLine"
+                android:textColorHint="@color/tag_text"
+                android:textSize="13sp" />
+
+            <TextView
+                style="@style/SettingNote"
+                android:text="Несколько сетей — через запятую или по одной в строке. Регистр букв важен. Для работы функции требуется разрешение на доступ к геолокации." />
+
+        </LinearLayout>
+
+        <!-- ================= Работа в фоне ================= -->
+        <TextView
+            android:id="@+id/label_set_bg"
+            style="@style/SectionTitle"
+            android:text="Работа в фоне" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <Button
+            android:tag="themebg:theme_btn_bg"
+                android:id="@+id/set_bg_allow"
+                style="@style/AppButton"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:minWidth="120dp"
+                android:text="Разрешить" />
+
+            <TextView
+                android:id="@+id/set_bg_status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="12dp"
+                android:text="Запрещено"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Android по умолчанию не даёт приложениям работать в фоне: останавливает их, чтобы сэкономить батарею. Из-за этого синхронизация по расписанию может не сработать. Кнопка «Разрешить» открывает системное окно, где Rxsync разрешают работу в фоне."
+            android:textColor="@color/lab_text_secondary"
+            android:textSize="12sp" />
+
+        <!-- ================= Экспорт и импорт ================= -->
+        <TextView
+            style="@style/SectionTitle"
+            android:text="Экспорт и импорт настроек приложения" />
+
+        <CheckBox
+            android:id="@+id/set_encrypt"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Шифровать экспортируемый файл"
+            android:textSize="15sp" />
+
+        <TextView
+            style="@style/SettingNote"
+            android:text="Файл шифруется паролем. Если выключить опцию, файл сохраняется как обычный JSON без паролей." />
+
+        <EditText
+            android:id="@+id/set_password"
+            style="@style/FieldInput"
+            android:layout_marginTop="10dp"
+            android:gravity="top|start"
+            android:hint="От 8 знаков: буквы, цифры, спецсимволы.&#10;Не сохраняется; при утере файл не открыть."
+            android:inputType="textPassword|textMultiLine"
+            android:saveEnabled="false"
+            android:textColorHint="@color/tag_text"
+            android:textSize="12sp" />
+
+        <EditText
+            android:id="@+id/set_password2"
+            style="@style/FieldInput"
+            android:layout_marginTop="8dp"
+            android:hint="Повторите пароль"
+            android:inputType="textPassword"
+            android:saveEnabled="false"
+            android:textColorHint="@color/tag_text"
+            android:textSize="15sp" />
+
+        <CheckBox
+            android:id="@+id/set_with_passwords"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Добавлять пароли в зашифрованный экспорт"
+            android:textSize="15sp" />
+
+        <TextView
+            style="@style/SettingNote"
+            android:text="Пароли rsync и FTP попадут внутрь зашифрованного файла — перенос на другое устройство будет полным. Выбирайте надёжный пароль: в файле будут ваши пароли." />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <CheckBox
+                android:id="@+id/set_ssh_keys"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Добавлять SSH-ключи"
+                android:textSize="15sp" />
+
+            <CheckBox
+                android:id="@+id/set_ssh_all"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Все сохранённые"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <TextView
+            style="@style/SettingNote"
+            android:text="Приватные ключи SSH попадут внутрь зашифрованного файла. Без этой опции переносятся только SSH-поля профилей, а ключи нужно будет импортировать или создать заново." />
+
+        <!-- Место сохранения + кнопка «Сохранить» -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/set_export_dir"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="middle"
+                android:singleLine="true"
+                android:text="Место не выбрано"
+                android:textColor="@color/lab_text_secondary"
+                android:textSize="13sp" />
+
+            <ImageView
+                android:id="@+id/set_export_pick"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginLeft="8dp"
+                android:background="@drawable/circle_tool"
+                android:tag="themebg:circle_tool"
+                android:contentDescription="Выбрать папку"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_folder_solid"
+                android:tint="@color/lab_text_secondary" />
+
+            <Button
+            android:tag="themebg:theme_btn_bg"
+                android:id="@+id/set_export_btn"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:layout_marginLeft="8dp"
+                android:minWidth="0dp"
+                android:text="Сохранить" />
+        </LinearLayout>
+
+        <!-- Импорт -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/set_import_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Импорт настроек приложения"
+                    android:textColor="@color/lab_text_primary"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="Выбрать файл резервной копии и перенести из него профили и настройки."
+                    android:textColor="@color/lab_text_secondary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <ImageView
+                android:id="@+id/set_import_pick"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginLeft="8dp"
+                android:background="@drawable/circle_tool"
+                android:tag="themebg:circle_tool"
+                android:contentDescription="Выбрать файл"
+                android:padding="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_folder_solid"
+                android:tint="@color/lab_text_secondary" />
+        </LinearLayout>
+
+        <!-- ================= Восстановление зашифрованных данных ================= -->
+        <TextView
+            style="@style/SectionTitle"
+            android:text="Восстановление зашифрованных данных" />
+
+        <LinearLayout
+            android:id="@+id/set_restore_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="?attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/set_restore_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Выберите данные для расшифровки"
+                    android:textColor="@color/accent"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="Расшифровать архив шифрующего профиля, архив из другой папки (на устройстве или на сервере) или папку на устройстве."
+                    android:textColor="@color/lab_text_secondary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="8dp"
+                android:text="›"
+                android:textColor="@color/lab_text_secondary"
+                android:textSize="22sp" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

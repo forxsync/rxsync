@@ -1,0 +1,68 @@
+Rxsync — клиент синхронизации файлов для Android (rsync, FTP/FTPS, SSH/SFTP).
+Copyright (C) 2026 Rxsync contributors
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, version 3 of the License.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+Полный текст лицензии — LICENSE (GPL-3.0-only, дословно с https://www.gnu.org/licenses/gpl-3.0.txt),
+он же в APK: assets/gpl-3.0.txt.
+
+Исходный код Rxsync — в этом же репозитории: app/src/main/java (Kotlin), app/src/main/cpp
+(rxssh), vendor/rsync (исходный код rsync 3.1.1, см. раздел 1), tools (скрипты сборки).
+
+Сторонние компоненты, входящие в APK
+====================================
+
+1. rsync (исполняемый файл assets/<abi>/rsync, версия 3.1.1)
+   Лицензия GNU GPL v3.
+   Исходный код: https://github.com/fengshaun/android_external_rsync
+   Коммит d0e3b12049e91c8502e1abb7b9adc90343e1a7ab (последний в репозитории, 08.10.2017).
+   Копия этого исходного кода входит в репозиторий Rxsync: vendor/rsync.
+   Порт rsync для Android: Dylan Simon, затем fengshaun.
+   Исполняемый файл собран для Rxsync из этого исходного кода через NDK r23b (clang 12, API 21):
+   скрипт tools/build_rsync.sh. В сборке — архитектура arm64-v8a
+   (x86 и x86_64 не используются).
+   Изменения Rxsync: только сборка (исходный код rsync не изменялся).
+
+1a. rxssh (исполняемый файл assets/<abi>/rxssh) — вспомогательная программа проекта Rxsync,
+   входит в исходный код Rxsync (app/src/main/cpp/rxssh.c), лицензия GPL-3.0-only, как и проект.
+   Собрана скриптом tools/build_helper.sh. Транспорт rsync через SSH: rsync запускает rxssh
+   через -e, rxssh подключается к локальному сокету (AF_UNIX) внутри приложения с одноразовым
+   токеном, а приложение открывает SSH exec-канал к серверу и проксирует потоки rsync.
+
+2. sshj 0.50.0 (net.schmizz.sshj, com.hierynomus.sshj) — SSH/SFTP-клиент на Java
+   Copyright (C) Jeroen van Erp и участники проекта sshj.
+   Лицензия Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+   Исходный код: https://github.com/hierynomus/sshj (тег v0.50.0).
+   Вместе с ним поставляются: slf4j-api и slf4j-nop (Copyright QOS.ch, лицензия MIT,
+   https://www.slf4j.org/) и asn-one (Copyright Jeroen van Erp, Apache License 2.0).
+   Используется для SFTP-обзора папок и (начиная с 0.8.1) rsync через SSH.
+   Файлы библиотеки sshj не изменялись.
+
+3. AndroidX (AppCompat, RecyclerView, Core и др.) и Material Components for Android
+   Copyright (C) The Android Open Source Project / Google LLC.
+   Лицензия Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+
+4. Kotlin standard library, kotlinx.coroutines
+   Copyright (C) JetBrains s.r.o. Лицензия Apache License 2.0.
+
+5. Bouncy Castle (bcprov-jdk18on, bcpkix-jdk18on, bcutil-jdk18on) 1.77
+   Copyright (c) The Legion Of The Bouncy Castle Inc.
+   Лицензия Bouncy Castle Licence (MIT-подобная): https://www.bouncycastle.org/licence.html
+   Используется: Argon2id (вывод ключа из пароля в зашифрованном экспорте настроек
+   и в зашифрованном архиве), генерация ключей Ed25519 (ключи SSH) и провайдер
+   криптографии для SSH (Ed25519, X25519, разбор ключей).
+   Шифрование данных (AES-256-GCM) выполняется средствами Android (javax.crypto).
+
+6. Иконка приложения
+   Оригинальная работа для проекта Rxsync (branding/gen_rxsync.py);
+   распространяется под лицензией проекта GPL-3.0-only.

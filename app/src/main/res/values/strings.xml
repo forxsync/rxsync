@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Rxsync</string>
+    <string name="about_license_text">Rxsync — свободное программное обеспечение под лицензией GNU General Public License, версия 3 (GPL-3.0-only).\n© 2026 Rxsync contributors.\nПрограмма распространяется как есть, без каких-либо гарантий.</string>
+</resources>

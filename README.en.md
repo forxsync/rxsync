@@ -1,0 +1,127 @@
+# Rxsync
+
+A file sync client for Android: profiles with folders on the device and on a server, rsync, FTP/FTPS, SSH/SFTP. Written in Kotlin. The application is free and open source, licensed under GPL-3.0-only.
+
+Interface and guide languages: русский, English, 简体中文. [Русская версия](README.md) · [中文版说明](README.zh.md)
+
+**Current version: 0.8.72-beta (versionCode 102).** This is a beta: it is published as a GitHub Releases pre-release.
+
+## Features
+
+- Profiles: upload and download over rsync, FTP/FTPS, anonymous FTP, browsing server folders.
+- rsync over SSH: uses `rxssh` and the sshj SSH client; SSH keys — import of OpenSSH/PEM/PuTTY and Ed25519 key creation; server key verification (TOFU) with a trusted-key list.
+- Schedule: a common time in Settings and an individual schedule per profile; the schedule is recalculated after reboot, app update, time zone change and time change.
+- Linked (transit) profile: “device → local folder → server” sync using two profiles.
+- Archive encryption: RXSE1 format (Argon2id, AES-256-GCM), described in [docs/Формат-архива.md](docs/Формат-архива.md); decryption script: [tools/rxsync-decrypt.py](tools/rxsync-decrypt.py).
+- Export and import of profile settings: an `.rxsb` file (JSON), optionally encrypted with a password.
+- Restoring encrypted data from an archive, including from the profile menu.
+- Appearance: light and dark themes, “as in system”, a set of ready-made themes, a simple view and the “Terminal” theme.
+- Notifications about sync progress and result, background work.
+
+## Requirements
+
+- Android 8.0 (API 26) or higher; the build is intended for arm64-v8a phones.
+- File access permissions on the phone; on the first launch the application explains how to disable battery restrictions (if background work is restricted).
+
+## Installation
+
+- Ready builds are on the Releases page: `rxsync-0.8.72-beta.apk`.
+- Signature: certificate CN=Rxsync, SHA-256 `5f29cf0a6ae861ec67fc2bba739b6326451f314c08c665fc759ba71d75ead65b`.
+- A new version installs over the previous one; the new version must have the same certificate fingerprint as the one above.
+
+## Building from source code
+
+The full source code of the application is in this repository: `app/src/main/java`
+(Kotlin), `app/src/main/cpp` (rxssh), `app/src/main/assets` (ready executable files of
+rsync and rxssh, guide texts), `vendor/rsync` (the rsync 3.1.1 source code, commit
+`d0e3b12049e91c8502e1abb7b9adc90343e1a7ab` of the
+`https://github.com/fengshaun/android_external_rsync` repository).
+
+To build the application you need JDK 11 and the Android SDK (platform 28); Gradle
+downloads the build-tools itself. The NDK is not needed for the application build —
+the executable files are already in assets.
+
+1. Signing (optional, but without it the APK comes out unsigned, and it cannot be
+   installed over the existing application). Create a `keystore.properties` file in the
+   project root or set the path to it with an environment variable:
+
+```
+export RXSYNC_KEYSTORE_PROPS=/path/to/keystore.properties
+```
+
+   The file holds: `storeFile`, `storePassword`, `keyAlias`, `keyPassword`.
+
+2. Building the application (on Windows use `gradlew.bat` instead of `./gradlew`):
+
+```
+export JAVA_HOME=/path/to/jdk-11
+export ANDROID_HOME=/path/to/android-sdk
+./gradlew :app:assembleRelease
+```
+
+   The result is `app/build/outputs/apk/release/app-release.apk`.
+
+3. Guide texts (if `docs/` was edited) are regenerated with
+   `python3 tools/make_guide_txt.py docs/User-guide.md app/src/main/assets/guide-en.txt`
+   (the same for `Руководство-пользователя.md` → `guide-ru.txt` and `用户指南.md` →
+   `guide-zh.txt`).
+
+Rebuilding the executable files (optional). You need Android NDK r23b (linux-x86_64);
+the scripts take paths from the project root, the NDK directory is set by the `NDK`
+variable:
+
+```
+NDK=/path/to/android-ndk-r23b tools/build_rsync.sh arm64-v8a
+NDK=/path/to/android-ndk-r23b tools/build_helper.sh arm64-v8a
+```
+
+The rsync source code is taken from `vendor/rsync`, the file list from
+`tools/rsync_files.txt`, rxssh from `app/src/main/cpp/rxssh.c`; the scripts copy the
+result into `app/src/main/assets/arm64-v8a/`. On an x86_64 host the NDK tools run
+directly; on another host (for example, arm64) qemu-user and the `QEMU` variable are
+needed.
+
+## Third-party components and licenses
+
+The full list is in [NOTICE](NOTICE). In brief:
+
+- rsync 3.1.1 — GNU GPL v3; built from the source code of the `github.com/fengshaun/android_external_rsync` repository (Android port: Dylan Simon, then the repository owner).
+- sshj 0.50.0 (slf4j, asn-one) — Apache License 2.0 / MIT.
+- AndroidX and Material Components — Apache License 2.0.
+- Kotlin standard library, kotlinx.coroutines — Apache License 2.0.
+- Bouncy Castle 1.77 — Bouncy Castle Licence.
+
+The project license text is in [LICENSE](LICENSE) (GPL-3.0-only); it also opens in the application: “About” → “Open license text”.
+
+## User guide
+
+The guide is available in the application (“About” → “User guide”) and in the files:
+
+- [docs/Руководство-пользователя.md](docs/Руководство-пользователя.md) (Russian);
+- [docs/User-guide.md](docs/User-guide.md) (English);
+- [docs/用户指南.md](docs/用户指南.md) (Simplified Chinese).
+
+## Donation
+
+This project is free and open source. If you find it useful, you can make a voluntary, gratuitous donation.
+
+<details>
+<summary>Cryptocurrency (USDT, TRX, SOL, LTC)</summary>
+
+Accepted: USDT (TRC-20) and TRX (Tron), SOL (Solana), LTC (Litecoin). Send only on the network listed next to the address — a wrong network means lost funds.
+
+- USDT (TRC-20) / TRX — TRON network: `TNrajcnwWDD7g8DHn89s76hHxZpPSydaUY`
+- SOL — Solana network: `JC1HU7M7GFrksSvPX48zU6jVr8vmXkUs5xdq95esKfDU`
+- LTC — Litecoin network: `ltc1qjju8w5u0tgtxmtjal9fd4cd4j4ynn70dwdxdct`
+
+</details>
+
+## Author and feedback
+
+Author: forxsync. Questions and bug reports — the Discussions section of this repository; please include the application version (shown in “About”) and, if possible, the steps that led to the problem.
+
+The Rxsync source code was created with the help of AI assistants under the author's direction. The author sets the requirements and maintains the project. Author: forxsync.
+
+## Privacy
+
+The application does not collect or send any data: there are no analytics, trackers, advertising or crash reports. Passwords, SSH keys, server addresses and profile data are stored only on the device and are sent only to the servers the user has configured — file syncing is impossible otherwise. The sync log is stored on the device. Permissions are requested only for the application's work: file access, network, Wi-Fi (network check and local network server discovery), location (Android requires it to read the Wi-Fi network name when “Only specified SSIDs” is selected), notifications, background work.

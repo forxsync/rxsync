@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+        android:id="@+id/restore_title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Восстановление архива"
+        android:textColor="@color/accent"
+        android:textSize="22sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/restore_profile"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:textColor="@color/lab_text_secondary"
+        android:textSize="14sp" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="10dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/restore_scan_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/lab_text_primary"
+                android:textSize="15sp" />
+
+            <LinearLayout
+                android:id="@+id/restore_archives"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="vertical" />
+
+            <TextView
+                android:id="@+id/restore_source_hint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:text="Или выберите путь к другому архиву вручную"
+                android:textColor="@color/lab_text_secondary"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/restore_source_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:text="Откуда восстановить"
+                android:textColor="@color/lab_text_primary"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/restore_source_default"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:fontFamily="monospace"
+                android:textColor="@color/lab_text_secondary"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/restore_source_pick"
+                android:layout_width="match_parent"
+                android:layout_height="38dp"
+                android:layout_marginTop="8dp"
+                android:tag="themebg:theme_btn_bg"
+                android:text="Выбрать папку…"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/restore_pass_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:text="Пароль архива"
+                android:textColor="@color/lab_text_primary"
+                android:textSize="15sp" />
+
+            <EditText
+                android:id="@+id/restore_password"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:inputType="textPassword"
+                android:singleLine="true" />
+
+            <Button
+                android:id="@+id/restore_open"
+                android:layout_width="match_parent"
+                android:layout_height="38dp"
+                android:layout_marginTop="8dp"
+                android:tag="themebg:theme_btn_bg"
+                android:text="Открыть архив" />
+
+            <TextView
+                android:id="@+id/restore_summary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:textColor="@color/lab_text_primary"
+                android:textSize="15sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:text="Куда восстановить"
+                android:textColor="@color/lab_text_primary"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/restore_dest"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:fontFamily="monospace"
+                android:textColor="@color/lab_text_secondary"
+                android:textSize="13sp" />
+
+            <Button
+                android:id="@+id/restore_dest_pick"
+                android:layout_width="match_parent"
+                android:layout_height="38dp"
+                android:layout_marginTop="6dp"
+                android:tag="themebg:theme_btn_bg"
+                android:text="Выбрать папку…" />
+
+            <CheckBox
+                android:id="@+id/restore_skip"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:checked="true"
+                android:text="Пропускать уже восстановленные (не перезаписывать имеющиеся)"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/restore_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:textColor="@color/lab_text_primary"
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/restore_start"
+                android:layout_width="match_parent"
+                android:layout_height="38dp"
+                android:layout_marginTop="10dp"
+                android:enabled="false"
+                android:tag="themebg:theme_btn_bg"
+                android:text="Восстановить" />
+
+            <Button
+                android:id="@+id/restore_stop"
+                android:layout_width="match_parent"
+                android:layout_height="38dp"
+                android:layout_marginTop="8dp"
+                android:tag="themebg:theme_btn_bg"
+                android:text="Остановить"
+                android:visibility="gone" />
+        </LinearLayout>
+    </ScrollView>
+
+    <Button
+        android:id="@+id/restore_close"
+        android:layout_width="match_parent"
+        android:layout_height="38dp"
+        android:layout_marginTop="10dp"
+        android:tag="themebg:theme_btn_bg"
+        android:text="Закрыть" />
+</LinearLayout>

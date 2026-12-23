@@ -1,0 +1,134 @@
+package org.rxsync.ui
+
+import android.app.AlertDialog
+import android.content.Context
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import org.rxsync.app.R
+
+/**
+ * Значок «i» в кружке у названия настройки: по нажатию открывается окно с пояснением.
+ * Текст в окне можно выделить (копирование — обычным действием системы по выделению);
+ * закрывается кнопкой «Закрыть».
+ */
+object InfoTipUi {
+
+    /** Пояснение к настройке: [viewId] — подпись или само поле, у которого ставится значок. */
+    data class Tip(val viewId: Int, val title: String, val text: String)
+
+    fun attach(activity: AppCompatActivity, tips: List<Tip>) {
+        val density = activity.resources.displayMetrics.density
+        val iconSize = (26 * density).toInt()
+        // Кружок меньше самого значка: поле вокруг него — только для удобства нажатия.
+        val iconPad = (6 * density).toInt()
+        val gap = (2 * density).toInt()
+        val tint = resolveColor(activity, android.R.attr.textColorSecondary)
+        val rippleColor = (tint and 0x00FFFFFF) or 0x33000000
+        for (tip in tips) {
+            val view = activity.findViewById<View>(tip.viewId) ?: continue
+            val parent = view.parent as? LinearLayout ?: continue
+            val index = parent.indexOfChild(view)
+            val lp = view.layoutParams as? LinearLayout.LayoutParams ?: continue
+
+            val row = LinearLayout(activity)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.gravity = Gravity.CENTER_VERTICAL
+            val rowLp = LinearLayout.LayoutParams(lp.width, LinearLayout.LayoutParams.WRAP_CONTENT, lp.weight)
+            rowLp.setMargins(lp.leftMargin, lp.topMargin, lp.rightMargin, lp.bottomMargin)
+            row.layoutParams = rowLp
+
+            val viewLp = LinearLayout.LayoutParams(0, lp.height, 1f)
+            view.layoutParams = viewLp
+            parent.removeViewAt(index)
+            row.addView(view)
+
+            val icon = ImageView(activity)
+            val iconLp = LinearLayout.LayoutParams(iconSize, iconSize)
+            iconLp.leftMargin = gap
+            icon.layoutParams = iconLp
+            icon.setPadding(iconPad, iconPad, iconPad, iconPad)
+            icon.scaleType = ImageView.ScaleType.FIT_CENTER
+            icon.setImageResource(R.drawable.ic_info)
+            icon.alpha = 0.55f
+            if (tint != 0) icon.setColorFilter(tint)
+            // Свой круглый отклик на нажатие для каждого значка: не выходит за его границы
+            // и не остаётся светлым пятном после закрытия окна (фокус значку не возвращается).
+            icon.background = makeRipple(rippleColor)
+            icon.isFocusable = false
+            icon.isFocusableInTouchMode = false
+            icon.contentDescription = Tr.t("Пояснение: ") + Tr.t(tip.title)
+            icon.setOnClickListener { show(activity, tip.title, tip.text) }
+            row.addView(icon)
+
+            parent.addView(row, index)
+        }
+    }
+
+    /**
+     * Значок «i» для настройки, которая собрана в коде, а не в разметке
+     * (блок «Внешний вид» на экране настроек). Размер — 26 dp вместе с полем нажатия.
+     */
+    fun makeIcon(activity: AppCompatActivity, title: String, text: String): ImageView {
+        val density = activity.resources.displayMetrics.density
+        val iconSize = (26 * density).toInt()
+        val iconPad = (6 * density).toInt()
+        val tint = resolveColor(activity, android.R.attr.textColorSecondary)
+        val rippleColor = (tint and 0x00FFFFFF) or 0x33000000
+        val icon = ImageView(activity)
+        icon.layoutParams = LinearLayout.LayoutParams(iconSize, iconSize)
+        icon.setPadding(iconPad, iconPad, iconPad, iconPad)
+        icon.scaleType = ImageView.ScaleType.FIT_CENTER
+        icon.setImageResource(R.drawable.ic_info)
+        icon.alpha = 0.55f
+        if (tint != 0) icon.setColorFilter(tint)
+        icon.background = makeRipple(rippleColor)
+        icon.isFocusable = false
+        icon.isFocusableInTouchMode = false
+        icon.contentDescription = Tr.t("Пояснение: ") + Tr.t(title)
+        icon.setOnClickListener { show(activity, title, text) }
+        return icon
+    }
+
+    /** Окно с пояснением: текст можно выделить, отдельной кнопки копирования нет. */
+    fun show(activity: AppCompatActivity, rawTitle: String, rawText: String) {
+        val title = Tr.t(rawTitle)
+        val text = Tr.t(rawText)
+        val density = activity.resources.displayMetrics.density
+        val tv = TextView(activity)
+        tv.text = text
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        tv.setTextIsSelectable(true)
+        tv.setLineSpacing(0f, 1.15f)
+        tv.setTextColor(resolveColor(activity, android.R.attr.textColorPrimary))
+        val pad = (20 * density).toInt()
+        val box = LinearLayout(activity)
+        box.setPadding(pad, (8 * density).toInt(), pad, 0)
+        box.addView(tv, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        ThemedDialog.Builder(activity)
+            .setTitle(title)
+            .setView(box)
+            .setPositiveButton(Tr.t("Закрыть"), null)
+            .show()
+    }
+
+    /** Круглый отклик на нажатие ровно по размеру значка, без постоянной подложки. */
+    private fun makeRipple(color: Int): android.graphics.drawable.Drawable {
+        val mask = android.graphics.drawable.GradientDrawable()
+        mask.shape = android.graphics.drawable.GradientDrawable.OVAL
+        mask.setColor(0xFFFFFFFF.toInt())
+        return android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(color), null, mask)
+    }
+
+    private fun resolveColor(context: Context, attr: Int): Int {
+        val tv = TypedValue()
+        if (!context.theme.resolveAttribute(attr, tv, true)) return 0
+        return if (tv.resourceId != 0) context.getColor(tv.resourceId) else tv.data
+    }
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Маркер: фон кнопки из темы; на деле рисуется ThemeResources с общим скруглением. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/button_bg" />
+    <corners android:radius="0dp" />
+</shape>

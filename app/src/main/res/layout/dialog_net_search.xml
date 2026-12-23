@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingLeft="18dp"
+    android:paddingTop="8dp"
+    android:paddingRight="18dp"
+    android:paddingBottom="6dp">
+
+    <TextView
+        android:id="@+id/net_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Поиск устройств в локальной сети…"
+        android:textColor="@color/lab_text_secondary"
+        android:textSize="12sp" />
+
+    <ListView
+        android:id="@+id/net_list"
+        android:layout_width="match_parent"
+        android:layout_height="240dp"
+        android:layout_marginTop="6dp"
+        android:divider="@null"
+        android:dividerHeight="0dp" />
+
+    <TextView
+        android:id="@+id/net_hint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:lineSpacingExtra="2dp"
+        android:text="Ничего не найдено. Проверьте, что телефон в той же сети Wi‑Fi, или введите адрес сервера вручную."
+        android:textColor="@color/lab_text_secondary"
+        android:textSize="12sp"
+        android:visibility="gone" />
+</LinearLayout>
