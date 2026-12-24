@@ -3,6 +3,7 @@ package org.rxsync.ui
 import android.content.res.Resources
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
+import org.rxsync.data.Diag
 
 /**
  * Общий предок экранов Rxsync: подставляет цвета темы (через [ThemeResources])
@@ -39,6 +40,7 @@ open class ThemedActivity : AppCompatActivity() {
             labBackground = bg
             window.setBackgroundDrawable(bg)
         } catch (ignored: Exception) {
+            // Фон окна по теме: не применился — остаётся стандартный.
         }
         applySystemBars()
     }
@@ -61,6 +63,7 @@ open class ThemedActivity : AppCompatActivity() {
             val flags = decor.systemUiVisibility
             decor.systemUiVisibility = if (pal.dark) flags and light.inv() else flags or light
         } catch (ignored: Exception) {
+            // Значки системных полей: не применились — остаются как были.
         }
     }
 

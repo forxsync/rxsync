@@ -1,7 +1,11 @@
 package org.rxsync.sync
 
 import android.content.Context
+import java.io.BufferedReader
+import java.io.File
+import java.io.InputStreamReader
 import org.rxsync.crypto.TransitCrypto
+import org.rxsync.data.Diag
 import org.rxsync.data.Direction
 import org.rxsync.data.Links
 import org.rxsync.data.Profile
@@ -11,9 +15,7 @@ import org.rxsync.data.Secrets
 import org.rxsync.data.SshConfig
 import org.rxsync.net.Ssh
 import org.rxsync.ui.Tr
-import java.io.BufferedReader
-import java.io.File
-import java.io.InputStreamReader
+import org.rxsync.util.Io
 
 /**
  * Восстановление шифрованного архива профиля (`<назначение>/<имя>-Encrypted`):
@@ -39,8 +41,22 @@ object RestoreRunner {
     /** Содержимое индекса и время его изменения (мс). */
     class IndexFile(val bytes: ByteArray, val time: Long)
 
+    /**
+     * Ход восстановления: [percent] — общий (0–100), [text] — строка о текущем шаге
+     * («Файл 21 из 35», «Отправка на сервер…»), [name] — имя текущего файла (может быть пустым),
+     * [download] — скачивание объекта с сервера (0–100, −1 — архив на устройстве или этапа нет),
+     * [decrypt] — расшифровка (0–100, −1 — этапа нет).
+     */
+    class Progress(
+        val percent: Int,
+        val text: String,
+        val name: String,
+        val download: Int,
+        val decrypt: Int
+    )
+
     interface Listener {
-        fun onProgress(percent: Int, text: String)
+        fun onProgress(p: Progress)
     }
 
     class RestoreError(message: String) : Exception(message)
@@ -134,13 +150,11 @@ object RestoreRunner {
             log(Tr.t("Команда: ") + full.joinToString(" ").let {
                 if (isSsh && hc != null) it.replace(hc, "<helper>") else it
             })
-            val pb = ProcessBuilder(full)
-            pb.directory(context.filesDir)
-            pb.redirectErrorStream(true)
-            pb.environment()["HOME"] = context.filesDir.absolutePath
-            if (daemonPass.isNotEmpty()) pb.environment()["RSYNC_PASSWORD"] = String(daemonPass)
-            val p = pb.start()
-            if (daemonPass.isNotEmpty()) pb.environment().remove("RSYNC_PASSWORD")
+            val p = RsyncProcess.start(
+                full,
+                context.filesDir,
+                if (daemonPass.isNotEmpty()) String(daemonPass) else null
+            )
             current = p
             try {
                 BufferedReader(InputStreamReader(p.inputStream)).use { r ->
@@ -222,13 +236,19 @@ object RestoreRunner {
         /**
          * Объект архива на устройстве: локальный файл как есть или копия во временной папке
          * [tmpDir] (её удаляет вызывающий). null — объекта нет.
+         * [onProgress] получает, сколько байт объекта уже скачано с сервера (опрос размера
+         * временного файла: rsync при обычном выводе о ходе не сообщает).
          */
-        fun objectFile(archiveDir: String, obj: String, tmpDir: File): File? {
-            // Имя объекта берётся из индекса и должно быть простым именем файла: без «/»,
-            // обратной косой черты и «..», иначе чужой индекс вывел бы чтение за пределы data.
-            if (obj.isEmpty() || obj == "." || obj == ".." || obj.contains('/') ||
-                obj.contains('\\') || obj.contains('\u0000')
-            ) return null
+        fun objectFile(
+            archiveDir: String,
+            obj: String,
+            tmpDir: File,
+            /** Ожидаемый размер объекта; нужен, чтобы отличить полный файл от оборванного. */
+            expectedBytes: Long = -1,
+            onProgress: ((Long) -> Unit)? = null
+        ): File? {
+            // Имя объекта берётся из индекса и должно быть простым именем файла.
+            if (!ArchivePaths.safeObjectName(obj)) return null
             val path = "$archiveDir/$DATA_DIR/$obj"
             if (local) {
                 val f = File(path)
@@ -237,17 +257,47 @@ object RestoreRunner {
             val spec = remoteSpec(path, false) ?: return null
             val tmp = File(tmpDir, obj)
             tmp.delete()
+            var finished = false
+            val watcher = if (onProgress == null) null else Thread {
+                var last = -1L
+                while (!finished) {
+                    val len = tmp.length()
+                    if (len != last) {
+                        last = len
+                        onProgress(len)
+                    }
+                    try {
+                        Thread.sleep(250)
+                    } catch (e: InterruptedException) {
+                        break
+                    }
+                }
+            }.also {
+                it.isDaemon = true
+                it.start()
+            }
             try {
                 val args = baseArgs()
+                // Без --inplace rsync пишет во временный файл .имя.XXXXXX и переименовывает его
+                // только в конце: размер временного файла всё скачивание остаётся нулевым.
+                args.add("--inplace")
                 args.add(spec)
                 args.add(tmp.absolutePath)
                 val code = exec(args)
-                if ((code == 0 || code == 23) && tmp.isFile && tmp.length() > 0) return tmp
+                // При --inplace файл заполняется на месте, поэтому при коде 23 в нём может
+                // остаться обрывок: такой файл принимаем, только если размер полный.
+                val complete = tmp.isFile && tmp.length() > 0 &&
+                    (code == 0 || (code == 23 && tmp.length() == expectedBytes))
+                if (complete) return tmp
                 tmp.delete()
                 return null
             } catch (e: Exception) {
                 tmp.delete()
                 return null
+            } finally {
+                finished = true
+                watcher?.interrupt()
+                watcher?.join(500)
             }
         }
 
@@ -325,6 +375,7 @@ object RestoreRunner {
             try {
                 current?.destroy()
             } catch (ignored: Exception) {
+                // Остановка процесса: он мог уже завершиться.
             }
         }
 
@@ -333,22 +384,10 @@ object RestoreRunner {
             transport = null
             if (tr != null) {
                 RsyncRunner.transports.remove(profile.id, tr)
-                try {
-                    tr.close()
-                } catch (ignored: Exception) {
-                }
+                Io.close { tr.close() }
             }
             org.rxsync.crypto.KeystoreSecret.wipe(daemonPass)
         }
-    }
-
-    /** Путь из индекса безопасен для записи в выбранную папку? (только относительный, без «..») */
-    private fun safeRelative(path: String): Boolean {
-        if (path.isEmpty() || path.startsWith("/") || path.contains('\u0000')) return false
-        for (part in path.split('/')) {
-            if (part.isEmpty() || part == "." || part == "..") return false
-        }
-        return true
     }
 
     /**
@@ -409,7 +448,7 @@ object RestoreRunner {
             var skipped = 0
             var badPath = 0
             for (e in manifest.entries) {
-                if (!safeRelative(e.path)) {
+                if (!ArchivePaths.safeRelative(e.path)) {
                     badPath++
                     log("Пропущен недопустимый путь из индекса: ${e.path}")
                     continue
@@ -445,32 +484,56 @@ object RestoreRunner {
             var doneBytes = 0L
             var stopped = false
             val total = pending.size
+            var shownPercent = -1
+            var shownText = ""
+            var shownName = ""
+            var shownDownload = -2
+            var shownDecrypt = -2
+            // Ход текущего файла по этапам: скачивание объекта (только с сервера) и расшифровка.
+            var download = if (src.local) -1 else 0
+            var decrypt = 0
+            // Имя файла передаётся отдельно от строки: экран ставит его второй строкой.
+            var name = ""
+            // Обновление прогресса при каждой смене процента, строки, имени или этапов — без лишней рассылки.
+            fun report(bytes: Long, text: String) {
+                val pct = if (needBytes <= 0) 100 else (bytes * 100 / needBytes).toInt().coerceIn(0, 99)
+                if (pct == shownPercent && text == shownText && name == shownName &&
+                    download == shownDownload && decrypt == shownDecrypt
+                ) return
+                shownPercent = pct
+                shownText = text
+                shownName = name
+                shownDownload = download
+                shownDecrypt = decrypt
+                listener?.onProgress(Progress(pct, text, name, download, decrypt))
+            }
             for ((i, e) in pending.withIndex()) {
                 if (src.cancelled) {
                     stopped = true
                     break
                 }
-                val label = e.path.substringAfterLast('/')
-                listener?.onProgress(
-                    if (needBytes <= 0) 100 else (doneBytes * 100 / needBytes).toInt().coerceIn(0, 99),
-                    "Файл ${i + 1} из $total: $label"
-                )
+                name = e.path.substringAfterLast('/')
+                val fileText = "Файл ${i + 1} из $total"
+                download = if (src.local) -1 else 0
+                decrypt = 0
+                report(doneBytes, fileText)
                 val out = File(if (remote) stageDir!! else destDir!!, e.path)
-                if (root != null) {
-                    try {
-                        val outCanon = out.canonicalPath
-                        if (!outCanon.startsWith(root.path + File.separator)) {
-                            log("Пропущен путь вне папки назначения: ${e.path}")
-                            failed++
-                            continue
-                        }
-                    } catch (ex: Exception) {
-                        failed++
-                        continue
-                    }
+                if (root != null && !ArchivePaths.insideRoot(out, root)) {
+                    log("Пропущен путь вне папки назначения: ${e.path}")
+                    failed++
+                    continue
                 }
+                // Скачивание объекта с сервера и расшифровка занимают в общем проценте
+                // по половине места файла; их раздельный ход показывают две полоски.
+                val objectBytes = TransitCrypto.objectSize(e.size)
                 val obj = try {
-                    src.objectFile(archiveDir, e.obj, tmpDir)
+                    src.objectFile(archiveDir, e.obj, tmpDir, objectBytes) { got ->
+                        if (download < 100) {
+                            download = (got * 100 / objectBytes).toInt().coerceIn(0, 100)
+                            val part = got.coerceAtMost(objectBytes) * e.size / objectBytes / 2
+                            report(doneBytes + part, fileText)
+                        }
+                    }
                 } catch (ex: Exception) {
                     log("Ошибка получения объекта ${e.obj}: ${ex.message ?: ex.javaClass.simpleName}")
                     null
@@ -480,12 +543,22 @@ object RestoreRunner {
                     log("Нет объекта для файла ${e.path}")
                     continue
                 }
+                val fromServer = !src.local
+                if (fromServer) download = 100
+                report(doneBytes + if (fromServer) e.size / 2 else 0L, fileText)
                 try {
                     out.parentFile?.mkdirs()
-                    TransitCrypto.decryptFile(obj, out, dataKey, e.sha256)
+                    TransitCrypto.decryptFile(obj, out, dataKey, e.sha256) { fileDone ->
+                        decrypt = if (e.size <= 0) 100
+                        else (fileDone * 100 / e.size).toInt().coerceIn(0, 100)
+                        val read = fileDone.coerceAtMost(e.size)
+                        val part = if (fromServer) e.size / 2 + read / 2 else read
+                        report(doneBytes + part, fileText)
+                    }
                     try {
                         out.setLastModified(e.mtime)
                     } catch (ignored: Exception) {
+                        // Время изменения — по возможности: на части хранилищ не ставится.
                     }
                     restored++
                     doneBytes += e.size
@@ -500,12 +573,13 @@ object RestoreRunner {
 
             var sent = 0
             if (remote && !stopped && restored > 0) {
-                listener?.onProgress(100, "Отправка на сервер…")
+                // Отправка идёт по файлам целиком, поэтапных полосок для неё нет.
+                listener?.onProgress(Progress(100, "Отправка на сервер…", "", -1, -1))
                 log("=== Отправка на сервер: $destPath ===")
                 sent = up!!.upload(stageDir!!, destPath ?: "", skipExisting)
                 log("Передано на сервер файлов: $sent")
             }
-            listener?.onProgress(100, "")
+            listener?.onProgress(Progress(100, "", "", -1, -1))
             return Result(restored, skipped, missing, failed, doneBytes, stopped, sent)
         } finally {
             tmpDir.deleteRecursively()
@@ -533,13 +607,15 @@ object RestoreRunner {
                             }
                             raf.setLength(0)
                         }
-                    } catch (ignored: Exception) {
+                    } catch (e: Exception) {
+                        Diag.warn("RestoreRunner", e)
                     }
                     f.delete()
                 }
             }
             dir.delete()
-        } catch (ignored: Exception) {
+        } catch (e: Exception) {
+            Diag.warn("RestoreRunner", e)
         }
     }
 }

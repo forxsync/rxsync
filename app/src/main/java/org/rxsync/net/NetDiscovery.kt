@@ -15,6 +15,8 @@ import java.net.URI
 import java.net.URL
 import java.util.ArrayDeque
 import java.util.regex.Pattern
+import org.rxsync.data.Diag
+import org.rxsync.util.Io
 
 /**
  * Поиск устройств в локальной сети.
@@ -101,15 +103,7 @@ object NetDiscovery {
                 queue.clear()
             }
             handler.removeCallbacks(finishTask)
-            val manager = nsd
-            for (l in ArrayList(activeListeners)) {
-                try {
-                    manager?.stopServiceDiscovery(l)
-                } catch (ignored: Exception) {
-                }
-            }
-            activeListeners.clear()
-            closeSsdp()
+            stopListeners()
         }
 
         private fun finish() {
@@ -119,28 +113,22 @@ object NetDiscovery {
                 queue.clear()
             }
             handler.removeCallbacks(finishTask)
-            val manager = nsd
-            for (l in ArrayList(activeListeners)) {
-                try {
-                    manager?.stopServiceDiscovery(l)
-                } catch (ignored: Exception) {
-                }
-            }
-            activeListeners.clear()
-            closeSsdp()
+            stopListeners()
             listener.onFound(snapshotLocked())
             listener.onFinished()
         }
 
+        /** Останавливает прослушивание mDNS и закрывает SSDP-сокет. */
+        private fun stopListeners() {
+            val manager = nsd
+            for (l in ArrayList(activeListeners)) Io.close { manager?.stopServiceDiscovery(l) }
+            activeListeners.clear()
+            closeSsdp()
+        }
+
         private fun closeSsdp() {
-            try {
-                ssdpSocket?.close()
-            } catch (ignored: Exception) {
-            }
-            try {
-                multicastLock?.release()
-            } catch (ignored: Exception) {
-            }
+            Io.close(ssdpSocket)
+            Io.close { multicastLock?.release() }
             multicastLock = null
         }
 
@@ -208,23 +196,18 @@ object NetDiscovery {
                 override fun onDiscoveryStopped(serviceType: String) {}
 
                 override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
-                    try {
-                        manager.stopServiceDiscovery(this)
-                    } catch (ignored: Exception) {
-                    }
+                    Io.close { manager.stopServiceDiscovery(this) }
                 }
 
                 override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {
-                    try {
-                        manager.stopServiceDiscovery(this)
-                    } catch (ignored: Exception) {
-                    }
+                    Io.close { manager.stopServiceDiscovery(this) }
                 }
             }
             activeListeners.add(l)
             try {
                 manager.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, l)
             } catch (ignored: Exception) {
+                // Ошибка придёт в onStartDiscoveryFailed — поиск просто не начнётся.
             }
         }
 
@@ -289,6 +272,7 @@ object NetDiscovery {
                         ml?.acquire()
                         multicastLock = ml
                     } catch (ignored: Exception) {
+                        // Без блокировки multicast часть устройств не ответит, поиск продолжится.
                     }
                     sock = DatagramSocket()
                     ssdpSocket = sock
@@ -319,11 +303,9 @@ object NetDiscovery {
                         parseSsdp(pkt, seenLocation)
                     }
                 } catch (ignored: Exception) {
+                    // Поиск прерван или сокет закрыт — что успели найти, то и вернём.
                 } finally {
-                    try {
-                        sock?.close()
-                    } catch (ignored: Exception) {
-                    }
+                    Io.close(sock)
                 }
             }
             t.isDaemon = true
@@ -357,6 +339,7 @@ object NetDiscovery {
                     val h = URI(safeLoc).host
                     if (!h.isNullOrEmpty()) host = h
                 } catch (ignored: Exception) {
+                    // Ссылка без хоста — такой ответ пропускаем.
                 }
             }
             val fallback = server.take(48).ifEmpty { "UPnP-устройство" }
@@ -425,10 +408,7 @@ object NetDiscovery {
             } catch (e: Exception) {
                 ""
             } finally {
-                try {
-                    conn?.disconnect()
-                } catch (ignored: Exception) {
-                }
+                Io.close { conn?.disconnect() }
             }
         }
     }

@@ -3,11 +3,6 @@ package org.rxsync.sync
 import android.content.Context
 import android.net.LocalServerSocket
 import android.net.LocalSocket
-import net.schmizz.sshj.SSHClient
-import net.schmizz.sshj.connection.channel.direct.Session
-import org.rxsync.data.Profile
-import org.rxsync.data.SshConfig
-import org.rxsync.net.Ssh
 import java.io.BufferedInputStream
 import java.io.DataInputStream
 import java.io.File
@@ -15,6 +10,13 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.security.SecureRandom
 import java.util.Collections
+import net.schmizz.sshj.SSHClient
+import net.schmizz.sshj.connection.channel.direct.Session
+import org.rxsync.data.Diag
+import org.rxsync.data.Profile
+import org.rxsync.data.SshConfig
+import org.rxsync.net.Ssh
+import org.rxsync.util.Io
 
 /**
  * Транспорт rsync через SSH для одного запуска синхронизации.
@@ -144,7 +146,7 @@ class SshTransport(
                 session.exec(remoteCmd)
             } catch (e: Exception) {
                 fail(describeExec(e))
-                closeQuietly(session)
+                Io.close(session)
                 return
             }
             commands.add(cmd)
@@ -161,19 +163,13 @@ class SshTransport(
             joinQuietly(tIn)
             joinQuietly(tOut)
             joinQuietly(tErr)
-            try {
-                cmd.close()
-            } catch (ignored: Exception) {
-            }
-            closeQuietly(session)
+            Io.close(cmd)
+            Io.close(session)
         } catch (e: Exception) {
             // Обрыв при остановке — не ошибка.
             if (!closed) fail(Ssh.trimMsg(e.message ?: e.javaClass.simpleName))
         } finally {
-            try {
-                sock.close()
-            } catch (ignored: Exception) {
-            }
+            Io.close(sock)
         }
     }
 
@@ -189,12 +185,10 @@ class SshTransport(
                 }
             }
         } catch (ignored: Exception) {
+            // Поток закрылся — передача по каналу завершена.
         }
-        try {
-            remoteIn.flush()
-            remoteIn.close()
-        } catch (ignored: Exception) {
-        }
+        Io.close { remoteIn.flush() }
+        Io.close(remoteIn)
     }
 
     private fun pumpFromRemote(remoteOut: InputStream, sock: LocalSocket, output: OutputStream) {
@@ -209,12 +203,14 @@ class SshTransport(
                 }
             }
         } catch (ignored: Exception) {
+            // Поток закрылся — передача по каналу завершена.
         }
         // Конец данных от сервера: helper должен увидеть EOF на сокете (stdout rsync закрыт).
         try {
             output.flush()
             sock.shutdownOutput()
         } catch (ignored: Exception) {
+            // Конец данных: helper должен увидеть закрытие вывода.
         }
     }
 
@@ -233,6 +229,7 @@ class SshTransport(
                 }
             }
         } catch (ignored: Exception) {
+            // Поток stderr закрылся — читать больше нечего.
         }
     }
 
@@ -290,22 +287,16 @@ class SshTransport(
         closed = true
         val srv = server
         server = null
-        try {
-            srv?.close()
-        } catch (ignored: Exception) {
-        }
+        Io.close(srv)
         val cmds = ArrayList<String>()
         synchronized(commands) {
             for (c in commands) {
-                try {
-                    c.close()
-                } catch (ignored: Exception) {
-                }
+                Io.close(c)
             }
             commands.clear()
         }
         synchronized(sessions) {
-            for (s in sessions) closeQuietly(s)
+            for (s in sessions) Io.close(s)
             sessions.clear()
         }
         Ssh.closeQuietly(ssh)
@@ -323,6 +314,7 @@ class SshTransport(
             try {
                 t.join(left)
             } catch (ignored: InterruptedException) {
+                // Ожидание прервано — выходим по таймауту.
             }
         }
     }
@@ -331,14 +323,8 @@ class SshTransport(
         try {
             t.join()
         } catch (ignored: InterruptedException) {
+            // Ожидание прервано — возвращаем признак прерывания вызывающему.
             Thread.currentThread().interrupt()
-        }
-    }
-
-    private fun closeQuietly(session: Session) {
-        try {
-            session.close()
-        } catch (ignored: Exception) {
         }
     }
 

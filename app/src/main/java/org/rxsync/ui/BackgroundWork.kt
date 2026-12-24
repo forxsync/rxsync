@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import org.rxsync.data.Diag
 
 /**
  * Работа приложения в фоне: Android по умолчанию ограничивает фоновые задачи
@@ -52,6 +53,7 @@ object BackgroundWork {
                 context.startActivity(intent)
                 return
             } catch (ignored: Exception) {
+                // Это действие недоступно — пробуем следующее.
             }
         }
     }

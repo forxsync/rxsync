@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.os.LocaleList
 import java.util.Locale
+import org.rxsync.data.Diag
 
 /**
  * Язык приложения: «Как в системе» (по умолчанию), русский, китайский, английский.
@@ -694,7 +695,7 @@ object Tr {
         "Файл ключа пуст" to "Key file is empty",
         "Файл ключа слишком большой" to "Key file is too large",
         "Файл не является резервной копией Rxsync или повреждён" to "The file is not an Rxsync backup or is damaged",
-        "Файл объекта оборван: нет последнего чанка" to "Object file is cut short: the last chunk is missing",
+        "Файл объекта неполный" to "Object file is incomplete",
         "Фон карточек («Карточка») и/или окна («Фон») с переходом оттенка. «Сила градиента» — насколько, «Направление градиента» — какая сторона светлее (0° — верх, 90° — лево, 180° — низ, 270° — право). Можно включить оба." to "Card background («Card») and/or window background («Background») with a colour shift. «Gradient strength» — how strong, «Gradient direction» — which side is lighter (0° — top, 90° — left, 180° — bottom, 270° — right). Both can be enabled.",
         "Чт" to "Thu",
         "Шифрование выключено" to "Encryption is off",
@@ -881,6 +882,9 @@ object Tr {
         "Удалён устаревший объект {}" to "Obsolete object deleted: {}",
         "Устарело: {} дн." to "Outdated: {} d",
         "Файл {} из {}: {}" to "File {} of {}: {}",
+        "Файл {} из {}" to "File {} of {}",
+        "Скачивание с сервера" to "Downloading from server",
+        "Расшифровка" to "Decryption",
         "Файл создан более новой версией Rxsync (версия {}). Обновите приложение." to "The file was created by a newer version of Rxsync (version {}). Update the app.",
         "Файл сохранён: {}" to "File saved: {}",
         "Это не папка: {}" to "This is not a folder: {}",
@@ -1494,7 +1498,7 @@ object Tr {
         "Файл ключа пуст" to "密钥文件为空",
         "Файл ключа слишком большой" to "密钥文件过大",
         "Файл не является резервной копией Rxsync или повреждён" to "该文件不是 Rxsync 备份或已损坏",
-        "Файл объекта оборван: нет последнего чанка" to "对象文件中断：缺少最后一个分块",
+        "Файл объекта неполный" to "对象文件不完整",
         "Фон карточек («Карточка») и/или окна («Фон») с переходом оттенка. «Сила градиента» — насколько, «Направление градиента» — какая сторона светлее (0° — верх, 90° — лево, 180° — низ, 270° — право). Можно включить оба." to "卡片背景（「卡片」）和/或窗口背景（「背景」）的色相过渡。「渐变强度」——强度大小，「渐变方向」——哪一侧更亮（0°——上，90°——左，180°——下，270°——右）。两者都可启用。",
         "Чт" to "周四",
         "Шифрование выключено" to "加密已关闭",
@@ -1681,6 +1685,9 @@ object Tr {
         "Удалён устаревший объект {}" to "已删除过期对象 {}",
         "Устарело: {} дн." to "已过期 {} 天",
         "Файл {} из {}: {}" to "文件 {} / {}：{}",
+        "Файл {} из {}" to "文件 {} / {}",
+        "Скачивание с сервера" to "正在从服务器下载",
+        "Расшифровка" to "解密",
         "Файл создан более новой версией Rxsync (версия {}). Обновите приложение." to "该文件由更新版本的 Rxsync 创建（版本 {}）。请更新应用。",
         "Файл сохранён: {}" to "文件已保存：{}",
         "Это не папка: {}" to "这不是文件夹：{}",
@@ -1823,6 +1830,7 @@ object Tr {
                 if (tr != cur.toString()) v.text = tr
             }
         } catch (ignored: Exception) {
+            // Без перевода текст остаётся на языке оригинала.
         }
         if (v is android.widget.EditText) {
             try {
@@ -1832,6 +1840,7 @@ object Tr {
                     if (tr != h.toString()) v.hint = tr
                 }
             } catch (ignored: Exception) {
+                // Без перевода подсказка остаётся на языке оригинала.
             }
         }
     }

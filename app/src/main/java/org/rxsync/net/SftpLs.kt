@@ -5,7 +5,9 @@ import net.schmizz.sshj.sftp.FileMode
 import net.schmizz.sshj.sftp.Response
 import net.schmizz.sshj.sftp.SFTPClient
 import net.schmizz.sshj.sftp.SFTPException
+import org.rxsync.data.Diag
 import org.rxsync.data.Profile
+import org.rxsync.util.Io
 
 /** Просмотр каталогов на сервере по SFTP. */
 object SftpLs {
@@ -96,6 +98,7 @@ object SftpLs {
                         }
                     }
                 } catch (ignored: Exception) {
+                    // Запись без атрибутов — пропускаем.
                 }
             }
             return r
@@ -103,10 +106,7 @@ object SftpLs {
             r.error = Ssh.trimMsg(e.message ?: e.javaClass.simpleName)
             return r
         } finally {
-            try {
-                sftp?.close()
-            } catch (ignored: Exception) {
-            }
+            Io.close(sftp)
             Ssh.closeQuietly(ssh)
         }
     }
@@ -132,10 +132,7 @@ object SftpLs {
         } catch (e: Exception) {
             return Ssh.trimMsg(describeSftp(e, path))
         } finally {
-            try {
-                sftp?.close()
-            } catch (ignored: Exception) {
-            }
+            Io.close(sftp)
             Ssh.closeQuietly(ssh)
         }
     }

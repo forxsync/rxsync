@@ -27,11 +27,19 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import org.rxsync.app.R
 import org.rxsync.crypto.BackupCrypto
+import org.rxsync.data.AndroidBackupStore
 import org.rxsync.data.AppSettings
 import org.rxsync.data.Backup
 import org.rxsync.data.BackupFormatException
+import org.rxsync.data.Diag
 import org.rxsync.data.Direction
 import org.rxsync.data.Links
 import org.rxsync.data.Profile
@@ -39,12 +47,6 @@ import org.rxsync.data.ProfileStore
 import org.rxsync.data.Schedule
 import org.rxsync.sync.RestoreRunner
 import org.rxsync.sync.ScheduleAlarm
-import java.io.ByteArrayOutputStream
-import java.io.IOException
-import java.io.InputStream
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
  * Экран «Настройки»: уведомления и экспорт/импорт настроек приложения и профилей.
@@ -615,7 +617,7 @@ class SettingsActivity : ThemedActivity() {
         val password = if (encrypt) setPassword.text.toString().toCharArray() else null
         Thread {
             try {
-                val json = Backup.build(this, withPasswords, withKeys, allKeys)
+                val json = Backup.build(AndroidBackupStore(this), withPasswords, withKeys, allKeys)
                 val plain = json.toByteArray(Charsets.UTF_8)
                 val bytes: ByteArray = if (password != null) {
                     BackupCrypto.encrypt(plain, password).also { java.util.Arrays.fill(plain, 0) }
@@ -664,6 +666,7 @@ class SettingsActivity : ThemedActivity() {
                     )
                     intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, dirDoc)
                 } catch (ignored: Exception) {
+                    // Папка откроется без перехода к последней — не критично.
                 }
             }
         }
@@ -805,7 +808,7 @@ class SettingsActivity : ThemedActivity() {
     private fun doApply(data: Backup.Data, replaceProfiles: Boolean, replaceSettings: Boolean) {
         Thread {
             try {
-                val res = Backup.apply(this, data, replaceProfiles, replaceSettings)
+                val res = Backup.apply(AndroidBackupStore(this), data, replaceProfiles, replaceSettings)
                 runOnUiThread {
                     bind()
                     ScheduleAlarm.reload(this)
@@ -864,6 +867,7 @@ class SettingsActivity : ThemedActivity() {
                     row.setBackgroundResource(out.resourceId)
                 }
             } catch (ignored: Exception) {
+                // Фон строки по умолчанию, если тема не задала атрибут.
             }
             val t = TextView(this)
             t.text = Tr.t(title)

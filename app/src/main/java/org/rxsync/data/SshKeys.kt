@@ -2,14 +2,6 @@ package org.rxsync.data
 
 import android.content.Context
 import android.util.Base64
-import org.bouncycastle.crypto.generators.Ed25519KeyPairGenerator
-import org.bouncycastle.crypto.params.Ed25519KeyGenerationParameters
-import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
-import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
-import org.json.JSONArray
-import org.json.JSONObject
-import org.rxsync.crypto.KeystoreSecret
-import org.rxsync.net.Ssh
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.StringReader
@@ -18,6 +10,14 @@ import java.security.MessageDigest
 import java.security.PublicKey
 import java.security.SecureRandom
 import java.util.UUID
+import org.bouncycastle.crypto.generators.Ed25519KeyPairGenerator
+import org.bouncycastle.crypto.params.Ed25519KeyGenerationParameters
+import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
+import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
+import org.json.JSONArray
+import org.json.JSONObject
+import org.rxsync.crypto.KeystoreSecret
+import org.rxsync.net.Ssh
 
 /** Ошибка ключа SSH с понятным пользователю текстом. */
 class SshKeyException(message: String) : Exception(message)
@@ -147,7 +147,8 @@ object SshKeys {
             if (legacy != null) {
                 try {
                     save(context, key.copy(sealedPrivate = KeystoreSecret.seal(legacy, "sshkey:" + key.id)))
-                } catch (ignored: Exception) {
+                } catch (e: Exception) {
+                    Diag.warn("SshKeys", e)
                 }
                 chars = legacy
             }

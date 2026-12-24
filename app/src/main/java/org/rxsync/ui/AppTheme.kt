@@ -1,12 +1,13 @@
 package org.rxsync.ui
 
 import android.content.Context
-import org.rxsync.app.R
-import org.rxsync.data.ThemeOverride
-import org.rxsync.data.ThemeData
-import org.rxsync.data.ThemeTint
 import android.graphics.Color
 import kotlin.math.roundToInt
+import org.rxsync.app.R
+import org.rxsync.data.Diag
+import org.rxsync.data.ThemeData
+import org.rxsync.data.ThemeOverride
+import org.rxsync.data.ThemeTint
 
 /**
  * Цвета, посчитанные из темы приложения.
@@ -762,6 +763,14 @@ object AppTheme {
         }
     }
 
+    /** Окраска вида не обязательна: не поддержал свойство — вид остаётся как есть. */
+    private inline fun tryTint(body: () -> Unit) {
+        try {
+            body()
+        } catch (ignored: Exception) {
+        }
+    }
+
     /** Перекрашивает текст и значки вида по палитре. */
     private fun recolor(v: android.view.View) {
         val t = theme()
@@ -771,10 +780,7 @@ object AppTheme {
         val link = plain && t.btnStyle == ThemeData.BTN_LINK
         if (v is android.widget.Button) {
             // Кнопка AppCompat красит фон цветом темы (backgroundTint) и затирает нашу фигуру — снимаем.
-            try {
-                v.backgroundTintList = null
-            } catch (ignored: Exception) {
-            }
+            tryTint { v.backgroundTintList = null }
             // Простой вид: квадратная кнопка с заливкой — текст цветом фона, кнопка-ссылка —
             // подчёркнутый текст акцентом. Иначе — как обычно, текст акцентом.
             val want = if (square) pal.bg else pal.accent
@@ -790,10 +796,7 @@ object AppTheme {
             if (v.currentTextColor != txt) v.setTextColor(txt)
             v.setHintTextColor(withAlpha(txt, 150))
             val tint = android.content.res.ColorStateList.valueOf(pal.accent)
-            try {
-                if (v.backgroundTintList != tint) v.backgroundTintList = tint
-            } catch (ignored: Exception) {
-            }
+            tryTint { if (v.backgroundTintList != tint) v.backgroundTintList = tint }
         } else if (v is android.widget.TextView) {
             val cur = v.currentTextColor
             val mapped = mapStaticColor(cur)
@@ -845,7 +848,7 @@ object AppTheme {
         refixBackground(v)
         recolor(v)
         if (v is android.widget.Spinner) {
-            try {
+            tryTint {
                 v.setPopupBackgroundDrawable(popupBackground(density))
                 val a = v.adapter
                 if (a != null && a !is ThemedSpinnerAdapter && a !is ThemedSpinnerArrayAdapter) {
@@ -854,26 +857,32 @@ object AppTheme {
                     v.adapter = ThemedSpinnerAdapter(a)
                     if (pos > 0) v.setSelection(pos)
                 }
-            } catch (ignored: Exception) {
             }
         }
         if (v is android.widget.CompoundButton) {
-            try {
-                // Галки и радиокнопки красятся акцентом темы. Цвет из ресурсов темы
-                // framework запоминает и после смены темы может оставить прежний акцент,
-                // поэтому ставим свой список цветов из палитры (выключенные — серые).
+            // Галки и радиокнопки красятся акцентом темы. Цвет из ресурсов темы
+            // framework запоминает и после смены темы может оставить прежний акцент,
+            // поэтому ставим свой список цветов из палитры (выключенные — серые).
+            tryTint {
                 val tint = compoundTint()
                 if (v.buttonTintList != tint) v.buttonTintList = tint
-            } catch (ignored: Exception) {
+            }
+        }
+        if (v is android.widget.ProgressBar && v !is android.widget.SeekBar) {
+            // Полоса хода красится акцентом темы поверх дорожки цвета рамки карточки.
+            tryTint {
+                val acc = android.content.res.ColorStateList.valueOf(palette().accent)
+                if (v.progressTintList != acc) v.progressTintList = acc
+                val track = android.content.res.ColorStateList.valueOf(palette().cardStroke)
+                if (v.progressBackgroundTintList != track) v.progressBackgroundTintList = track
             }
         }
         if (v is android.widget.SeekBar) {
-            try {
-                // Ползунок красится акцентом темы, а не статическим цветом из разметки.
+            // Ползунок красится акцентом темы, а не статическим цветом из разметки.
+            tryTint {
                 val acc = android.content.res.ColorStateList.valueOf(palette().accent)
                 if (v.progressTintList != acc) v.progressTintList = acc
                 if (v.thumbTintList != acc) v.thumbTintList = acc
-            } catch (ignored: Exception) {
             }
         }
         val shape = ThemeResources.shapeOf(v.background)

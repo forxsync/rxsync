@@ -2,6 +2,7 @@ package org.rxsync.ui
 
 import android.content.Context
 import android.view.View
+import org.rxsync.data.Diag
 
 /**
  * Всплывающие окна, которые после показа получают тень текста из темы приложения
@@ -34,6 +35,7 @@ class ThemedDialog {
                 // красим каждую новую строку по палитре.
                 fixLists(decor, density)
             } catch (ignored: Exception) {
+                // Оформление окна: сбой окраски работе не мешает.
             }
         }
 
@@ -61,6 +63,7 @@ class ThemedDialog {
             try {
                 AppTheme.applyShadows(view, view.resources.displayMetrics.density, allowed)
             } catch (ignored: Exception) {
+                // Оформление вида: сбой окраски работе не мешает.
             }
         }
     }

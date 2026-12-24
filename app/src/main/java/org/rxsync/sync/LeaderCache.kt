@@ -1,13 +1,14 @@
 package org.rxsync.sync
 
 import android.content.Context
+import java.io.File
+import java.util.Calendar
+import org.json.JSONObject
 import org.rxsync.crypto.KeystoreSecret
+import org.rxsync.data.Diag
 import org.rxsync.data.Direction
 import org.rxsync.data.Links
 import org.rxsync.data.Profile
-import org.json.JSONObject
-import java.io.File
-import java.util.Calendar
 
 /**
  * Кэш списка файлов ведущего профиля для случая, когда связанный профиль шифрует данные
@@ -45,7 +46,8 @@ object LeaderCache {
     private fun saveSignature(context: Context, profileId: String, sig: String) {
         try {
             sigPrefs(context).edit().putString("sig_$profileId", sig).apply()
-        } catch (ignored: Exception) {
+        } catch (e: Exception) {
+            Diag.warn("LeaderCache", e)
         }
     }
 
@@ -125,7 +127,8 @@ object LeaderCache {
                 part.renameTo(f)
             }
             if (profile != null) saveSignature(context, profileId, signature(profile))
-        } catch (ignored: Exception) {
+        } catch (e: Exception) {
+            Diag.warn("LeaderCache", e)
         }
     }
 
@@ -154,7 +157,8 @@ object LeaderCache {
             f.delete()
             File(f.parentFile, f.name + ".part").delete()
             sigPrefs(context).edit().remove("sig_$profileId").apply()
-        } catch (ignored: Exception) {
+        } catch (e: Exception) {
+            Diag.warn("LeaderCache", e)
         }
     }
 
@@ -187,7 +191,8 @@ object LeaderCache {
                 f.delete()
                 part.renameTo(f)
             }
-        } catch (ignored: Exception) {
+        } catch (e: Exception) {
+            Diag.warn("LeaderCache", e)
         }
     }
 
@@ -206,7 +211,8 @@ object LeaderCache {
     fun clearGone(context: Context, leaderId: String) {
         try {
             goneFile(context, leaderId).delete()
-        } catch (ignored: Exception) {
+        } catch (e: Exception) {
+            Diag.warn("LeaderCache", e)
         }
     }
 

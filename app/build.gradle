@@ -24,8 +24,8 @@ android {
         applicationId "org.rxsync.app"
         minSdkVersion 26
         targetSdkVersion 28
-        versionCode 102
-        versionName "0.8.72-beta"
+        versionCode 108
+        versionName "0.8.78-beta"
         vectorDrawables.useSupportLibrary = true
     }
 
@@ -89,4 +89,7 @@ dependencies {
     implementation 'com.hierynomus:sshj:0.50.0'
     implementation 'org.slf4j:slf4j-api:2.0.7'
     runtimeOnly 'org.slf4j:slf4j-nop:2.0.7'
+    // Юнит-тесты на JVM: без устройства и без эмулятора.
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20180813'
 }

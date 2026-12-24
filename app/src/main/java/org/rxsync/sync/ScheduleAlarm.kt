@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import org.rxsync.data.AppSettings
+import org.rxsync.data.Diag
 import org.rxsync.data.Profile
 import org.rxsync.data.ProfileStore
 import org.rxsync.data.Schedule
@@ -75,7 +76,8 @@ object ScheduleAlarm {
                 // Точные будильники запрещены системой — ставим обычный «с пробуждением».
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi)
             }
-        } catch (ignored: Exception) {
+        } catch (e: Exception) {
+            Diag.warn("ScheduleAlarm", e)
         }
     }
 
@@ -85,7 +87,8 @@ object ScheduleAlarm {
             val app = context.applicationContext
             val am = app.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
             am.cancel(alarmIntent(app))
-        } catch (ignored: Exception) {
+        } catch (e: Exception) {
+            Diag.warn("ScheduleAlarm", e)
         }
     }
 

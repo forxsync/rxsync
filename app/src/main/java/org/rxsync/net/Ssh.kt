@@ -1,19 +1,6 @@
 package org.rxsync.net
 
 import android.content.Context
-import net.schmizz.sshj.DefaultConfig
-import net.schmizz.sshj.SSHClient
-import net.schmizz.sshj.common.KeyType
-import net.schmizz.sshj.transport.verification.HostKeyVerifier
-import net.schmizz.sshj.userauth.UserAuthException
-import org.rxsync.crypto.KeystoreSecret
-import org.rxsync.data.Profile
-import org.rxsync.data.Secrets
-import org.rxsync.data.SshAuth
-import org.rxsync.data.SshConfig
-import org.rxsync.data.SshKey
-import org.rxsync.data.SshKeys
-import org.rxsync.data.SshKnownHosts
 import java.net.ConnectException
 import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
@@ -21,6 +8,21 @@ import java.net.UnknownHostException
 import java.security.PublicKey
 import java.security.Security
 import java.util.concurrent.TimeoutException
+import net.schmizz.sshj.DefaultConfig
+import net.schmizz.sshj.SSHClient
+import net.schmizz.sshj.common.KeyType
+import net.schmizz.sshj.transport.verification.HostKeyVerifier
+import net.schmizz.sshj.userauth.UserAuthException
+import org.rxsync.crypto.KeystoreSecret
+import org.rxsync.data.Diag
+import org.rxsync.data.Profile
+import org.rxsync.data.Secrets
+import org.rxsync.data.SshAuth
+import org.rxsync.data.SshConfig
+import org.rxsync.data.SshKey
+import org.rxsync.data.SshKeys
+import org.rxsync.data.SshKnownHosts
+import org.rxsync.util.Io
 
 /**
  * SSH-подключение (sshj): проверка ключа сервера по общему списку known_hosts,
@@ -159,6 +161,7 @@ object Ssh {
         try {
             ssh.connection.keepAlive.keepAliveInterval = KEEPALIVE_SEC
         } catch (ignored: Exception) {
+            // Интервал keep-alive не критичен: соединение работает и без него.
         }
         try {
             if (conn.auth == SshAuth.PASSWORD) {
@@ -194,14 +197,8 @@ object Ssh {
 
     fun closeQuietly(ssh: SSHClient?) {
         if (ssh == null) return
-        try {
-            ssh.disconnect()
-        } catch (ignored: Exception) {
-        }
-        try {
-            ssh.close()
-        } catch (ignored: Exception) {
-        }
+        Io.close { ssh.disconnect() }
+        Io.close(ssh)
     }
 
     /** Понятный текст для сетевых ошибок подключения. */

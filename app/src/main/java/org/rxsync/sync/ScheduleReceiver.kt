@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import org.rxsync.data.AppSettings
+import org.rxsync.data.Diag
 import org.rxsync.data.ProfileStore
 
 /**
@@ -21,7 +22,8 @@ class ScheduleReceiver : BroadcastReceiver() {
                 Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
                 Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED -> ScheduleAlarm.reload(app)
             }
-        } catch (ignored: Exception) {
+        } catch (e: Exception) {
+            Diag.warn("ScheduleReceiver", e)
         }
     }
 

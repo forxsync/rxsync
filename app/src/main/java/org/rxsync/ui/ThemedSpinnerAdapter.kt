@@ -7,6 +7,7 @@ import android.widget.ArrayAdapter
 import android.widget.Spinner
 import android.widget.SpinnerAdapter
 import org.rxsync.app.R
+import org.rxsync.data.Diag
 
 /**
  * Выпадающий список, который перед показом списка пунктов сам ставит ему фон из палитры.
@@ -26,6 +27,7 @@ class ThemedSpinner : Spinner {
         try {
             setPopupBackgroundDrawable(AppTheme.popupBackground(resources.displayMetrics.density))
         } catch (ignored: Exception) {
+            // Фон списка по теме: не применился — остаётся стандартный.
         }
         return super.performClick()
     }

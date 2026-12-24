@@ -1,7 +1,11 @@
 package org.rxsync.sync
 
 import android.content.Context
-import org.rxsync.ui.Tr
+import java.io.BufferedReader
+import java.io.File
+import java.io.InputStreamReader
+import java.util.concurrent.ConcurrentHashMap
+import org.rxsync.data.Diag
 import org.rxsync.data.Direction
 import org.rxsync.data.Links
 import org.rxsync.data.Profile
@@ -14,10 +18,7 @@ import org.rxsync.data.SshConfig
 import org.rxsync.data.SshKeys
 import org.rxsync.data.SshPaths
 import org.rxsync.net.Ssh
-import java.io.BufferedReader
-import java.io.File
-import java.io.InputStreamReader
-import java.util.concurrent.ConcurrentHashMap
+import org.rxsync.ui.Tr
 
 /** Итог одного запуска синхронизации. */
 data class SyncOutcome(
@@ -101,7 +102,8 @@ object RsyncRunner {
     fun appendNote(context: Context, profileId: String, text: String) {
         try {
             logFile(context, profileId).appendText(text + "\n")
-        } catch (ignored: Exception) {
+        } catch (e: Exception) {
+            Diag.warn("RsyncRunner", e)
         }
     }
 
@@ -254,7 +256,8 @@ object RsyncRunner {
             val text = "Синхронизация невозможна — сначала настройте профиль: $problem."
             try {
                 logFile(context, profile.id).writeText(text + "\n")
-            } catch (ignored: Exception) {
+            } catch (e: Exception) {
+                Diag.warn("RsyncRunner", e)
             }
             return SyncOutcome(false, "Сначала настройте профиль: $problem")
         }
@@ -269,7 +272,8 @@ object RsyncRunner {
         if (profile.direction != Direction.TO_SERVER) {
             try {
                 File(profile.destination).mkdirs()
-            } catch (ignored: Exception) {
+            } catch (e: Exception) {
+                Diag.warn("RsyncRunner", e)
             }
         }
 
@@ -291,7 +295,8 @@ object RsyncRunner {
             logWriter = java.io.BufferedWriter(
                 java.io.OutputStreamWriter(java.io.FileOutputStream(logFile, false), "UTF-8")
             )
-        } catch (ignored: Exception) {
+        } catch (e: Exception) {
+            Diag.warn("RsyncRunner", e)
         }
         fun writeLog(line: String) {
             if (line.isBlank()) return
@@ -299,7 +304,8 @@ object RsyncRunner {
                 logWriter?.write(Tr.t(line))
                 logWriter?.write("\n")
                 logWriter?.flush()
-            } catch (ignored: Exception) {
+            } catch (e: Exception) {
+                Diag.warn("RsyncRunner", e)
             }
         }
         fun finishLog(error: String?) {
@@ -311,7 +317,8 @@ object RsyncRunner {
                     }
                 )
                 logWriter?.close()
-            } catch (ignored: Exception) {
+            } catch (e: Exception) {
+                Diag.warn("RsyncRunner", e)
             }
             logWriter = null
         }
@@ -412,13 +419,11 @@ object RsyncRunner {
                         }
                         listArgs.add(job.sourceArg)
                         writeLog("=== Список файлов на сервере: ${job.sourceArg} ===")
-                        val pb = ProcessBuilder(listArgs)
-                        pb.directory(context.filesDir)
-                        pb.redirectErrorStream(true)
-                        pb.environment()["HOME"] = context.filesDir.absolutePath
-                        if (pass.isNotEmpty()) pb.environment()["RSYNC_PASSWORD"] = toCharsString(pass)
-                        val process = pb.start()
-                        if (pass.isNotEmpty()) pb.environment().remove("RSYNC_PASSWORD")
+                        val process = RsyncProcess.start(
+                            listArgs,
+                            context.filesDir,
+                            if (pass.isNotEmpty()) toCharsString(pass) else null
+                        )
                         running[profile.id] = process
                         val serverFiles = HashMap<String, LeaderCache.Item>()
                         BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
@@ -508,13 +513,11 @@ object RsyncRunner {
                 writeLog("=== ${index + 1}/${planJobs.size}: ${job.sourceArg} → ${job.targetArg} ===")
                 writeLog(Tr.t("Команда: ") + args.joinToString(" ").let { if (isSsh && helperCmd != null) it.replace(helperCmd!!, "<helper>") else it })
 
-                val pb = ProcessBuilder(args)
-                pb.directory(context.filesDir)
-                pb.redirectErrorStream(true)
-                pb.environment()["HOME"] = context.filesDir.absolutePath
-                if (pass.isNotEmpty()) pb.environment()["RSYNC_PASSWORD"] = toCharsString(pass)
-                val process = pb.start()
-                if (pass.isNotEmpty()) pb.environment().remove("RSYNC_PASSWORD")
+                val process = RsyncProcess.start(
+                    args,
+                    context.filesDir,
+                    if (pass.isNotEmpty()) toCharsString(pass) else null
+                )
                 running[profile.id] = process
 
                 var files = -1

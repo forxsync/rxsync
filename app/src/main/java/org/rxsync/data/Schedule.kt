@@ -1,8 +1,8 @@
 package org.rxsync.data
 
+import java.util.Calendar
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.Calendar
 
 /**
  * Расписание синхронизации: список строк «ежедневно / еженедельно + время (+ день недели)».
@@ -54,7 +54,8 @@ object Schedule {
                         )
                     )
                 }
-            } catch (ignored: Exception) {
+            } catch (e: Exception) {
+                Diag.warn("Schedule", e)
                 rows.clear()
             }
         }

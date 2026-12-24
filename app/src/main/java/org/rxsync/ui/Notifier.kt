@@ -11,6 +11,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import org.rxsync.app.R
 import org.rxsync.data.AppSettings
+import org.rxsync.data.Diag
 import org.rxsync.data.Profile
 import org.rxsync.sync.SyncOutcome
 
@@ -135,6 +136,7 @@ object Notifier {
             activeOngoing.add(ongoingId(ctx, profile))
             nm.notify(ongoingId(ctx, profile), n)
         } catch (ignored: Exception) {
+            // Уведомления могли быть запрещены пользователем.
         }
     }
 
@@ -168,6 +170,7 @@ object Notifier {
                 .build()
             nm.notify(resultId(ctx, profile), n)
         } catch (ignored: Exception) {
+            // Уведомления могли быть запрещены пользователем.
         }
     }
 }

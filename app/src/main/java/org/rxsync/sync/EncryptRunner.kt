@@ -1,19 +1,6 @@
 package org.rxsync.sync
 
 import android.content.Context
-import org.rxsync.ui.Lang
-import org.rxsync.ui.Tr
-import org.rxsync.crypto.KeystoreSecret
-import org.rxsync.crypto.TransitCrypto
-import org.rxsync.data.Direction
-import org.rxsync.data.Links
-import org.rxsync.data.Profile
-import org.rxsync.data.ProfileStore
-import org.rxsync.data.Protocol
-import org.rxsync.data.Secrets
-import org.rxsync.data.SshConfig
-import org.rxsync.net.Ssh
-import org.rxsync.ui.Fmt
 import java.io.BufferedReader
 import java.io.BufferedWriter
 import java.io.File
@@ -23,6 +10,20 @@ import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.io.Writer
 import java.security.MessageDigest
+import org.rxsync.crypto.KeystoreSecret
+import org.rxsync.crypto.TransitCrypto
+import org.rxsync.data.Diag
+import org.rxsync.data.Direction
+import org.rxsync.data.Links
+import org.rxsync.data.Profile
+import org.rxsync.data.ProfileStore
+import org.rxsync.data.Protocol
+import org.rxsync.data.Secrets
+import org.rxsync.data.SshConfig
+import org.rxsync.net.Ssh
+import org.rxsync.ui.Fmt
+import org.rxsync.ui.Lang
+import org.rxsync.ui.Tr
 
 /**
  * Зашифрованная синхронизация (транзитное шифрование).
@@ -180,7 +181,8 @@ object EncryptRunner {
         val tmpDir = File(work, "tmp").also { it.mkdirs() }
         try {
             layoutFile.writeText(LAYOUT_VERSION)
-        } catch (ignored: Exception) {
+        } catch (e: Exception) {
+            Diag.warn("EncryptRunner", e)
         }
 
         // Журнал пишется по ходу работы, как у обычного запуска.
@@ -196,7 +198,8 @@ object EncryptRunner {
                 logWriter?.write(Tr.t(line))
                 logWriter?.write("\n")
                 logWriter?.flush()
-            } catch (ignored: Exception) {
+            } catch (e: Exception) {
+                Diag.warn("EncryptRunner", e)
             }
         }
         var logClosed = false
@@ -206,7 +209,8 @@ object EncryptRunner {
             try {
                 writeLog(if (error == null) "Завершено успешно." else error)
                 logWriter?.close()
-            } catch (ignored: Exception) {
+            } catch (e: Exception) {
+                Diag.warn("EncryptRunner", e)
             }
         }
 
@@ -272,13 +276,11 @@ object EncryptRunner {
             writeLog(Tr.t("Команда: ") + full.joinToString(" ").let {
                 if (isSsh && helperCmd != null) it.replace(helperCmd!!, "<helper>") else it
             })
-            val pb = ProcessBuilder(full)
-            pb.directory(context.filesDir)
-            pb.redirectErrorStream(true)
-            pb.environment()["HOME"] = context.filesDir.absolutePath
-            if (daemonPass.isNotEmpty()) pb.environment()["RSYNC_PASSWORD"] = String(daemonPass)
-            val process = pb.start()
-            if (daemonPass.isNotEmpty()) pb.environment().remove("RSYNC_PASSWORD")
+            val process = RsyncProcess.start(
+                full,
+                context.filesDir,
+                if (daemonPass.isNotEmpty()) String(daemonPass) else null
+            )
             RsyncRunner.running[profile.id] = process
             try {
                 BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
@@ -592,7 +594,8 @@ object EncryptRunner {
                 val noteFile = File(stageDir, noteFileName)
                 try {
                     noteFile.writeText(noteText(archiveRel, Lang.active(context)))
-                } catch (ignored: Exception) {
+                } catch (e: Exception) {
+                    Diag.warn("EncryptRunner", e)
                 }
                 val noteMarker = File(work, "note_" + srcName)
                 val noteStamp = "$NOTE_VERSION:${Lang.active(context)}:$archiveRel"
@@ -622,7 +625,8 @@ object EncryptRunner {
                         if (!toServer) {
                             try {
                                 copyAtomic(noteFile, File(File(profile.destination, archiveRel), noteFileName))
-                            } catch (ignored: Exception) {
+                            } catch (e: Exception) {
+                                Diag.warn("EncryptRunner", e)
                             }
                         } else {
                             val noteSpec = remoteSpec(archiveCanonical + "/" + noteFileName, false)
@@ -777,7 +781,8 @@ object EncryptRunner {
                 try {
                     noteMarker.parentFile?.mkdirs()
                     noteMarker.writeText(noteStamp)
-                } catch (ignored: Exception) {
+                } catch (e: Exception) {
+                    Diag.warn("EncryptRunner", e)
                 }
             }
             if (pwdChanged) Secrets.clearEncPasswordChanged(context, profile.id)

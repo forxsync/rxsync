@@ -17,6 +17,7 @@ object ProfileStore {
     private val profiles = ArrayList<Profile>()
 
     fun init(context: Context) {
+        Diag.init(context)
         synchronized(lock) {
             if (file != null) return
             file = File(context.applicationContext.filesDir, FILE_NAME)

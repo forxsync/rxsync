@@ -162,7 +162,8 @@ object Secrets {
                 val legacy = KeystoreSecret.openLegacy(raw) ?: return CharArray(0)
                 try {
                     p.edit().putString(key, KeystoreSecret.seal(legacy, key)).apply()
-                } catch (ignored: Exception) {
+                } catch (e: Exception) {
+                    Diag.warn("Secrets", e)
                 }
                 return legacy
             }

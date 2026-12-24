@@ -4,7 +4,7 @@ Android 文件同步客户端：配置文件中包含设备与服务器上的文
 
 界面和指南语言：русский、English、简体中文。[Русская версия](README.md) · [English version](README.en.md)
 
-**当前版本：0.8.72-beta（versionCode 102）。** 这是测试版，以 GitHub Releases 预发布形式发布。
+**当前版本：0.8.78-beta（versionCode 108）。** 这是测试版，以 GitHub Releases 预发布形式发布。
 
 ## 功能
 
@@ -25,7 +25,7 @@ Android 文件同步客户端：配置文件中包含设备与服务器上的文
 
 ## 安装
 
-- 已构建的安装包见 Releases 页面：`rxsync-0.8.72-beta.apk`。
+- 已构建的安装包见 Releases 页面：`rxsync-0.8.78-beta.apk`。
 - 签名证书：CN=Rxsync，SHA-256 `5f29cf0a6ae861ec67fc2bba739b6326451f314c08c665fc759ba71d75ead65b`。
 - 新版本可直接覆盖安装旧版本；新版本的证书指纹必须与上述一致。
 

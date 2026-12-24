@@ -15,6 +15,8 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
+import org.rxsync.data.Diag
+import org.rxsync.util.Io
 
 /**
  * Небольшой FTP/FTPS-клиент только для просмотра каталогов.
@@ -121,14 +123,14 @@ class FtpClient(
         cwd(path)
         val out = ArrayList<Entry>()
         try {
-            for (line in transfer("MLSD")) parseMlsx(line)?.let { out.add(it) }
+            for (line in transfer("MLSD")) FtpParsers.parseMlsx(line)?.let { out.add(it) }
             return out
         } catch (e: FtpException) {
             val unsupported = e.code == 500 || e.code == 501 || e.code == 502 || e.code == 504
             if (!unsupported) throw e
             out.clear()
         }
-        for (line in transfer("LIST")) parseListLine(line)?.let { out.add(it) }
+        for (line in transfer("LIST")) FtpParsers.parseListLine(line)?.let { out.add(it) }
         return out
     }
 
@@ -140,11 +142,9 @@ class FtpClient(
                 out.flush()
             }
         } catch (ignored: IOException) {
+            // Прощание с сервером: соединение всё равно закрывается.
         }
-        try {
-            socket?.close()
-        } catch (ignored: IOException) {
-        }
+        Io.close(socket)
         socket = null
         input = null
         output = null
@@ -282,14 +282,14 @@ class FtpClient(
         val data = openData()
         val r = command(cmd)
         if (r.code != 150 && r.code != 125) {
-            closeQuietly(data)
+            Io.close(data)
             throw FtpException(r.code, r.text)
         }
         val stream = protectData(data)
         val text: String = try {
             readAll(stream)
         } finally {
-            closeQuietly(stream)
+            Io.close(stream)
         }
         val fin = reply()
         if (fin.code !in 200..299) throw FtpException(fin.code, fin.text)
@@ -302,7 +302,7 @@ class FtpClient(
         // подменить канал данных другим сервером (MITM) не выйдет.
         val pinned = fingerprint
         if (pinned.isNullOrEmpty()) {
-            closeQuietly(plain)
+            Io.close(plain)
             throw IOException("Сертификат сервера не подтверждён — подключение отменено")
         }
         val ctx = SSLContext.getInstance("TLS")
@@ -325,12 +325,12 @@ class FtpClient(
                 it.startHandshake()
             }
         } catch (e: Exception) {
-            closeQuietly(plain)
+            Io.close(plain)
             throw e
         }
         val fp = seen
         if (fp == null || !pinned.equals(fp, true)) {
-            closeQuietly(ssl)
+            Io.close(ssl)
             throw IOException(
                 "Сертификат канала данных не совпадает с сертификатом канала управления — подключение отменено"
             )
@@ -354,10 +354,10 @@ class FtpClient(
     private fun openData(): Socket {
         var port = -1
         val p = command("PASV")
-        if (p.code == 227) port = parsePasv(p.text)
+        if (p.code == 227) port = FtpParsers.parsePasv(p.text)
         if (port <= 0) {
             val e = command("EPSV")
-            if (e.code == 229) port = parseEpsv(e.text)
+            if (e.code == 229) port = FtpParsers.parseEpsv(e.text)
         }
         if (port <= 0) throw IOException("Не удалось открыть пассивное соединение")
         val d = Socket()
@@ -367,109 +367,8 @@ class FtpClient(
         return d
     }
 
-    private fun parsePasv(text: String): Int {
-        val a = text.indexOf('(')
-        val b = text.lastIndexOf(')')
-        if (a < 0 || b <= a) return -1
-        val parts = text.substring(a + 1, b).split(',')
-        if (parts.size < 6) return -1
-        val hi = parts[4].trim().toIntOrNull() ?: return -1
-        val lo = parts[5].trim().toIntOrNull() ?: return -1
-        return hi * 256 + lo
-    }
-
-    private fun parseEpsv(text: String): Int {
-        val a = text.indexOf("|||")
-        if (a < 0) return -1
-        val b = text.indexOf('|', a + 3)
-        if (b < 0) return -1
-        return text.substring(a + 3, b).toIntOrNull() ?: -1
-    }
-
-    private fun closeQuietly(c: java.io.Closeable) {
-        try {
-            c.close()
-        } catch (ignored: IOException) {
-        }
-    }
-
-    // ---------- разбор листингов ----------
-
-    private fun parseMlsx(line: String): Entry? {
-        val sp = line.indexOf(' ')
-        if (sp <= 0) return null
-        val facts = line.substring(0, sp).lowercase()
-        val name = line.substring(sp + 1).trim()
-        if (name.isEmpty() || name == "." || name == "..") return null
-        val e = Entry()
-        e.name = name
-        val type = fact(facts, "type")
-        if (type == "cdir" || type == "pdir") return null
-        e.dir = type == "dir"
-        fact(facts, "size")?.toLongOrNull()?.let { e.size = it }
-        return e
-    }
-
-    private fun fact(facts: String, key: String): String? {
-        for (part in facts.split(';')) {
-            val eq = part.indexOf('=')
-            if (eq > 0 && part.substring(0, eq).trim() == key) return part.substring(eq + 1).trim()
-        }
-        return null
-    }
-
-    private fun parseListLine(line: String): Entry? {
-        val t = line.trimEnd()
-        if (t.isEmpty()) return null
-        return parseUnixLine(t) ?: parseDosLine(t)
-    }
-
-    private fun parseUnixLine(t: String): Entry? {
-        val c = t[0]
-        if (c != 'd' && c != '-' && c != 'l') return null
-        // perms links owner group size month day time|year name
-        val fields = ArrayList<String>(8)
-        var i = 0
-        while (fields.size < 8 && i < t.length) {
-            while (i < t.length && t[i] == ' ') i++
-            if (i >= t.length) break
-            val start = i
-            while (i < t.length && t[i] != ' ') i++
-            fields.add(t.substring(start, i))
-        }
-        if (fields.size < 8) return null
-        var name = t.substring(i).trim()
-        if (c == 'l') {
-            val arrow = name.indexOf(" -> ")
-            if (arrow > 0) name = name.substring(0, arrow)
-        }
-        if (name.isEmpty() || name == "." || name == "..") return null
-        val e = Entry()
-        e.name = name
-        e.dir = c == 'd'
-        e.size = fields[4].toLongOrNull() ?: -1L
-        return e
-    }
-
-    private fun parseDosLine(t: String): Entry? {
-        val m = DOS_LINE.matchEntire(t) ?: return null
-        val name = m.groupValues[2].trim()
-        if (name.isEmpty() || name == "." || name == "..") return null
-        val e = Entry()
-        e.name = name
-        val kind = m.groupValues[1]
-        if (kind.equals("<DIR>", true)) {
-            e.dir = true
-        } else {
-            e.dir = false
-            e.size = kind.toLongOrNull() ?: -1L
-        }
-        return e
-    }
-
     companion object {
         private val CRLF = byteArrayOf('\r'.code.toByte(), '\n'.code.toByte())
-        private val DOS_LINE = Regex("^\\d\\d-\\d\\d-\\d\\d\\s+\\d\\d:\\d\\d(?::\\d\\d)?(?:\\s*[AP]M)?\\s+(<DIR>|\\d+)\\s+(.+)$", RegexOption.IGNORE_CASE)
         /** Предел строки ответа сервера и объёма листинга — защита от вредного/сломанного сервера. */
         private const val MAX_LINE = 8 * 1024
         private const val MAX_LISTING = 64 * 1024 * 1024

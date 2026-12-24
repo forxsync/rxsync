@@ -1,7 +1,5 @@
 package org.rxsync.crypto
 
-import org.bouncycastle.crypto.generators.Argon2BytesGenerator
-import org.bouncycastle.crypto.params.Argon2Parameters
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.File
@@ -14,6 +12,9 @@ import java.util.Arrays
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
+import org.bouncycastle.crypto.generators.Argon2BytesGenerator
+import org.bouncycastle.crypto.params.Argon2Parameters
+import org.rxsync.data.Diag
 
 /**
  * Шифрование транзитного архива: ключ данных, обёрнутый паролем, и объекты формата RXSE1.
@@ -96,19 +97,37 @@ object TransitCrypto {
         return out
     }
 
-    private fun gcmSeal(key: ByteArray, nonce: ByteArray, aad: ByteArray, plain: ByteArray): ByteArray {
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, nonce))
+    private fun newCipher(): Cipher = Cipher.getInstance("AES/GCM/NoPadding")
+
+    /**
+     * Шифрует или расшифровывает один чанк готовым [cipher]. Вызов init сбрасывает состояние
+     * экземпляра, поэтому его можно переиспользовать от чанка к чанку.
+     */
+    private fun gcmSeal(cipher: Cipher, key: SecretKeySpec, nonce: ByteArray, aad: ByteArray, plain: ByteArray): ByteArray {
+        cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BITS, nonce))
         cipher.updateAAD(aad)
         return cipher.doFinal(plain)
     }
 
-    private fun gcmOpen(key: ByteArray, nonce: ByteArray, aad: ByteArray, ct: ByteArray): ByteArray {
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, nonce))
+    private fun gcmOpen(cipher: Cipher, key: SecretKeySpec, nonce: ByteArray, aad: ByteArray, ct: ByteArray): ByteArray {
+        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, nonce))
         cipher.updateAAD(aad)
         return cipher.doFinal(ct)
     }
+
+    private fun gcmSeal(key: ByteArray, nonce: ByteArray, aad: ByteArray, plain: ByteArray): ByteArray =
+        gcmSeal(newCipher(), SecretKeySpec(key, "AES"), nonce, aad, plain)
+
+    private fun gcmOpen(key: ByteArray, nonce: ByteArray, aad: ByteArray, ct: ByteArray): ByteArray =
+        gcmOpen(newCipher(), SecretKeySpec(key, "AES"), nonce, aad, ct)
+
+    /** Расшифровка чанка без исключения: null — тег не сошёлся. */
+    private fun gcmOpenOrNull(cipher: Cipher, key: SecretKeySpec, nonce: ByteArray, aad: ByteArray, ct: ByteArray): ByteArray? =
+        try {
+            gcmOpen(cipher, key, nonce, aad, ct)
+        } catch (e: Exception) {
+            null
+        }
 
     /** Обёртка ключа данных паролем: nonce(12) || шифртекст ключа с тегом (48). */
     fun wrapKey(dataKey: ByteArray, kek: ByteArray): ByteArray {
@@ -203,6 +222,17 @@ object TransitCrypto {
     }
 
     /**
+     * Размер зашифрованного объекта для файла размером [plainSize]: заголовок, у каждого
+     * чанка — поле длины (4 байта) и тег. Нужен, чтобы оценить ход скачивания объекта.
+     */
+    fun objectSize(plainSize: Long): Long {
+        if (plainSize < 0) return OBJ_HEADER_LEN.toLong()
+        // Пустой файл — один пустой чанк; полный чанк в конце не дополняется пустым.
+        val chunks = maxOf(1, (plainSize + CHUNK_SIZE - 1) / CHUNK_SIZE)
+        return OBJ_HEADER_LEN + plainSize + chunks * (TAG_BITS / 8 + 4)
+    }
+
+    /**
      * Шифрует файл [src] в объект [dst] (через .part + fsync + переименование).
      * Возвращает SHA-256 открытого текста (hex). onProgress — сколько байт обработано.
      */
@@ -219,10 +249,14 @@ object TransitCrypto {
                 FileOutputStream(part).use { fos ->
                     val out = BufferedOutputStream(fos, 64 * 1024)
                     out.write(header)
+                    val cipher = newCipher()
+                    val key = SecretKeySpec(dataKey, "AES")
+                    // Буферы общие на все чанки файла: по одному на файл вместо аллокации на чанк.
+                    val buf = ByteArray(CHUNK_SIZE)
+                    val lenField = ByteArray(4)
                     var index = 0
                     var pending = -1
                     while (true) {
-                        val buf = ByteArray(CHUNK_SIZE)
                         var len = 0
                         if (pending >= 0) {
                             buf[0] = pending.toByte()
@@ -240,9 +274,11 @@ object TransitCrypto {
                             val b = ins.read()
                             if (b < 0) last = true else pending = b
                         }
+                        // Полный чанк шифруется прямо из буфера, неполный — короткой копией.
                         val chunk = if (len == CHUNK_SIZE) buf else buf.copyOf(len)
-                        val ct = gcmSeal(dataKey, nonceFor(prefix, index), chunkAad(header, index, last), chunk)
-                        out.write(ByteBuffer.allocate(4).putInt(ct.size).array())
+                        val ct = gcmSeal(cipher, key, nonceFor(prefix, index), chunkAad(header, index, last), chunk)
+                        ByteBuffer.wrap(lenField).putInt(ct.size)
+                        out.write(lenField)
                         out.write(ct)
                         if (len > 0) digest.update(chunk, 0, len)
                         // Открытый текст чанка в куче больше не нужен — затираем.
@@ -274,14 +310,20 @@ object TransitCrypto {
     private fun chunkAad(header: ByteArray, index: Int, last: Boolean): ByteArray =
         header + ByteBuffer.allocate(5).putInt(index).put(if (last) 1.toByte() else 0.toByte()).array()
 
-    /** Расшифровывает объект (для проверки и будущего восстановления). */
     /**
      * Расшифровывает объект в [dst] и возвращает SHA-256 открытого текста (hex).
+     * [onProgress] получает, сколько байт открытого текста уже расшифровано.
      * Признак последнего чанка в AAD обязателен: после него не должно быть данных,
      * а до него — обрыва. Если задан [expectedSha256], он сверяется с полученным —
      * отрезанный хвост или подмена объекта обнаруживаются.
      */
-    fun decryptFile(src: File, dst: File, dataKey: ByteArray, expectedSha256: String? = null): String {
+    fun decryptFile(
+        src: File,
+        dst: File,
+        dataKey: ByteArray,
+        expectedSha256: String? = null,
+        onProgress: ((Long) -> Unit)? = null
+    ): String {
         val part = File(dst.parentFile, dst.name + ".part")
         try {
             val digest = MessageDigest.getInstance("SHA-256")
@@ -293,7 +335,10 @@ object TransitCrypto {
                 val prefix = header.copyOfRange(6 + ID_LEN, 6 + ID_LEN + PREFIX_LEN)
                 var sawLast = false
                 BufferedOutputStream(FileOutputStream(part)).use { out ->
+                    val cipher = newCipher()
+                    val key = SecretKeySpec(dataKey, "AES")
                     var index = 0
+                    var done = 0L
                     while (true) {
                         val lenBuf = ByteArray(4)
                         val r = readUpTo(ins, lenBuf)
@@ -303,20 +348,31 @@ object TransitCrypto {
                         if (ctLen < 16 || ctLen > CHUNK_SIZE + 16) throw CryptoException("Повреждён объект")
                         val ct = ByteArray(ctLen)
                         readFully(ins, ct)
-                        // Последний чанк помечен в AAD: пробуем сначала как последний.
-                        val asLast: ByteArray? = try {
-                            gcmOpen(dataKey, nonceFor(prefix, index), chunkAad(header, index, true), ct)
-                        } catch (e: Exception) {
-                            null
-                        }
-                        val last = asLast != null
-                        val plain: ByteArray = asLast ?: try {
-                            gcmOpen(dataKey, nonceFor(prefix, index), chunkAad(header, index, false), ct)
-                        } catch (e2: Exception) {
-                            throw CryptoException("Не удалось расшифровать: неверный ключ или повреждённый файл")
+                        val nonce = nonceFor(prefix, index)
+                        // Писатель всегда заполняет чанк до CHUNK_SIZE, поэтому неполный чанк может
+                        // быть только последним. Полный обычно не последний, но бывает и последним.
+                        val full = ctLen == CHUNK_SIZE + 16
+                        val plain: ByteArray
+                        val last: Boolean
+                        if (full) {
+                            val normal = gcmOpenOrNull(cipher, key, nonce, chunkAad(header, index, false), ct)
+                            if (normal != null) {
+                                plain = normal
+                                last = false
+                            } else {
+                                plain = gcmOpenOrNull(cipher, key, nonce, chunkAad(header, index, true), ct)
+                                    ?: throw CryptoException("Не удалось расшифровать: неверный ключ или повреждённый файл")
+                                last = true
+                            }
+                        } else {
+                            plain = gcmOpenOrNull(cipher, key, nonce, chunkAad(header, index, true), ct)
+                                ?: throw CryptoException("Не удалось расшифровать: неверный ключ или повреждённый файл")
+                            last = true
                         }
                         out.write(plain)
                         digest.update(plain)
+                        done += plain.size.toLong()
+                        onProgress?.invoke(done)
                         wipe(plain)
                         wipe(ct)
                         index++
@@ -325,7 +381,7 @@ object TransitCrypto {
                             break
                         }
                     }
-                    if (!sawLast) throw CryptoException("Файл объекта оборван: нет последнего чанка")
+                    if (!sawLast) throw CryptoException("Файл объекта неполный")
                     if (ins.read() >= 0) throw CryptoException("Лишние данные после последнего чанка")
                 }
             }
@@ -362,7 +418,8 @@ object TransitCrypto {
                     raf.setLength(0)
                 }
             }
-        } catch (ignored: Exception) {
+        } catch (e: Exception) {
+            Diag.warn("TransitCrypto", e)
         }
         f.delete()
     }

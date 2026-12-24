@@ -11,13 +11,19 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import java.io.BufferedWriter
+import java.io.File
+import java.io.FileOutputStream
+import java.io.OutputStreamWriter
 import org.rxsync.app.R
 import org.rxsync.crypto.KeystoreSecret
 import org.rxsync.crypto.TransitCrypto
+import org.rxsync.data.Diag
 import org.rxsync.data.Direction
 import org.rxsync.data.Links
 import org.rxsync.data.Profile
@@ -27,10 +33,7 @@ import org.rxsync.data.SshPaths
 import org.rxsync.net.Ssh
 import org.rxsync.sync.ArchiveManifest
 import org.rxsync.sync.RestoreRunner
-import java.io.BufferedWriter
-import java.io.File
-import java.io.FileOutputStream
-import java.io.OutputStreamWriter
+import org.rxsync.util.Io
 
 /**
  * Восстановление шифрованного архива профиля (меню профиля → «Восстановить из архива…»).
@@ -63,6 +66,10 @@ class RestoreActivity : ThemedActivity() {
     private lateinit var destView: TextView
     private lateinit var skipBox: CheckBox
     private lateinit var status: TextView
+    private lateinit var dlLabel: TextView
+    private lateinit var dlBar: ProgressBar
+    private lateinit var decLabel: TextView
+    private lateinit var decBar: ProgressBar
     private lateinit var startButton: Button
     private lateinit var stopButton: Button
     private lateinit var closeButton: Button
@@ -101,6 +108,30 @@ class RestoreActivity : ThemedActivity() {
     private val ui = Handler(Looper.getMainLooper())
     private val logText = StringBuilder()
 
+    /** Строка хода восстановления: процент, подпись и вращающаяся метка «процесс идёт». */
+    private val spinFrames = arrayOf("|", "/", "—", "\\")
+    private var spinFrame = 0
+    private var progressPercent = 0
+    private var progressText = ""
+    /** Имя текущего файла — выводится второй строкой статуса. */
+    private var progressName = ""
+    /** Ход текущего файла по этапам: скачивание объекта (−1 — не с сервера) и расшифровка. */
+    private var progressDownload = -1
+    private var progressDecrypt = 0
+    private var progressShown = false
+    /** Последний подрезанный для показа текст имени и ширина, под которую он считался. */
+    private var fittedName = ""
+    private var fittedText = ""
+    private var fittedFor = -1f
+    private val spinTick = object : Runnable {
+        override fun run() {
+            if (!running) return
+            if (progressShown) renderProgress()
+            spinFrame = (spinFrame + 1) % spinFrames.size
+            ui.postDelayed(this, 250)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_restore)
@@ -131,6 +162,10 @@ class RestoreActivity : ThemedActivity() {
         destView = findViewById(R.id.restore_dest)
         skipBox = findViewById(R.id.restore_skip)
         status = findViewById(R.id.restore_status)
+        dlLabel = findViewById(R.id.restore_dl_label)
+        dlBar = findViewById(R.id.restore_dl_bar)
+        decLabel = findViewById(R.id.restore_dec_label)
+        decBar = findViewById(R.id.restore_dec_bar)
         startButton = findViewById(R.id.restore_start)
         stopButton = findViewById(R.id.restore_stop)
         closeButton = findViewById(R.id.restore_close)
@@ -193,10 +228,7 @@ class RestoreActivity : ThemedActivity() {
         for (s in listOf(a, b)) {
             if (s == null) continue
             s.cancel()
-            try {
-                s.close()
-            } catch (ignored: Exception) {
-            }
+            Io.close { s.close() }
         }
         for (f in found + autoFound) {
             f.dataKey?.let { TransitCrypto.wipe(it) }
@@ -640,7 +672,8 @@ class RestoreActivity : ThemedActivity() {
             destDeviceDir?.let { e.putString("dest_device_${profile.id}", it.absolutePath) }
             destServerPath?.let { e.putString("dest_server_${profile.id}", it) }
             e.apply()
-        } catch (ignored: Exception) {
+        } catch (e: Exception) {
+            Diag.warn("RestoreActivity", e)
         }
     }
 
@@ -762,6 +795,12 @@ class RestoreActivity : ThemedActivity() {
         if (destLocal && destDeviceDir == null) return
         saveDest()
         running = true
+        progressShown = false
+        progressText = ""
+        progressName = ""
+        progressDownload = -1
+        progressDecrypt = 0
+        ui.postDelayed(spinTick, 250)
         startButton.isEnabled = false
         stopButton.isEnabled = true
         stopButton.visibility = View.VISIBLE
@@ -775,11 +814,14 @@ class RestoreActivity : ThemedActivity() {
         val logFile = File(filesDir, "restore_${profile.id}.txt")
         val prompt = HostKeyPromptUi.create(this)
         val listener = object : RestoreRunner.Listener {
-            override fun onProgress(percent: Int, text: String) {
-                val shown = if (text.isEmpty()) "" else Tr.t(text)
-                ui.post {
-                    if (running) status.text = if (shown.isEmpty()) "$percent%" else "$percent% · $shown"
-                }
+            override fun onProgress(p: RestoreRunner.Progress) {
+                progressPercent = p.percent
+                progressText = if (p.text.isEmpty()) "" else Tr.t(p.text)
+                progressName = p.name
+                progressDownload = p.download
+                progressDecrypt = p.decrypt
+                progressShown = true
+                ui.post { if (running) renderProgress() }
             }
         }
         Thread {
@@ -794,7 +836,8 @@ class RestoreActivity : ThemedActivity() {
                             w.write(Tr.t(line))
                             w.write("\n")
                             w.flush()
-                        } catch (ignored: Exception) {
+                        } catch (e: Exception) {
+                            Diag.warn("RestoreActivity", e)
                         }
                     }
                     log("Восстановление архива $archiveDir")
@@ -808,7 +851,8 @@ class RestoreActivity : ThemedActivity() {
                 } finally {
                     try {
                         w.close()
-                    } catch (ignored: Exception) {
+                    } catch (e: Exception) {
+                        Diag.warn("RestoreActivity", e)
                     }
                 }
             } catch (e: Exception) {
@@ -824,12 +868,89 @@ class RestoreActivity : ThemedActivity() {
         if (!running) return
         sLocal?.cancel()
         sRemote?.cancel()
+        progressShown = false
         status.text = Tr.t("Остановка…")
         stopButton.isEnabled = false
     }
 
+    /** Строка хода: «| 37% · Файл 29 из 35: имя» — метка вращается, пока идёт работа. */
+    private fun renderProgress() {
+        val mark = spinFrames[spinFrame]
+        // Строка статуса всегда двухстрочная: процент и «Файл N из M» в первой, имя файла —
+        // во второй. Иначе короткое имя влезает в первую строку, и блок ниже скачет.
+        val head = if (progressText.isEmpty()) "$mark  $progressPercent%"
+            else "$mark  $progressPercent% · $progressText"
+        status.text = if (progressName.isEmpty()) head
+            else head + "\n" + fitStatusName(progressName)
+        // Две полоски хода текущего файла: скачивание объекта с сервера и расшифровка.
+        val dl = progressDownload.coerceIn(-1, 100)
+        showStage(dlLabel, dlBar, dl >= 0, Tr.t("Скачивание с сервера"), dl)
+        val dec = progressDecrypt.coerceIn(-1, 100)
+        showStage(decLabel, decBar, dec >= 0, Tr.t("Расшифровка"), dec)
+    }
+
+    /** Имя файла по ширине строки статуса; длинное подрезается посередине «...». */
+    private fun fitStatusName(name: String): String {
+        val max = status.width - status.totalPaddingLeft - status.totalPaddingRight
+        if (max <= 0 || name.isEmpty()) return name
+        val width = max.toFloat()
+        if (name == fittedName && width == fittedFor) return fittedText
+        val paint = status.paint
+        var out = name
+        if (paint.measureText(name) > width) {
+            val dots = "..."
+            val room = width - paint.measureText(dots)
+            // Ищем, сколько знаков имени помещается: половина с начала, половина с конца.
+            var lo = 0
+            var hi = name.length
+            while (lo < hi) {
+                val mid = (lo + hi + 1) / 2
+                if (keptWidth(paint, name, mid) <= room) lo = mid else hi = mid - 1
+            }
+            val head = (lo + 1) / 2
+            val tail = lo / 2
+            out = name.substring(0, head) + dots + name.substring(name.length - tail)
+        }
+        fittedName = name
+        fittedFor = width
+        fittedText = out
+        return out
+    }
+
+    /** Ширина имени [text], если оставить [kept] знаков: поровну с начала и с конца. */
+    private fun keptWidth(paint: android.graphics.Paint, text: String, kept: Int): Float {
+        val head = (kept + 1) / 2
+        val tail = kept / 2
+        return paint.measureText(text, 0, head) + paint.measureText(text, text.length - tail, text.length)
+    }
+
+    /** Подпись с процентом и полоска этапа; при [show] = false оба вида скрыты. */
+    private fun showStage(label: TextView, bar: ProgressBar, show: Boolean, title: String, percent: Int) {
+        if (!show) {
+            if (label.visibility != View.GONE) label.visibility = View.GONE
+            if (bar.visibility != View.GONE) bar.visibility = View.GONE
+            return
+        }
+        val text = "$title · $percent%"
+        if (label.visibility != View.VISIBLE) label.visibility = View.VISIBLE
+        if (label.text.toString() != text) label.text = text
+        if (bar.visibility != View.VISIBLE) bar.visibility = View.VISIBLE
+        if (bar.progress != percent) bar.progress = percent
+    }
+
+    /** Скрыть полоски этапов (до начала и после окончания восстановления). */
+    private fun hideStages() {
+        val gone = View.GONE
+        if (dlLabel.visibility != gone) dlLabel.visibility = gone
+        if (dlBar.visibility != gone) dlBar.visibility = gone
+        if (decLabel.visibility != gone) decLabel.visibility = gone
+        if (decBar.visibility != gone) decBar.visibility = gone
+    }
+
     private fun finishRestore(err: String?, res: RestoreRunner.Result?) {
         running = false
+        progressShown = false
+        hideStages()
         stopButton.visibility = View.GONE
         stopButton.isEnabled = true
         closeButton.visibility = View.VISIBLE

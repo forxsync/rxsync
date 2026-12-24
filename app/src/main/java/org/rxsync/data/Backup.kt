@@ -1,6 +1,5 @@
 package org.rxsync.data
 
-import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import org.rxsync.crypto.KeystoreSecret
@@ -84,40 +83,41 @@ object Backup {
     }
 
     /** Собирает JSON резервной копии текущих настроек и профилей. */
-    fun build(context: Context, includePasswords: Boolean, includeKeys: Boolean, allKeys: Boolean): String {
+    fun build(store: BackupStore, includePasswords: Boolean, includeKeys: Boolean, allKeys: Boolean): String {
         val root = JSONObject()
         root.put("format", FORMAT)
         root.put("version", VERSION)
         root.put("createdAt", System.currentTimeMillis())
 
+        val st = store.settings()
         val s = JSONObject()
-        s.put("notificationsEnabled", AppSettings.notificationsEnabled(context))
-        s.put("notificationsSilent", AppSettings.notificationsSilent(context))
-        s.put("showFiles", AppSettings.showFiles(context))
-        s.put("hideHidden", AppSettings.hideHidden(context))
-        s.put("scheduleEnabled", AppSettings.scheduleEnabled(context))
-        s.put("scheduleRows", AppSettings.scheduleRows(context))
-        s.put("wifiOnly", AppSettings.wifiOnly(context))
-        s.put("wifiSsidOnly", AppSettings.wifiSsidOnly(context))
-        s.put("wifiSsids", AppSettings.wifiSsids(context))
+        s.put("notificationsEnabled", st.notificationsEnabled)
+        s.put("notificationsSilent", st.notificationsSilent)
+        s.put("showFiles", st.showFiles)
+        s.put("hideHidden", st.hideHidden)
+        s.put("scheduleEnabled", st.scheduleEnabled)
+        s.put("scheduleRows", st.scheduleRows)
+        s.put("wifiOnly", st.wifiOnly)
+        s.put("wifiSsidOnly", st.wifiSsidOnly)
+        s.put("wifiSsids", st.wifiSsids)
         root.put("settings", s)
 
-        val profiles = ProfileStore.all()
+        val profiles = store.profiles()
         val arr = JSONArray()
         for (p in profiles) {
             val o = p.toJson()
             for (k in RUNTIME_KEYS) o.remove(k)
             if (includePasswords) {
-                putSecret(context, o, "rsyncPassword", Secrets.rsyncPassword(context, p.id))
-                putSecret(context, o, "ftpPassword", Secrets.ftpPassword(context, p.id))
-                putSecret(context, o, "sshPassword", Secrets.sshPassword(context, p.id))
-                putSecret(context, o, "rsyncSshPassword", Secrets.rsyncSshPassword(context, p.id))
+                putSecret(o, "rsyncPassword", store.secret(p.id, BackupStore.Secret.RSYNC))
+                putSecret(o, "ftpPassword", store.secret(p.id, BackupStore.Secret.FTP))
+                putSecret(o, "sshPassword", store.secret(p.id, BackupStore.Secret.SSH))
+                putSecret(o, "rsyncSshPassword", store.secret(p.id, BackupStore.Secret.RSYNC_SSH))
                 if (p.encrypt) {
-                    putSecret(context, o, "encPassword", Secrets.encPassword(context, p.id))
-                    val encKey = Secrets.encKey(context, p.id)
+                    putSecret(o, "encPassword", store.secret(p.id, BackupStore.Secret.ENC))
+                    val encKey = store.encKey(p.id)
                     if (encKey.isNotEmpty()) {
-                        val keyChars = android.util.Base64.encodeToString(encKey, android.util.Base64.NO_WRAP).toCharArray()
-                        putSecret(context, o, "encKey", keyChars)
+                        val keyChars = java.util.Base64.getEncoder().encodeToString(encKey).toCharArray()
+                        putSecret(o, "encKey", keyChars)
                     }
                     org.rxsync.crypto.TransitCrypto.wipe(encKey)
                 }
@@ -127,7 +127,7 @@ object Backup {
         root.put("profiles", arr)
 
         val hosts = JSONArray()
-        for (e in SshKnownHosts.all(context)) {
+        for (e in store.knownHosts()) {
             val o = JSONObject()
             o.put("host", e.host)
             o.put("port", e.port)
@@ -148,10 +148,10 @@ object Backup {
                     if (s.rsyncSshKeyId.isNotEmpty()) usedIds.add(s.rsyncSshKeyId)
                 }
             }
-            val keys = SshKeys.all(context).filter { allKeys || usedIds.contains(it.id) }
+            val keys = store.sshKeys().filter { allKeys || usedIds.contains(it.id) }
             val keysArr = JSONArray()
             for (k in keys) {
-                val pem = SshKeys.privatePem(context, k)
+                val pem = store.privateKeyPem(k)
                 if (pem == null) continue
                 val o = JSONObject()
                 o.put("id", k.id)
@@ -162,7 +162,7 @@ object Backup {
                 o.put("createdAt", k.createdAt)
                 o.put("privateKey", pem)
                 if (includePasswords) {
-                    putSecret(context, o, "passphrase", Secrets.keyPassphrase(context, k.id))
+                    putSecret(o, "passphrase", store.keyPassphrase(k.id))
                 }
                 keysArr.put(o)
             }
@@ -171,7 +171,7 @@ object Backup {
         return root.toString(2)
     }
 
-    private fun putSecret(context: Context, o: JSONObject, key: String, chars: CharArray) {
+    private fun putSecret(o: JSONObject, key: String, chars: CharArray) {
         try {
             if (chars.isNotEmpty()) o.put(key, String(chars))
         } finally {
@@ -296,18 +296,8 @@ object Backup {
      * новый id, имя с «Дубль» (или «Дубль 2», …), сразу деактивирован.
      * Связи «ведущий → связанный» из копии переводятся на новые id.
      */
-    fun apply(context: Context, data: Data, replaceProfiles: Boolean, replaceSettings: Boolean): ApplyResult {
-        if (replaceSettings) {
-            AppSettings.setNotificationsEnabled(context, data.settings.notificationsEnabled)
-            AppSettings.setNotificationsSilent(context, data.settings.notificationsSilent)
-            AppSettings.setShowFiles(context, data.settings.showFiles)
-            AppSettings.setHideHidden(context, data.settings.hideHidden)
-            AppSettings.setScheduleEnabled(context, data.settings.scheduleEnabled)
-            AppSettings.setScheduleRows(context, data.settings.scheduleRows)
-            AppSettings.setWifiOnly(context, data.settings.wifiOnly)
-            AppSettings.setWifiSsidOnly(context, data.settings.wifiSsidOnly)
-            AppSettings.setWifiSsids(context, data.settings.wifiSsids)
-        }
+    fun apply(store: BackupStore, data: Data, replaceProfiles: Boolean, replaceSettings: Boolean): ApplyResult {
+        if (replaceSettings) store.saveSettings(data.settings)
 
         // Ключи SSH: добавляем в локальное хранилище (с перешифровкой под этот Android Keystore).
         // id с другим отпечатком заменяем на новый; профили переводим на новый id.
@@ -318,29 +308,28 @@ object Backup {
                 val kp = SshKeys.parse(k.privatePem, pass)
                 if (pass != null) KeystoreSecret.wipe(pass)
                 val fp = SshKeys.fingerprint(kp.public)
-                val existing = SshKeys.findByFingerprint(context, fp)
+                val existing = store.findSshKey(fp)
                 if (existing != null) {
                     if (k.id.isNotEmpty()) keyMap[k.id] = existing.id
                     if (k.passphrase.isNotEmpty()) {
                         val c = k.passphrase.toCharArray()
-                        Secrets.setKeyPassphrase(context, existing.id, c)
+                        store.setKeyPassphrase(existing.id, c)
                         KeystoreSecret.wipe(c)
                     }
                     continue
                 }
                 var newId = k.id
-                if (newId.isEmpty() || SshKeys.get(context, newId) != null) {
+                if (newId.isEmpty() || store.sshKey(newId) != null) {
                     newId = java.util.UUID.randomUUID().toString()
                 }
                 if (k.id.isNotEmpty()) keyMap[k.id] = newId
-                val sealed = KeystoreSecret.seal(k.privatePem.toCharArray(), "sshkey:" + newId)
+                val sealed = store.sealPrivateKey(k.privatePem, newId)
                 if (k.passphrase.isNotEmpty()) {
                     val c = k.passphrase.toCharArray()
-                    Secrets.setKeyPassphrase(context, newId, c)
+                    store.setKeyPassphrase(newId, c)
                     KeystoreSecret.wipe(c)
                 }
-                SshKeys.save(
-                    context,
+                store.saveSshKey(
                     SshKey(
                         id = newId,
                         name = k.name.ifBlank { "Ключ" },
@@ -358,9 +347,9 @@ object Backup {
 
         // Доверенные ключи серверов.
         if (replaceProfiles) {
-            SshKnownHosts.replaceAll(context, data.knownHosts)
+            store.replaceKnownHosts(data.knownHosts)
         } else {
-            SshKnownHosts.mergeMissing(context, data.knownHosts)
+            store.mergeKnownHosts(data.knownHosts)
         }
 
         // id профиля из копии → id в хранилище: по этой карте чинятся связи пары.
@@ -375,7 +364,7 @@ object Backup {
                 var p = remapProfileKeys(item.profile, keyMap)
                 val oldId = p.id
                 if (p.id.isBlank() || !usedIds.add(p.id)) {
-                    val nid = ProfileStore.newId()
+                    val nid = store.newProfileId()
                     usedIds.add(nid)
                     p = p.copy(id = nid)
                 }
@@ -385,7 +374,7 @@ object Backup {
             val linked = relink(result, idMap)
             for ((i, p) in linked.withIndex()) {
                 try {
-                    applyPasswords(context, p.id, data.profiles[i])
+                    applyPasswords(store, p.id, data.profiles[i])
                 } catch (e: Exception) {
                     passFailed.add(p.name.ifBlank { "Профиль" })
                 }
@@ -394,17 +383,16 @@ object Backup {
             // Профили с теми же id (обычный случай «Заменить все») не трогаем — иначе стёрли
             // бы только что записанные пароли.
             val newIds = linked.map { it.id }.toHashSet()
-            for (old in ProfileStore.all()) {
+            for (old in store.profiles()) {
                 if (newIds.contains(old.id)) continue
-                Secrets.remove(context, old.id)
-                org.rxsync.sync.ProfileData.purge(context, old.id)
+                store.removeProfileData(old.id)
             }
-            ProfileStore.replaceAll(linked)
-            ProfileStore.sanitizeLinks()
+            store.replaceProfiles(linked)
+            store.sanitizeLinks()
             return ApplyResult(linked.size, passFailed)
         }
 
-        val existing = ProfileStore.all()
+        val existing = store.profiles()
         val usedIds = existing.map { it.id }.toHashSet()
         val usedNames = existing.map { it.name }.toHashSet()
         val result = ArrayList<Profile>(data.profiles.size)
@@ -413,7 +401,7 @@ object Backup {
             val oldId = p.id
             val collision = p.id.isBlank() || usedIds.contains(p.id) || usedNames.contains(p.name)
             if (collision) {
-                val nid = ProfileStore.newId()
+                val nid = store.newProfileId()
                 p = p.copy(
                     id = nid,
                     name = uniqueName(p.name.ifBlank { "Профиль" }, usedNames),
@@ -428,13 +416,13 @@ object Backup {
         val linked = relink(result, idMap)
         for ((i, p) in linked.withIndex()) {
             try {
-                applyPasswords(context, p.id, data.profiles[i])
+                applyPasswords(store, p.id, data.profiles[i])
             } catch (e: Exception) {
                 passFailed.add(p.name.ifBlank { "Профиль" })
             }
         }
-        ProfileStore.addAll(linked)
-        ProfileStore.sanitizeLinks()
+        store.addProfiles(linked)
+        store.sanitizeLinks()
         return ApplyResult(linked.size, passFailed)
     }
 
@@ -496,33 +484,34 @@ object Backup {
         return if (changed) p.copy(slots = out) else p
     }
 
-    private fun applyPasswords(context: Context, profileId: String, item: Imported) {
-        setSecret(context, profileId, item.rsyncPassword) { id, chars -> Secrets.setRsyncPassword(context, id, chars) }
-        setSecret(context, profileId, item.ftpPassword) { id, chars -> Secrets.setFtpPassword(context, id, chars) }
-        setSecret(context, profileId, item.sshPassword) { id, chars -> Secrets.setSshPassword(context, id, chars) }
-        setSecret(context, profileId, item.rsyncSshPassword) { id, chars -> Secrets.setRsyncSshPassword(context, id, chars) }
+    private fun applyPasswords(store: BackupStore, profileId: String, item: Imported) {
+        setSecret(store, profileId, item.rsyncPassword, BackupStore.Secret.RSYNC)
+        setSecret(store, profileId, item.ftpPassword, BackupStore.Secret.FTP)
+        setSecret(store, profileId, item.sshPassword, BackupStore.Secret.SSH)
+        setSecret(store, profileId, item.rsyncSshPassword, BackupStore.Secret.RSYNC_SSH)
         // Пароль шифрования архива короче 8 знаков не сохраняем; ключ данных без
         // действительного пароля тоже не сохраняем — иначе профиль «шифрует» без пароля
         // и каждый запуск падает с «Не задан пароль шифрования».
         val encPassOk = item.encPassword.length >= 8
         if (encPassOk) {
-            setSecret(context, profileId, item.encPassword) { id, chars -> Secrets.setEncPassword(context, id, chars) }
+            setSecret(store, profileId, item.encPassword, BackupStore.Secret.ENC)
         }
         if (encPassOk && item.encKey.isNotEmpty()) {
             try {
-                val key = android.util.Base64.decode(item.encKey, android.util.Base64.NO_WRAP)
-                if (key.size == 32) Secrets.setEncKey(context, profileId, key)
+                val key = java.util.Base64.getDecoder().decode(item.encKey)
+                if (key.size == 32) store.setEncKey(profileId, key)
                 org.rxsync.crypto.TransitCrypto.wipe(key)
-            } catch (ignored: Exception) {
+            } catch (e: Exception) {
+                Diag.warn("Backup", e)
             }
         }
     }
 
-    private fun setSecret(context: Context, profileId: String, value: String, setter: (String, CharArray) -> Unit) {
+    private fun setSecret(store: BackupStore, profileId: String, value: String, kind: BackupStore.Secret) {
         if (value.isEmpty()) return
         val chars = value.toCharArray()
         try {
-            setter(profileId, chars)
+            store.setSecret(profileId, kind, chars)
         } finally {
             KeystoreSecret.wipe(chars)
         }

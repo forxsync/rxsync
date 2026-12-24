@@ -6,13 +6,14 @@ import android.content.Intent
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
+import java.util.concurrent.ConcurrentLinkedQueue
+import org.rxsync.data.Diag
 import org.rxsync.data.Links
 import org.rxsync.data.Profile
 import org.rxsync.data.ProfileStore
 import org.rxsync.data.Secrets
 import org.rxsync.net.Ssh
 import org.rxsync.ui.Notifier
-import java.util.concurrent.ConcurrentLinkedQueue
 
 /**
  * Фоновая синхронизация по расписанию: запускает профили по очереди без открытого
@@ -33,7 +34,8 @@ class SyncService : Service() {
         if (ids.isNotEmpty()) queue.addAll(ids)
         try {
             startForeground(FG_ID, Notifier.foreground(this, "Синхронизация по расписанию"))
-        } catch (ignored: Exception) {
+        } catch (e: Exception) {
+            Diag.warn("SyncService", e)
         }
         if (queue.isEmpty()) {
             stopSelf()
@@ -61,12 +63,14 @@ class SyncService : Service() {
             try {
                 wake?.acquire(WAKE_TIMEOUT_MS)
             } catch (ignored: Exception) {
+                // Блокировка не получена — работаем без неё.
             }
             workLoop()
         } finally {
             try {
                 if (wake != null && wake.isHeld) wake.release()
             } catch (ignored: Exception) {
+                // Снятие блокировки: она могла быть уже снята.
             }
         }
     }
@@ -81,6 +85,7 @@ class SyncService : Service() {
                         try {
                             stopForeground(true)
                         } catch (ignored: Exception) {
+                            // Служба уже остановлена системой.
                         }
                         stopSelf()
                         return
@@ -152,7 +157,8 @@ class SyncService : Service() {
                 .putStringArrayListExtra(EXTRA_IDS, ArrayList(profileIds))
             try {
                 ContextCompat.startForegroundService(context.applicationContext, i)
-            } catch (ignored: Exception) {
+            } catch (e: Exception) {
+                Diag.warn("SyncService", e)
                 return false
             }
             return true
