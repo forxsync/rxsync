@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+        android:id="@+id/block_ftp_auth"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+    <!-- FTP/FTPS: порт, логин, пароль, сертификат сервера. Раздувается по требованию (ViewStub из activity_edit_profile). -->
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:baselineAligned="false"
+            android:tag="stacklarge">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/label_ftp_port"
+                    android:labelFor="@+id/edit_ftp_port"
+                    style="@style/FieldLabelCol"
+                    android:text="@string/common_port" />
+
+                <EditText
+                    android:id="@+id/edit_ftp_port"
+                    style="@style/FieldInput"
+                    android:inputType="number"
+                    android:importantForAutofill="no" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="12dp"
+                android:layout_weight="2"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/label_ftp_user"
+                    style="@style/FieldLabelCol"
+                    android:text="@string/common_login" />
+
+                <EditText
+                    android:id="@+id/edit_ftp_user"
+                    style="@style/FieldInput"
+                    android:hint="@string/profile_ftp_user_hint"
+                    android:inputType="text"
+                    android:autofillHints="username" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <Button
+        android:tag="themebg:theme_btn_bg"
+            android:id="@+id/ftp_port_default"
+            android:layout_width="match_parent"
+            android:layout_height="38dp"
+            android:layout_marginTop="6dp"
+            android:text="@string/common_default_port"
+            android:textAllCaps="false"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/label_ftp_pass"
+            style="@style/FieldLabel"
+            android:text="@string/common_password" />
+
+        <EditText
+            android:id="@+id/edit_ftp_pass"
+            style="@style/FieldInput"
+            android:inputType="textPassword"
+            android:importantForAutofill="no" />
+
+        <LinearLayout
+            android:id="@+id/ftp_cert_spoiler"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:id="@+id/ftp_cert_header"
+                style="@style/SpoilerHeader"
+                android:layout_marginTop="0dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/profile_ftp_cert_title"
+                    android:textColor="@color/lab_text_secondary"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/ftp_cert_arrow"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="8dp"
+                    android:text="@string/glyph_expand"
+                    android:textColor="@color/lab_text_secondary"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/ftp_cert_summary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="3"
+                android:textColor="@color/lab_text_secondary"
+                android:textSize="12sp" />
+
+            <LinearLayout
+                android:id="@+id/ftp_cert_body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/SettingNote"
+                    android:layout_marginLeft="0dp"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/profile_ftp_cert_note" />
+
+                <TextView
+                    android:id="@+id/ftp_cert_state"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="@color/lab_text_secondary"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/ftp_cert_reset"
+                    style="@style/SmallLink"
+                    android:layout_gravity="start"
+                    android:layout_marginLeft="0dp"
+                    android:paddingLeft="0dp"
+                    android:text="@string/common_reset_trust" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>

@@ -1,24 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Карточка профиля: сама разметка и есть карточка (без обёртки FrameLayout).
+     Поля по краям — отступы карточки от краёв списка. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/profile_card"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:paddingLeft="8dp"
-    android:paddingTop="2dp"
-    android:paddingRight="8dp"
-    android:paddingBottom="2dp"
+    android:layout_marginLeft="8dp"
+    android:layout_marginTop="2dp"
+    android:layout_marginRight="8dp"
+    android:layout_marginBottom="2dp"
+    android:background="@drawable/card_bg"
+    android:orientation="vertical"
+    android:paddingLeft="18dp"
+    android:paddingTop="10dp"
+    android:paddingRight="0dp"
+    android:paddingBottom="10dp"
     android:tag="themeunclip">
-
-    <LinearLayout
-        android:id="@+id/profile_card"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@drawable/card_bg"
-        android:orientation="vertical"
-        android:paddingLeft="18dp"
-        android:paddingTop="10dp"
-        android:paddingRight="0dp"
-        android:paddingBottom="10dp">
 
         <!-- Верхняя строка: метки слева, папки «источник → назначение» справа -->
         <LinearLayout
@@ -53,7 +51,7 @@
                         android:paddingBottom="1dp"
                         android:singleLine="true"
                         android:textColor="@color/tag_text"
-                        android:textSize="10sp" />
+                        android:textSize="11sp" />
 
                     <TextView
                         android:id="@+id/profile_tag2"
@@ -67,7 +65,7 @@
                         android:paddingBottom="1dp"
                         android:singleLine="true"
                         android:textColor="@color/tag_text"
-                        android:textSize="10sp" />
+                        android:textSize="11sp" />
 
                     <TextView
                         android:id="@+id/profile_tag3"
@@ -81,7 +79,7 @@
                         android:paddingBottom="1dp"
                         android:singleLine="true"
                         android:textColor="@color/tag_text"
-                        android:textSize="10sp" />
+                        android:textSize="11sp" />
 
                     <TextView
                         android:id="@+id/profile_tag4"
@@ -94,17 +92,17 @@
                         android:paddingBottom="1dp"
                         android:singleLine="true"
                         android:textColor="@color/tag_text"
-                        android:textSize="10sp" />
+                        android:textSize="11sp" />
 
                     <ImageView
                         android:id="@+id/profile_tag_key"
                         android:layout_width="15dp"
                         android:layout_height="15dp"
                         android:layout_marginLeft="5dp"
-                        android:contentDescription="Данные зашифрованы"
+                        android:contentDescription="@string/item_encrypted"
                         android:scaleType="fitCenter"
                         android:src="@drawable/ic_tag_key"
-                        android:tint="@color/tag_text"
+                        app:tint="@color/tag_text"
                         android:visibility="gone" />
 
                     <ImageView
@@ -112,10 +110,10 @@
                         android:layout_width="15dp"
                         android:layout_height="15dp"
                         android:layout_marginLeft="5dp"
-                        android:contentDescription="Незашифрованные данные удаляются после отправки"
+                        android:contentDescription="@string/item_plain_deleted"
                         android:scaleType="fitCenter"
                         android:src="@drawable/ic_tag_trash"
-                        android:tint="@color/tag_text"
+                        app:tint="@color/tag_text"
                         android:visibility="gone" />
                 </LinearLayout>
             </org.rxsync.ui.AutoScrollRow>
@@ -125,7 +123,7 @@
                 android:layout_width="40dp"
                 android:layout_height="30dp"
                 android:background="@drawable/folder_box_gold"
-                android:contentDescription="Папка источника"
+                android:contentDescription="@string/item_source"
                 android:paddingLeft="6dp"
                 android:paddingTop="4dp"
                 android:paddingRight="6dp"
@@ -137,10 +135,10 @@
                 android:id="@+id/profile_arrow"
                 android:layout_width="24dp"
                 android:layout_height="18dp"
-                android:contentDescription="Направление"
+                android:contentDescription="@string/item_direction"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_arrow_right"
-                android:tint="@color/arrow_color" />
+                app:tint="@color/arrow_color" />
 
             <ImageView
                 android:id="@+id/folder_dest"
@@ -148,7 +146,7 @@
                 android:layout_height="30dp"
                 android:layout_marginRight="14dp"
                 android:background="@drawable/folder_box_gold"
-                android:contentDescription="Папка назначения"
+                android:contentDescription="@string/item_dest"
                 android:paddingLeft="6dp"
                 android:paddingTop="4dp"
                 android:paddingRight="6dp"
@@ -157,46 +155,59 @@
                 android:src="@drawable/ic_folder" />
         </LinearLayout>
 
-        <LinearLayout
+        <!--
+            Низ карточки: название, время, плашка итога и ход синхронизации идут на всю
+            ширину карточки. Круглая кнопка запуска стоит в правом верхнем углу этого
+            блока, с отступом от ряда папок, поэтому длинная плашка («Без ошибок ·
+            передано … · удалено …») проходит под ней. Кегль плашки не уменьшается: если текст не помещается и
+            по всей ширине карточки, он прокручивается внутри плашки, как название.
+        -->
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_marginTop="2dp">
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
                 android:orientation="vertical">
 
-                <org.rxsync.ui.MarqueeTextView
-                    android:id="@+id/profile_name"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:maxLines="1"
-                    android:textColor="@color/lab_text_primary"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
+                    android:minHeight="56dp"
+                    android:orientation="vertical"
+                    android:paddingRight="54dp">
 
-                <TextView
-                    android:id="@+id/profile_updated"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:ellipsize="end"
-                    android:maxLines="2"
-                    android:textColor="@color/lab_text_secondary"
-                    android:textSize="12sp" />
+                    <org.rxsync.ui.MarqueeTextView
+                        android:id="@+id/profile_name"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:maxLines="1"
+                        android:textColor="@color/lab_text_primary"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/profile_updated"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:textColor="@color/lab_text_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="5dp"
+                    android:layout_marginRight="14dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
-                    <androidx.appcompat.widget.AppCompatTextView
+                    <org.rxsync.ui.MarqueeTextView
                         android:id="@+id/profile_plate"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -207,18 +218,14 @@
                         android:paddingRight="7dp"
                         android:paddingBottom="1dp"
                         android:textColor="@color/plate_idle_text"
-                        android:textSize="12sp"
-                        app:autoSizeMaxTextSize="12sp"
-                        app:autoSizeMinTextSize="8sp"
-                        app:autoSizeStepGranularity="0.5sp"
-                        app:autoSizeTextType="uniform" />
+                        android:textSize="12sp" />
 
                     <TextView
                         android:id="@+id/profile_plain_warn"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginLeft="8dp"
-                        android:text="Внимание, данные не зашифрованы"
+                        android:text="@string/item_plain_warning"
                         android:textColor="@color/plate_err_text"
                         android:textSize="11sp"
                         android:visibility="gone" />
@@ -229,6 +236,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="5dp"
+                    android:layout_marginRight="54dp"
                     android:textColor="@color/accent"
                     android:textSize="12sp"
                     android:visibility="gone" />
@@ -238,7 +246,9 @@
                 android:id="@+id/profile_run"
                 android:layout_width="44dp"
                 android:layout_height="44dp"
+                android:layout_gravity="top|end"
                 android:layout_marginLeft="10dp"
+                android:layout_marginTop="8dp"
                 android:layout_marginRight="14dp"
                 android:background="@drawable/circle_run">
 
@@ -247,11 +257,10 @@
                     android:layout_width="24dp"
                     android:layout_height="24dp"
                     android:layout_gravity="center"
-                    android:contentDescription="Запуск"
+                    android:contentDescription="@string/item_run"
                     android:scaleType="centerInside"
                     android:src="@drawable/ic_play"
-                    android:tint="@color/accent" />
+                    app:tint="@color/accent" />
             </FrameLayout>
-        </LinearLayout>
+        </FrameLayout>
     </LinearLayout>
-</FrameLayout>

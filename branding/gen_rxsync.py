@@ -121,6 +121,21 @@ def make_adaptive(px):
     return bg.resize((px, px), Image.LANCZOS), fg.resize((px, px), Image.LANCZOS)
 
 
+def make_monochrome(px):
+    """Монохромный слой для тематических значков Android 13+: белый текст без теней.
+    Система сама красит слой в цвет темы, поэтому здесь важна только форма (альфа)."""
+    n = px * S
+    fg = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    probe = ImageDraw.Draw(fg)
+    safe = int(px * 0.58 * S)
+    font, bb = fit_font(probe, TEXT, safe, px * S // 3)
+    w, h = bb[2] - bb[0], bb[3] - bb[1]
+    x = (n - w) / 2 - bb[0]
+    y = (n - h) / 2 - bb[1]
+    ImageDraw.Draw(fg).text((x, y), TEXT, font=font, fill=(255, 255, 255, 255))
+    return fg.resize((px, px), Image.LANCZOS)
+
+
 def main():
     full = make_full_icon()
     os.makedirs(ADAPT, exist_ok=True)
@@ -134,6 +149,7 @@ def main():
         bg, fg = make_adaptive(int(108 * k))
         bg.save(os.path.join(d, "ic_launcher_background.png"))
         fg.save(os.path.join(d, "ic_launcher_foreground.png"))
+        make_monochrome(int(108 * k)).save(os.path.join(d, "ic_launcher_monochrome.png"))
     print("mipmaps:", sorted(os.listdir(ADAPT)))
 
 

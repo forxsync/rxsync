@@ -61,6 +61,8 @@ data class Profile(
     var ftpsPort: Int = 21,
     /** FTP поверх TLS (явный FTPS, AUTH TLS). Для SFTP не используется, см. access. */
     var ftpSecure: Boolean = true,
+    /** Режим совместимости FTPS: предлагать только устаревшие TLS 1.1/1.0 (старые серверы). */
+    var ftpCompatTls: Boolean = false,
     /** Тип доступа для обзора папок: ftp / ftps / sftp. Старые профили — по ftpSecure. */
     var access: String = Access.FTPS,
     /** Порт SSH (SFTP-обзор; позже — rsync через SSH). */
@@ -157,6 +159,7 @@ data class Profile(
         o.put("ftpPort", ftpPort)
         o.put("ftpsPort", ftpsPort)
         o.put("ftpSecure", access == Access.FTPS)
+        o.put("ftpCompatTls", ftpCompatTls)
         o.put("access", access)
         o.put("sshPort", sshPort)
         o.put("sshUser", sshUser)
@@ -241,6 +244,7 @@ data class Profile(
             ftpPort = o.optInt("ftpPort", 21),
             ftpsPort = if (o.has("ftpsPort")) o.optInt("ftpsPort", 21) else o.optInt("ftpPort", 21),
             ftpSecure = o.optBoolean("ftpSecure", true),
+            ftpCompatTls = o.optBoolean("ftpCompatTls", false),
             access = o.optString("access", if (o.optBoolean("ftpSecure", true)) Access.FTPS else Access.FTP),
             sshPort = o.optInt("sshPort", 22),
             sshUser = o.optString("sshUser", ""),

@@ -41,11 +41,14 @@ build() {
     exit 1
   fi
   ls -la $OUT/rxssh
-  ASSET=$ROOT/app/src/main/assets/$ABI/rxssh
-  mkdir -p "$(dirname "$ASSET")"
-  cp -f $OUT/rxssh "$ASSET"
-  chmod 755 "$ASSET"
-  echo "rxssh ($ABI) скопирован в $ASSET (sha256 $(sha256sum "$ASSET" | cut -d' ' -f1))"
+  DEST=$ROOT/app/src/main/jniLibs/$ABI/librxssh.so
+  mkdir -p "$(dirname "$DEST")"
+  cp -f $OUT/rxssh "$DEST"
+  chmod 755 "$DEST"
+  # Таблица символов в поставке не нужна: без неё исполняемый файл меньше на ~11 %.
+  if command -v llvm-strip >/dev/null 2>&1; then llvm-strip -s "$DEST"
+  elif command -v strip >/dev/null 2>&1; then strip -s "$DEST"; fi
+  echo "rxssh ($ABI) скопирован в $DEST (sha256 $(sha256sum "$DEST" | cut -d' ' -f1))"
 }
 
 for t in "$@"; do

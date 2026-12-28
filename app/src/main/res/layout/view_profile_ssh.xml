@@ -1,0 +1,283 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+        android:id="@+id/block_ssh"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+    <!-- SSH (SFTP-обзор): порт, логин, ключ, пароль, ключ сервера. -->
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:baselineAligned="false"
+            android:tag="stacklarge">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/label_ssh_port"
+                    style="@style/FieldLabelCol"
+                    android:text="@string/profile_ssh_port_label"
+                    android:labelFor="@+id/edit_ssh_port" />
+
+                <EditText
+                    android:id="@+id/edit_ssh_port"
+                    style="@style/FieldInput"
+                    android:inputType="number"
+                    android:importantForAutofill="no" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="12dp"
+                android:layout_weight="2"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/label_ssh_user"
+                    style="@style/FieldLabelCol"
+                    android:text="@string/profile_ssh_user_label"
+                    android:labelFor="@+id/edit_ssh_user" />
+
+                <EditText
+                    android:id="@+id/edit_ssh_user"
+                    style="@style/FieldInput"
+                    android:inputType="text"
+                    android:autofillHints="username" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <Button
+        android:tag="themebg:theme_btn_bg"
+            android:id="@+id/ssh_port_default"
+            android:layout_width="match_parent"
+            android:layout_height="38dp"
+            android:layout_marginTop="6dp"
+            android:text="@string/common_default_port"
+            android:textAllCaps="false"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/label_ssh_auth"
+            style="@style/FieldLabel"
+            android:text="@string/profile_ssh_auth_label" />
+
+        <org.rxsync.ui.ThemedSpinner
+            android:id="@+id/edit_ssh_auth"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/ssh_kex_note"
+            style="@style/SettingNote"
+            android:text="@string/ssh_kex_unknown" />
+
+        <LinearLayout
+            android:id="@+id/block_ssh_key"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/label_ssh_key"
+                style="@style/FieldLabel"
+                android:text="@string/profile_ssh_key_label" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/ssh_key_view"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="2"
+                    android:text="@string/profile_ssh_key_none"
+                    android:textColor="@color/lab_text_secondary"
+                    android:textSize="15sp" />
+
+                <ImageView
+                    android:id="@+id/ssh_key_pick"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginLeft="8dp"
+                    android:background="@drawable/circle_tool"
+            android:tag="themebg:circle_tool"
+                    android:contentDescription="@string/profile_ssh_key_pick"
+                    android:padding="8dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_key"
+                    app:tint="@color/lab_text_secondary" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/ssh_keypass_spoiler"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:id="@+id/ssh_keypass_header"
+                    style="@style/SpoilerHeader"
+                    android:layout_marginTop="0dp">
+
+                    <TextView
+                        android:id="@+id/label_ssh_keypass"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:labelFor="@+id/edit_ssh_keypass"
+                        android:text="@string/profile_key_passphrase_label"
+                        android:textColor="@color/lab_text_secondary"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/ssh_keypass_arrow"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginLeft="8dp"
+                        android:text="@string/glyph_expand"
+                        android:textColor="@color/lab_text_secondary"
+                        android:textSize="14sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/ssh_keypass_summary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="3"
+                    android:textColor="@color/lab_text_secondary"
+                    android:textSize="12sp" />
+
+                <LinearLayout
+                    android:id="@+id/ssh_keypass_body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        style="@style/SettingNote"
+                        android:layout_marginLeft="0dp"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/profile_key_passphrase_note" />
+
+                    <EditText
+                        android:id="@+id/edit_ssh_keypass"
+                        style="@style/FieldInput"
+                        android:inputType="textPassword"
+                        android:importantForAutofill="no" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/block_ssh_pass"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/label_ssh_pass"
+                style="@style/FieldLabel"
+                android:text="@string/profile_ssh_pass_label"
+                android:labelFor="@+id/edit_ssh_pass" />
+
+            <EditText
+                android:id="@+id/edit_ssh_pass"
+                style="@style/FieldInput"
+                android:inputType="textPassword"
+                android:importantForAutofill="no" />
+
+            <TextView
+                android:id="@+id/ssh_pass_note"
+                style="@style/SettingNote"
+                android:text="@string/profile_ssh_pass_note"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/ssh_hostkey_spoiler"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:id="@+id/ssh_hostkey_header"
+                style="@style/SpoilerHeader"
+                android:layout_marginTop="0dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/profile_host_key_title"
+                    android:textColor="@color/lab_text_secondary"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/ssh_hostkey_arrow"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="8dp"
+                    android:text="@string/glyph_expand"
+                    android:textColor="@color/lab_text_secondary"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/ssh_hostkey_summary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="3"
+                android:textColor="@color/lab_text_secondary"
+                android:textSize="12sp" />
+
+            <LinearLayout
+                android:id="@+id/ssh_hostkey_body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/SettingNote"
+                    android:layout_marginLeft="0dp"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/profile_host_key_note" />
+
+                <TextView
+                    android:id="@+id/ssh_hostkey_state"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="@color/lab_text_secondary"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/ssh_hostkey_reset"
+                    style="@style/SmallLink"
+                    android:layout_gravity="start"
+                    android:layout_marginLeft="0dp"
+                    android:paddingLeft="0dp"
+                    android:text="@string/common_reset_trust" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>

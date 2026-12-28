@@ -3,6 +3,7 @@ package org.rxsync.data
 import android.content.Context
 import android.util.Base64
 import org.rxsync.crypto.KeystoreSecret
+import androidx.core.content.edit
 
 /**
  * Пароли rsync и FTP по профилям.
@@ -63,7 +64,7 @@ object Secrets {
         write(context, KEYPASS + keyId, value)
 
     fun removeKeyPassphrase(context: Context, keyId: String) {
-        prefs(context).edit().remove(KEYPASS + keyId).apply()
+        prefs(context).edit { remove(KEYPASS + keyId) }
     }
 
     /** Пустой пароль равнозначен удалению. */
@@ -105,7 +106,7 @@ object Secrets {
         write(context, ENCPASS + profileId, value)
         // Пароль шифрования поменялся: индекс архива (обёртка ключа данных) надо
         // пересобрать и заново доставить на назначение, даже если файлы не изменились.
-        prefs(context).edit().putBoolean(ENCPWD_CHANGED + profileId, true).apply()
+        prefs(context).edit { putBoolean(ENCPWD_CHANGED + profileId, true) }
     }
 
     /** Менялся ли пароль шифрования с прошлой доставки индекса архива. */
@@ -113,21 +114,24 @@ object Secrets {
         prefs(context).getBoolean(ENCPWD_CHANGED + profileId, false)
 
     fun clearEncPasswordChanged(context: Context, profileId: String) {
-        prefs(context).edit().remove(ENCPWD_CHANGED + profileId).apply()
+        prefs(context).edit { remove(ENCPWD_CHANGED + profileId) }
     }
 
     fun remove(context: Context, profileId: String) {
-        prefs(context).edit().remove(RSYNC + profileId).remove(FTP + profileId)
-            .remove(SSH + profileId).remove(RSSH + profileId)
-            .remove(ENCKEY + profileId).remove(ENCPASS + profileId)
-            .remove(ENCPWD_CHANGED + profileId).apply()
+        prefs(context).edit {
+            remove(RSYNC + profileId)
+            remove(FTP + profileId)
+            remove(SSH + profileId)
+            remove(RSSH + profileId)
+            remove(ENCKEY + profileId)
+            remove(ENCPASS + profileId)
+            remove(ENCPWD_CHANGED + profileId)
+        }
     }
 
     /** Перешифровывает значения, оставшиеся открытым текстом от версий до 0.3.0. */
     fun migrateLegacy(context: Context) {
         val p = prefs(context)
-        val edits = p.edit()
-        var changed = false
         for (key in p.all.keys) {
             if (!key.startsWith(RSYNC) && !key.startsWith(FTP) &&
                 !key.startsWith(SSH) && !key.startsWith(RSSH) && !key.startsWith(KEYPASS) &&
@@ -135,19 +139,17 @@ object Secrets {
             ) continue
             val raw = p.getString(key, null) ?: continue
             if (KeystoreSecret.isSealed(raw)) continue
-            edits.putString(key, KeystoreSecret.seal(raw.toCharArray(), key))
-            changed = true
+            p.edit { putString(key, KeystoreSecret.seal(raw.toCharArray(), key)) }
         }
-        if (changed) edits.apply()
     }
 
     private fun write(context: Context, key: String, value: CharArray) {
         if (value.isEmpty()) {
-            prefs(context).edit().remove(key).apply()
+            prefs(context).edit { remove(key) }
             return
         }
         val sealed = KeystoreSecret.seal(value, key)
-        prefs(context).edit().putString(key, sealed).apply()
+        prefs(context).edit { putString(key, sealed) }
     }
 
     private fun read(context: Context, key: String): CharArray {
@@ -161,7 +163,7 @@ object Secrets {
             if (raw.startsWith("enc1:")) {
                 val legacy = KeystoreSecret.openLegacy(raw) ?: return CharArray(0)
                 try {
-                    p.edit().putString(key, KeystoreSecret.seal(legacy, key)).apply()
+                    p.edit { putString(key, KeystoreSecret.seal(legacy, key)) }
                 } catch (e: Exception) {
                     Diag.warn("Secrets", e)
                 }
@@ -171,7 +173,7 @@ object Secrets {
         }
         // Значение от старой версии (открытый текст): шифруем и перезаписываем.
         val chars = raw.toCharArray()
-        p.edit().putString(key, KeystoreSecret.seal(chars, key)).apply()
+        p.edit { putString(key, KeystoreSecret.seal(chars, key)) }
         return chars
     }
 }

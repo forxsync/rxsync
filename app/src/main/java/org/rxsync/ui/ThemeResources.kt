@@ -1,5 +1,6 @@
 package org.rxsync.ui
 
+import android.annotation.SuppressLint
 import android.content.res.ColorStateList
 import android.content.res.Resources
 import android.graphics.drawable.GradientDrawable
@@ -19,18 +20,29 @@ class ThemeShape(
     /**
      * Цвет самого объекта (рамки, а если её нет — заливки) для второго слоя-тени:
      * 0 — второго слоя у этого вида нет. Тень рисуется в этот цвет, но темнее
-     * на светлом фоне и светлее на тёмном (см. AppTheme.shadowOf).
+     * на светлом фоне и светлее на тёмном (см. ThemeColors.shadowOf).
      */
     val contourColor: Int = 0,
     /** Кнопка-акцент (круглый запуск, «+»): значок в ней красится под вид кнопок. */
-    val btn: Boolean = false
+    val btn: Boolean = false,
+    /**
+     * Цвет текста плашки («Ошибка», «Без ошибок», …) из палитры: по нему ThemePaint
+     * отличает плашку от обычной надписи и не перекрашивает её в акцент по значению
+     * статического красного (у акцента и ошибки в светлых темах один и тот же #C62828).
+     */
+    val plateText: Int = 0
 ) : GradientDrawable()
 
 /**
  * Обёртка ресурсов, которая отдаёт цвета @color/… из темы приложения
  * и скругляет фоны-фигуры (карточки, метки, рамки папок, плашки, кнопки, диалоги)
  * по настройке «Скругление углов».
+ *
+ * Lint советует ContextCompat/ResourcesCompat, но здесь это обёртка самих ресурсов:
+ * методы вызывают super (обычные ресурсы) намеренно, чтобы вернуть неизменённый
+ * ресурс, если тема его не перерисовывает.
  */
+@SuppressLint("UseCompatLoadingForDrawables", "UseCompatLoadingForColorStateLists")
 class ThemeResources(base: Resources) :
     Resources(base.assets, base.displayMetrics, base.configuration) {
 
@@ -73,12 +85,13 @@ class ThemeResources(base: Resources) :
             item: Boolean = false,
             oval: Boolean = false,
             contour: Boolean = false,
-            btn: Boolean = false
+            btn: Boolean = false,
+            plate: Int = 0
         ): GradientDrawable {
             val g = ThemeShape(
                 cardShadow = card, itemShadow = item, oval = oval, radiusPx = radius,
                 contourColor = if (contour) ownColor(color, strokeColor, strokeDp > 0f) else 0,
-                btn = btn
+                btn = btn, plateText = plate
             )
             g.shape = if (oval) GradientDrawable.OVAL else GradientDrawable.RECTANGLE
             if (!oval) g.cornerRadius = radius
@@ -97,8 +110,8 @@ class ThemeResources(base: Resources) :
         // Чёрно-белое (у фона или у акцента) — папки серые.
         val mono = s.bg.mono || s.accent.mono
         fun grayOf(c: Int): Int {
-            val l = AppTheme.luma(c)
-            return AppTheme.opaque(l, l, l)
+            val l = ThemeColors.luma(c)
+            return ThemeColors.opaque(l, l, l)
         }
         fun folderBox(c0: Int): GradientDrawable {
             // По галке «…в акцентный цвет» папки — акцентного цвета, и в чёрно-белом режиме тоже.
@@ -107,10 +120,10 @@ class ThemeResources(base: Resources) :
             if (s.lightCardButtons && palette.dark) {
                 // «Темная по умолчанию Тест»: папки посветлее, чем в тёмной по умолчанию,
                 // но не такие светлые, как на белой теме.
-                val light = AppTheme.blend(c, 0xFFFFFFFF.toInt(), 0.30f)
-                return shape(AppTheme.withAlpha(light, 80), AppTheme.withAlpha(AppTheme.blend(c, 0xFFFFFFFF.toInt(), 0.12f), 205), 1.4f, item = true, contour = true)
+                val light = ThemeColors.blend(c, 0xFFFFFFFF.toInt(), 0.30f)
+                return shape(ThemeColors.withAlpha(light, 80), ThemeColors.withAlpha(ThemeColors.blend(c, 0xFFFFFFFF.toInt(), 0.12f), 205), 1.4f, item = true, contour = true)
             }
-            return shape(AppTheme.withAlpha(c, 46), AppTheme.withAlpha(c, 166), 1.4f, item = true, contour = true)
+            return shape(ThemeColors.withAlpha(c, 46), ThemeColors.withAlpha(c, 166), 1.4f, item = true, contour = true)
         }
         return when (id) {
             org.rxsync.app.R.drawable.card_bg -> {
@@ -122,7 +135,7 @@ class ThemeResources(base: Resources) :
                     contour = true
                 )
                 if (matte) {
-                    g.orientation = AppTheme.gradientOrientation(s.gradientAngle)
+                    g.orientation = ThemeColors.gradientOrientation(s.gradientAngle)
                     g.colors = intArrayOf(palette.cardTop, palette.cardBottom)
                 } else {
                     val a = s.cardAlpha.coerceIn(0, 100) * 255 / 100
@@ -137,18 +150,22 @@ class ThemeResources(base: Resources) :
             org.rxsync.app.R.drawable.folder_box_blue ->
                 if (plain) shape(0) else folderBox(0xFF3E8FD6.toInt())
             org.rxsync.app.R.drawable.plate_ok ->
-                if (plain) shape(0) else shape(palette.okBg, palette.ok, 1f, item = true, contour = true)
+                if (plain) shape(0, plate = palette.ok)
+                else shape(palette.okBg, palette.ok, 1f, item = true, contour = true, plate = palette.ok)
             org.rxsync.app.R.drawable.plate_err ->
-                if (plain) shape(0) else shape(palette.errBg, palette.err, 1f, item = true, contour = true)
+                if (plain) shape(0, plate = palette.err)
+                else shape(palette.errBg, palette.err, 1f, item = true, contour = true, plate = palette.err)
             org.rxsync.app.R.drawable.plate_warn ->
-                if (plain) shape(0) else shape(palette.warnBg, palette.warn, 1f, item = true, contour = true)
+                if (plain) shape(0, plate = palette.warn)
+                else shape(palette.warnBg, palette.warn, 1f, item = true, contour = true, plate = palette.warn)
             org.rxsync.app.R.drawable.plate_idle ->
-                if (plain) shape(0) else shape(palette.idleBg, palette.idle, 1f, item = true, contour = true)
+                if (plain) shape(0, plate = palette.idle)
+                else shape(palette.idleBg, palette.idle, 1f, item = true, contour = true, plate = palette.idle)
             org.rxsync.app.R.drawable.theme_btn_bg -> when {
                 plain && link -> shape(0)
                 plain && square -> shape(palette.accent, palette.accent, 1f, item = true)
                 plain -> shape(0, palette.accent, 1f, item = true)
-                else -> shape(AppTheme.withAlpha(palette.accent, 40), palette.accent, 1f, item = true, contour = true)
+                else -> shape(ThemeColors.withAlpha(palette.accent, 40), palette.accent, 1f, item = true, contour = true)
             }
             org.rxsync.app.R.drawable.circle_add -> when {
                 plain && link -> shape(0)

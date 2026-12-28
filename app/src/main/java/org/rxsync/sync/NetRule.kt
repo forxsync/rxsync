@@ -7,7 +7,9 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import androidx.core.content.ContextCompat
+import org.rxsync.app.R
 import org.rxsync.data.AppSettings
+import org.rxsync.ui.Str
 
 /**
  * Ограничение запуска синхронизации по сети: «Синхронизировать только по Wi-Fi» и
@@ -27,17 +29,17 @@ object NetRule {
     fun denyReason(context: Context): String? {
         if (!AppSettings.wifiOnly(context)) return null
         if (!isWifi(context)) {
-            return "Синхронизация разрешена только по Wi-Fi, а телефон сейчас подключён не к Wi-Fi."
+            return Str.get(R.string.net_err_not_wifi)
         }
         if (!AppSettings.wifiSsidOnly(context)) return null
         val allowed = parseSsids(AppSettings.wifiSsids(context))
         if (allowed.isEmpty()) {
-            return "Список сетей Wi-Fi для синхронизации пуст: укажите сети в общих настройках."
+            return Str.get(R.string.net_err_empty_list)
         }
         val current = currentSsid(context)
-            ?: return "Не удалось определить имя сети Wi-Fi: проверьте разрешение на геолокацию и что геолокация включена."
+            ?: return Str.get(R.string.net_err_ssid)
         if (allowed.none { it == current }) {
-            return "Сеть Wi-Fi «$current» не входит в список разрешённых."
+            return Str.get(R.string.net_err_ssid_not_allowed, current)
         }
         return null
     }

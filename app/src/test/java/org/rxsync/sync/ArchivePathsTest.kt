@@ -1,5 +1,6 @@
 package org.rxsync.sync
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -76,5 +77,16 @@ class ArchivePathsTest {
         val link = File(root, "link")
         java.nio.file.Files.createSymbolicLink(link.toPath(), outside.toPath())
         assertFalse(ArchivePaths.insideRoot(File(link, "file.txt"), root))
+    }
+
+    @Test
+    fun baseNameReturnsLastFolderOfPath() {
+        assertEquals("Download", ArchivePaths.baseName("/storage/Download"))
+        assertEquals("APK", ArchivePaths.baseName("Backup/Test/APK"))
+        assertEquals("x", ArchivePaths.baseName("/x/"))
+        assertEquals("x", ArchivePaths.baseName("/x"))
+        assertEquals("", ArchivePaths.baseName(""))
+        assertEquals("", ArchivePaths.baseName("/"))
+        assertEquals("b", ArchivePaths.baseName(" /a/b "))
     }
 }

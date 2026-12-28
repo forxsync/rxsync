@@ -1,6 +1,5 @@
 package org.rxsync.ui
 
-import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Typeface
 import android.text.SpannableString
@@ -11,6 +10,8 @@ import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.annotation.StringRes
+import org.rxsync.app.R
 
 /**
  * Справочник опций rsync с описаниями и диалог выбора (множественные галки).
@@ -18,24 +19,24 @@ import android.widget.TextView
  */
 object RsyncOptionsDialog {
 
-    class Opt(val flag: String, val title: String, val desc: String, val service: Boolean = false)
+    class Opt(val flag: String, @StringRes val title: Int, @StringRes val desc: Int, val service: Boolean = false)
 
     /** Порядок отображения. */
     val ALL = listOf(
-        Opt("-v", "подробный вывод", "выводить, какие файлы передаются"),
-        Opt("-r", "рекурсивно", "обходить папки рекурсивно"),
-        Opt("-t", "сохранять время", "сохранять время изменения"),
-        Opt("-h", "размеры читаемо", "размеры в читаемом виде"),
-        Opt("-z", "сжатие", "сжимать при передаче"),
-        Opt("-a", "архивный режим", "права, владельцы, время, ссылки; включает -r, -t и --no-perms"),
-        Opt("--no-perms", "без прав", "не менять права на приёмнике"),
-        Opt("--delete", "удалять лишнее", "удалять лишние файлы на приёмнике"),
-        Opt("--partial", "частичные файлы", "сохранять часть файла при обрыве"),
-        Opt("-u", "не трогать новые", "не трогать файлы, которые на приёмнике новее"),
-        Opt("-n", "пробный запуск", "пробный запуск без изменений"),
-        Opt("--stats", "итоговая статистика", "служебная: нужна для итогов в журнале", true),
-        Opt("--info=progress2", "прогресс", "служебная: нужна для процентов и скорости", true),
-        Opt("-8", "8-битные имена", "служебная: имена файлов в журнале без экранирования", true)
+        Opt("-v", R.string.rsopt_verbose_output, R.string.rsopt_list_which_files_are_transferred),
+        Opt("-r", R.string.rsopt_recursive, R.string.rsopt_walk_folders_recursively),
+        Opt("-t", R.string.rsopt_preserve_times, R.string.rsopt_preserve_modification_times),
+        Opt("-h", R.string.rsopt_human_readable_sizes, R.string.rsopt_human_readable_sizes_2),
+        Opt("-z", R.string.rsopt_compression, R.string.rsopt_compress_during_transfer),
+        Opt("-a", R.string.rsopt_archive_mode, R.string.rsopt_permissions_owners_times_links_includes),
+        Opt("--no-perms", R.string.rsopt_no_permissions, R.string.rsopt_do_not_change_permissions_on_the_receive),
+        Opt("--delete", R.string.rsopt_delete_extra, R.string.rsopt_delete_extra_files_on_the_receiver),
+        Opt("--partial", R.string.rsopt_partial_files, R.string.rsopt_keep_partial_file_on_interruption),
+        Opt("-u", R.string.rsopt_do_not_touch_newer, R.string.rsopt_do_not_touch_files_that_are_newer_on_the),
+        Opt("-n", R.string.rsopt_dry_run, R.string.rsopt_dry_run_without_changes),
+        Opt("--stats", R.string.rsopt_summary_statistics, R.string.rsopt_service_needed_for_the_log_summary, true),
+        Opt("--info=progress2", R.string.rsopt_progress, R.string.rsopt_service_needed_for_percentages_and_speed, true),
+        Opt("-8", R.string.rsopt_8_bit_names, R.string.rsopt_service_file_names_in_the_log_without_es, true)
     )
 
     /** Флаги, которые включает архивный режим -a. */
@@ -53,7 +54,7 @@ object RsyncOptionsDialog {
         box.setPadding(pad, pad / 2, pad, pad / 2)
 
         val header = TextView(ctx)
-        header.text = Tr.t("Опции rsync")
+        header.text = ctx.getString(R.string.profile_options_pick)
         header.textSize = 18f
         header.setTextColor(normal)
         header.setPadding(0, pad / 2, 0, pad / 2)
@@ -63,7 +64,7 @@ object RsyncOptionsDialog {
 
         fun title(o: Opt): CharSequence {
             val flag = o.flag + " — "
-            val s = SpannableString(flag + Tr.t(o.title))
+            val s = SpannableString(flag + ctx.getString(o.title))
             s.setSpan(StyleSpan(Typeface.BOLD), 0, flag.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             return s
         }
@@ -87,7 +88,7 @@ object RsyncOptionsDialog {
             boxes[o.flag] = cb
 
             val desc = TextView(ctx)
-            desc.text = Tr.t(o.desc)
+            desc.text = ctx.getString(o.desc)
             desc.textSize = 11f
             desc.setTextColor(grey)
             desc.setPadding((32 * dp).toInt(), 0, 0, (4 * dp).toInt())
@@ -114,8 +115,8 @@ object RsyncOptionsDialog {
 
         ThemedDialog.Builder(ctx)
             .setView(scroll)
-            .setNegativeButton("Отмена", null)
-            .setPositiveButton("Готово") { _, _ ->
+            .setNegativeButton(R.string.common_cancel, null)
+            .setPositiveButton(R.string.common_done) { _, _ ->
                 // Порядок — как в справочнике; служебные в профиль не пишутся (они всегда при запуске).
                 val archive = boxes["-a"]?.isChecked == true
                 val result = ArrayList<String>()

@@ -15,7 +15,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Профили"
+            android:text="@string/import_profiles_title"
             android:textColor="@color/lab_text_primary"
             android:textSize="14sp"
             android:textStyle="bold" />
@@ -30,14 +30,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:checked="true"
-                android:text="Заменить все"
+                android:text="@string/import_profiles_replace_all"
                 android:textSize="15sp" />
 
             <RadioButton
                 android:id="@+id/import_profiles_add"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Добавить к существующим"
+                android:text="@string/import_profiles_add"
                 android:textSize="15sp" />
         </RadioGroup>
 
@@ -45,7 +45,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginLeft="32dp"
-            android:text="Для переноса на новое устройство или после переустановки рекомендуется полная замена."
+            android:text="@string/import_profiles_note"
             android:textColor="@color/lab_text_secondary"
             android:textSize="12sp" />
 
@@ -53,7 +53,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:text="Настройки приложения"
+            android:text="@string/import_settings_title"
             android:textColor="@color/lab_text_primary"
             android:textSize="14sp"
             android:textStyle="bold" />
@@ -68,14 +68,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:checked="true"
-                android:text="Заменить"
+                android:text="@string/import_settings_replace"
                 android:textSize="15sp" />
 
             <RadioButton
                 android:id="@+id/import_settings_keep"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Оставить существующие"
+                android:text="@string/import_settings_keep"
                 android:textSize="15sp" />
         </RadioGroup>
 

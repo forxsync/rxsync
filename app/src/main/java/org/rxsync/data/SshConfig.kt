@@ -29,7 +29,7 @@ object SshConfig {
 
     /** SSH-подключение для SFTP-обзора. */
     fun browse(profile: Profile): Conn = Conn(
-        host = profile.host.trim(),
+        host = HostSpec.bare(profile.host),
         port = if (profile.sshPort > 0) profile.sshPort else 22,
         user = profile.sshUser.trim(),
         auth = profile.sshAuth,
@@ -52,7 +52,7 @@ object SshConfig {
         if (useLogin && useAuth) return browse(profile)
         val b = browse(profile)
         return Conn(
-            host = profile.host.trim(),
+            host = HostSpec.bare(profile.host),
             port = if (useLogin) b.port else if (profile.rsyncSshPort > 0) profile.rsyncSshPort else 22,
             user = if (useLogin) b.user else profile.rsyncSshUser.trim(),
             auth = if (useAuth) b.auth else profile.rsyncSshAuth,

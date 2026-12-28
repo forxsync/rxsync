@@ -3,6 +3,7 @@ package org.rxsync.data
 import android.content.Context
 import org.json.JSONArray
 import java.io.File
+import java.io.FileOutputStream
 import java.util.UUID
 
 /**
@@ -175,8 +176,15 @@ object ProfileStore {
             }
         } catch (e: Exception) {
             // Битый файл не должен ронять приложение: начинаем с пустого списка,
-            // старое содержимое сохраняем рядом для разбора.
-            f.renameTo(File(f.parentFile, FILE_NAME + ".bad"))
+            // старое содержимое сохраняем рядом для разбора. Прежнюю копию .bad
+            // не перезаписываем: первая улика важнее.
+            var n = 0
+            var bad = File(f.parentFile, FILE_NAME + ".bad")
+            while (bad.exists() && n < 9) {
+                n++
+                bad = File(f.parentFile, FILE_NAME + ".bad.$n")
+            }
+            if (!bad.exists()) f.renameTo(bad)
         }
     }
 
@@ -184,11 +192,22 @@ object ProfileStore {
         val f = file ?: return
         val arr = JSONArray()
         for (p in profiles) arr.put(p.toJson())
+        val bytes = arr.toString().toByteArray(Charsets.UTF_8)
         val tmp = File(f.parentFile, FILE_NAME + ".tmp")
-        tmp.writeText(arr.toString())
+        // Сброс на диск до переименования: иначе после внезапной перезагрузки на месте
+        // профилей может остаться пустой или недописанный файл.
+        FileOutputStream(tmp).use { out ->
+            out.write(bytes)
+            out.flush()
+            out.fd.sync()
+        }
         if (!tmp.renameTo(f)) {
             // На всякий случай: если rename не удался, пишем напрямую.
-            f.writeText(arr.toString())
+            FileOutputStream(f).use { out ->
+                out.write(bytes)
+                out.flush()
+                out.fd.sync()
+            }
             tmp.delete()
         }
     }

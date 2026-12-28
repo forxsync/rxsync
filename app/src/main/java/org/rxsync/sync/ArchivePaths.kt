@@ -35,4 +35,8 @@ object ArchivePaths {
         val base = root.path.trimEnd(File.separatorChar)
         return path == base || path.startsWith(base + File.separatorChar)
     }
+
+    /** Имя последней папки пути: "/storage/Download" → "Download", "Backup/Test/APK" → "APK". */
+    fun baseName(path: String): String =
+        path.trim().trimEnd('/').substringAfterLast('/').trim()
 }

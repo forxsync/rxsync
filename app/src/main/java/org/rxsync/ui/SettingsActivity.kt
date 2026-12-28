@@ -1,13 +1,11 @@
 package org.rxsync.ui
 
 import android.Manifest
-import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.Settings
 import android.text.Editable
@@ -15,31 +13,32 @@ import android.text.InputType
 import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.View
-import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import java.io.ByteArrayOutputStream
-import java.io.IOException
-import java.io.InputStream
+import androidx.lifecycle.ViewModelProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import org.rxsync.app.R
+import org.rxsync.app.databinding.ActivitySettingsBinding
+import org.rxsync.app.databinding.DialogImportBinding
 import org.rxsync.crypto.BackupCrypto
 import org.rxsync.data.AndroidBackupStore
 import org.rxsync.data.AppSettings
 import org.rxsync.data.Backup
+import org.rxsync.data.BackupFiles
 import org.rxsync.data.BackupFormatException
-import org.rxsync.data.Diag
+import org.rxsync.util.Storage
 import org.rxsync.data.Direction
 import org.rxsync.data.Links
 import org.rxsync.data.Profile
@@ -47,126 +46,94 @@ import org.rxsync.data.ProfileStore
 import org.rxsync.data.Schedule
 import org.rxsync.sync.RestoreRunner
 import org.rxsync.sync.ScheduleAlarm
+import org.rxsync.util.appScope
+import androidx.core.net.toUri
 
 /**
  * Экран «Настройки»: уведомления и экспорт/импорт настроек приложения и профилей.
  */
 class SettingsActivity : ThemedActivity() {
 
-    private lateinit var setNotifications: CheckBox
-    private lateinit var setSilent: CheckBox
-    private lateinit var sysNotif: TextView
+    private lateinit var binding: ActivitySettingsBinding
 
-    private lateinit var setEncrypt: CheckBox
-    private lateinit var setPassword: EditText
-    private lateinit var setPassword2: EditText
-    private lateinit var setWithPasswords: CheckBox
-    private lateinit var setSshKeys: CheckBox
-    private lateinit var setSshAll: CheckBox
-    private lateinit var exportDir: TextView
 
-    private lateinit var setBgStatus: TextView
 
-    private lateinit var setWifiOnly: CheckBox
-    private lateinit var setWifiBlock: View
-    private lateinit var setWifiSsidOnly: CheckBox
-    private lateinit var setWifiSsids: EditText
-
-    private lateinit var setSchedEnabled: CheckBox
-    private lateinit var setSchedBlock: View
-    private lateinit var setSchedRows: LinearLayout
-    /** Общее время запуска (оно одно; разные расписания — у профилей, «Своё расписание»). */
-    private var schedRow: Schedule.Row = Schedule.Row()
 
     /** Идёт загрузка значений в элементы — слушатели не сохраняют настройки. */
     private var loading = false
 
-    /** Акцент и выбранная тема на момент постройки экрана: при их смене экран пересоздаётся. */
-    private var uiAccent = 0
-    private var uiChoice = -1
+    /** Состояние экрана, переживающее пересоздание (смена языка, темы). */
+    private lateinit var state: SettingsState
 
-    /** Открыт системный выбор папки/файла: пароль при уходе с экрана не стираем. */
-    private var pickerActive = false
+    /** Экран с полями ввода: при открытой клавиатуре содержимое поднимается над ней. */
+    override fun imeInsetEnabled(): Boolean = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_settings)
+        binding = ActivitySettingsBinding.inflate(layoutInflater)
+        setContentView(binding.root)
         ProfileStore.init(this)
+        state = ViewModelProvider(this, ViewModelProvider.NewInstanceFactory())
+            .get(SettingsState::class.java)
 
-        setNotifications = findViewById(R.id.set_notifications)
-        setSilent = findViewById(R.id.set_silent)
-        sysNotif = findViewById(R.id.set_sys_notif)
 
-        setEncrypt = findViewById(R.id.set_encrypt)
-        setPassword = findViewById(R.id.set_password)
-        setPassword2 = findViewById(R.id.set_password2)
-        setWithPasswords = findViewById(R.id.set_with_passwords)
-        setSshKeys = findViewById(R.id.set_ssh_keys)
-        setSshAll = findViewById(R.id.set_ssh_all)
-        exportDir = findViewById(R.id.set_export_dir)
 
-        setBgStatus = findViewById(R.id.set_bg_status)
-        findViewById<View>(R.id.set_bg_allow).setOnClickListener { BackgroundWork.openAllowScreen(this) }
+        binding.setBgAllow.setOnClickListener { BackgroundWork.openAllowScreen(this) }
+        binding.setExactAllow.setOnClickListener { openExactAlarmSettings() }
+        exactWasAllowed = ScheduleAlarm.canExact(this)
 
-        setWifiOnly = findViewById(R.id.set_wifi_only)
-        setWifiBlock = findViewById(R.id.set_wifi_block)
-        setWifiSsidOnly = findViewById(R.id.set_wifi_ssid_only)
-        setWifiSsids = findViewById(R.id.set_wifi_ssids)
 
-        setSchedEnabled = findViewById(R.id.set_sched_enabled)
-        setSchedBlock = findViewById(R.id.set_sched_block)
-        setSchedRows = findViewById(R.id.set_sched_rows)
-        schedRow = ScheduleAlarm.generalRow(this)
+        state.schedRow = ScheduleAlarm.generalRow(this)
 
         // Пароль не восстанавливается из сохранённого состояния (поворот экрана и т.п.).
-        setPassword.isSaveEnabled = false
-        setPassword2.isSaveEnabled = false
+        binding.setPassword.isSaveEnabled = false
+        binding.setPassword2.isSaveEnabled = false
 
-        findViewById<View>(R.id.settings_close).setOnClickListener { finish() }
+        binding.settingsClose.setOnClickListener { finish() }
         setupLanguage()
 
         InfoTipUi.attach(this, SettingsTips.ALL)
 
         loading = true
-        setEncrypt.isChecked = true
-        setWithPasswords.isChecked = true
-        setSshKeys.isChecked = false
-        setSshAll.isChecked = false
+        binding.setEncrypt.isChecked = true
+        binding.setWithPasswords.isChecked = true
+        binding.setSshKeys.isChecked = false
+        binding.setSshAll.isChecked = false
         loading = false
 
-        setNotifications.setOnCheckedChangeListener { _, checked ->
+        binding.setNotifications.setOnCheckedChangeListener { _, checked ->
             if (loading) return@setOnCheckedChangeListener
             AppSettings.setNotificationsEnabled(this, checked)
-            setSilent.isEnabled = checked
+            binding.setSilent.isEnabled = checked
             if (!checked) Notifier.cancelAll(this)
         }
-        setSilent.setOnCheckedChangeListener { _, checked ->
+        binding.setSilent.setOnCheckedChangeListener { _, checked ->
             if (loading) return@setOnCheckedChangeListener
             AppSettings.setNotificationsSilent(this, checked)
         }
-        sysNotif.setOnClickListener { openSystemNotificationSettings() }
+        binding.setSysNotif.setOnClickListener { openSystemNotificationSettings() }
 
-        setEncrypt.setOnCheckedChangeListener { _, checked ->
+        binding.setEncrypt.setOnCheckedChangeListener { _, checked ->
             if (loading) return@setOnCheckedChangeListener
             if (!checked) {
-                setWithPasswords.isChecked = false
-                setSshKeys.isChecked = false
+                binding.setWithPasswords.isChecked = false
+                binding.setSshKeys.isChecked = false
             } else {
-                setWithPasswords.isChecked = true
+                binding.setWithPasswords.isChecked = true
             }
             updateEncryptUi()
         }
-        setSshKeys.setOnCheckedChangeListener { _, checked ->
+        binding.setSshKeys.setOnCheckedChangeListener { _, checked ->
             if (loading) return@setOnCheckedChangeListener
-            if (!checked) setSshAll.isChecked = false
+            if (!checked) binding.setSshAll.isChecked = false
             updateEncryptUi()
         }
-        setWifiOnly.setOnCheckedChangeListener { _, checked ->
+        binding.setWifiOnly.setOnCheckedChangeListener { _, checked ->
             if (loading) return@setOnCheckedChangeListener
             AppSettings.setWifiOnly(this, checked)
             updateWifiUi()
         }
-        setWifiSsidOnly.setOnCheckedChangeListener { _, checked ->
+        binding.setWifiSsidOnly.setOnCheckedChangeListener { _, checked ->
             if (loading) return@setOnCheckedChangeListener
             // Имя сети Wi-Fi Android даёт прочитать только с разрешением на геолокацию.
             if (checked && !hasLocation()) {
@@ -180,7 +147,7 @@ class SettingsActivity : ThemedActivity() {
             AppSettings.setWifiSsidOnly(this, checked)
             updateWifiUi()
         }
-        setWifiSsids.addTextChangedListener(object : TextWatcher {
+        binding.setWifiSsids.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable?) {
@@ -189,7 +156,7 @@ class SettingsActivity : ThemedActivity() {
             }
         })
 
-        setSchedEnabled.setOnCheckedChangeListener { btn, checked ->
+        binding.setSchedEnabled.setOnCheckedChangeListener { btn, checked ->
             if (loading) return@setOnCheckedChangeListener
             if (checked) {
                 AppSettings.setScheduleEnabled(this, true)
@@ -206,27 +173,27 @@ class SettingsActivity : ThemedActivity() {
             }
             var confirmed = false
             val dlg = ThemedDialog.Builder(this)
-                .setTitle("Выключить синхронизацию по расписанию?")
+                .setTitle(R.string.settings_sched_off_title)
                 .setMessage(
-                    Tr.t("От расписания в общих настройках зависят профили: ") + profileNames(linked) +
-                        Tr.t(" (у них включено «Запускать профиль по расписанию» и выбрано «Как в общих настройках»).\n\n" +
-                            "У этих профилей время сохранится как «Своё расписание» (") +
-                        Tr.t(Schedule.describeRow(schedRow)) + Tr.t("), и они продолжат запускаться по нему, " +
-                            "уже не завися от общих настроек.")
+                    getString(
+                        R.string.settings_sched_off_msg,
+                        profileNames(linked),
+                        Schedule.describeRow(this, state.schedRow)
+                    )
                 )
-                .setPositiveButton("Выключить") { _, _ ->
+                .setPositiveButton(R.string.settings_sched_off_btn) { _, _ ->
                     confirmed = true
                     detachLinked(linked)
                     AppSettings.setScheduleEnabled(this, false)
                     updateScheduleUi()
                     ScheduleAlarm.reload(this)
                 }
-                .setNegativeButton("Отмена", null)
+                .setNegativeButton(R.string.common_cancel, null)
                 .create()
             dlg.setOnDismissListener {
                 if (!confirmed) {
                     loading = true
-                    setSchedEnabled.isChecked = true
+                    binding.setSchedEnabled.isChecked = true
                     loading = false
                     updateScheduleUi()
                 }
@@ -234,31 +201,33 @@ class SettingsActivity : ThemedActivity() {
             dlg.show()
         }
 
-        exportDir.setOnClickListener { pickExportDir() }
-        findViewById<View>(R.id.set_export_pick).setOnClickListener { pickExportDir() }
-        findViewById<View>(R.id.set_export_btn).setOnClickListener { onExportClick() }
-        findViewById<View>(R.id.set_import_pick).setOnClickListener { pickImportFile() }
-        findViewById<View>(R.id.set_restore_row).setOnClickListener { showDecryptChoice() }
+        binding.setExportDir.setOnClickListener { pickExportDir() }
+        binding.setExportPick.setOnClickListener { pickExportDir() }
+        binding.setExportBtn.setOnClickListener { onExportClick() }
+        binding.setImportPick.setOnClickListener { pickImportFile() }
+        binding.setRestoreRow.setOnClickListener { showDecryptChoice() }
 
-        uiAccent = AppTheme.palette().accent
-        uiChoice = AppTheme.choice(this, AppTheme.resolvedKind(this))
+        state.uiAccent = AppTheme.palette().accent
+        state.uiChoice = AppTheme.choice(this, AppTheme.resolvedKind(this))
         bind()
         rebuildAppearance()
+        // Блок «Внешний вид» создан после общего прохода по теме — перекрашиваем добавленные виды.
+        applyShadowsToContent()
     }
 
     /** Блок «Выбор языка» в самом верху настроек: «Как в системе», «Русский», «Китайский», «Английский». */
     private fun setupLanguage() {
-        val title = findViewById<TextView>(R.id.set_lang_title)
+        val title = binding.setLangTitle
         title.text = Lang.blockTitle()
-        val spinner = findViewById<ThemedSpinner>(R.id.set_lang_spinner)
+        val spinner = binding.setLangSpinner
         spinner.adapter = AppTheme.spinnerAdapter(
             this, Lang.ORDER.map { Lang.itemLabel(it) }
         )
-        val cur = Lang.ORDER.indexOf(Lang.selected(this)).coerceAtLeast(0)
+        val cur = LangPick.posOf(Lang.selected(this))
         spinner.setSelection(cur)
         spinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
-                val code = Lang.ORDER.getOrNull(position) ?: return
+                val code = LangPick.codeAt(position) ?: return
                 if (Lang.selected(this@SettingsActivity) == code) return
                 Lang.set(this@SettingsActivity, code)
                 AppTheme.refresh(this@SettingsActivity)
@@ -271,13 +240,13 @@ class SettingsActivity : ThemedActivity() {
 
     /** Блок «Внешний вид»: тема, готовая тема, сброс и поправки. */
     private fun rebuildAppearance() {
-        val box = findViewById<LinearLayout>(R.id.set_appearance_box) ?: return
+        val box = binding.setAppearanceBox
         AppearanceSettingsUi.build(this, box) { rebuild ->
             AppTheme.refresh(this)
             // Акцент или тема сменились: часть видов (галки, кнопки, шапка) уже создана
             // со старым цветом из разметки — пересоздаём экран целиком.
-            if (rebuild && (AppTheme.palette().accent != uiAccent ||
-                    AppTheme.choice(this, AppTheme.resolvedKind(this)) != uiChoice)) {
+            if (rebuild && (AppTheme.palette().accent != state.uiAccent ||
+                    AppTheme.choice(this, AppTheme.resolvedKind(this)) != state.uiChoice)) {
                 recreate()
                 return@build
             }
@@ -295,11 +264,26 @@ class SettingsActivity : ThemedActivity() {
         updateSysNotifLink()
         updateDirLabel()
         updateBackgroundUi()
+        // Возврат с экрана «Доступ ко всем файлам»: доступ появился — открываем выбор папки.
+        if (pendingRestoreFolder && hasStorageForRestore()) pickRestoreFolder()
+        // Возврат с экрана точных будильников: разрешение появилось или отнято — пересчитываем.
+        val exact = ScheduleAlarm.canExact(this)
+        if (exact != exactWasAllowed) {
+            exactWasAllowed = exact
+            ScheduleAlarm.reload(this)
+        }
+        updateExactUi()
     }
+
+    /** Ожидает ли выбор папки для поиска архива доступа к общей памяти. */
+    private var pendingRestoreFolder = false
+
+    /** Можно ли было ставить точные будильники при прошлом показе экрана. */
+    private var exactWasAllowed = true
 
     override fun onStop() {
         super.onStop()
-        if (!pickerActive) clearPassword()
+        if (!state.pickerActive) clearPassword()
     }
 
     override fun onDestroy() {
@@ -310,14 +294,14 @@ class SettingsActivity : ThemedActivity() {
     private fun bind() {
         loading = true
         val notif = AppSettings.notificationsEnabled(this)
-        setNotifications.isChecked = notif
-        setSilent.isChecked = AppSettings.notificationsSilent(this)
-        setSilent.isEnabled = notif
-        setWifiOnly.isChecked = AppSettings.wifiOnly(this)
-        setWifiSsidOnly.isChecked = AppSettings.wifiSsidOnly(this)
-        setWifiSsids.setText(AppSettings.wifiSsids(this))
-        setSchedEnabled.isChecked = AppSettings.scheduleEnabled(this)
-        schedRow = ScheduleAlarm.generalRow(this)
+        binding.setNotifications.isChecked = notif
+        binding.setSilent.isChecked = AppSettings.notificationsSilent(this)
+        binding.setSilent.isEnabled = notif
+        binding.setWifiOnly.isChecked = AppSettings.wifiOnly(this)
+        binding.setWifiSsidOnly.isChecked = AppSettings.wifiSsidOnly(this)
+        binding.setWifiSsids.setText(AppSettings.wifiSsids(this))
+        binding.setSchedEnabled.isChecked = AppSettings.scheduleEnabled(this)
+        state.schedRow = ScheduleAlarm.generalRow(this)
         loading = false
         updateWifiUi()
         updateScheduleUi()
@@ -329,23 +313,24 @@ class SettingsActivity : ThemedActivity() {
 
     /** Строки расписания показываются, только когда синхронизация по расписанию включена. */
     private fun updateScheduleUi() {
-        val on = setSchedEnabled.isChecked
-        setSchedBlock.visibility = if (on) View.VISIBLE else View.GONE
+        val on = binding.setSchedEnabled.isChecked
+        binding.setSchedBlock.visibility = if (on) View.VISIBLE else View.GONE
+        updateExactUi()
         if (!on) {
-            setSchedRows.removeAllViews()
+            binding.setSchedRows.removeAllViews()
             return
         }
-        val one = mutableListOf(schedRow)
-        ScheduleEditorUi.build(this, setSchedRows, one) { onGeneralRowChange(one[0]) }
+        val one = mutableListOf(state.schedRow)
+        ScheduleEditorUi.build(this, binding.setSchedRows, one) { onGeneralRowChange(one[0]) }
     }
 
     /** Блок SSID показывается при включённом «Только по Wi-Fi»; поле — при «Только указанные SSID». */
     private fun updateWifiUi() {
-        val on = setWifiOnly.isChecked
-        setWifiBlock.visibility = if (on) View.VISIBLE else View.GONE
-        val ssidOn = on && setWifiSsidOnly.isChecked
-        setWifiSsidOnly.isEnabled = on
-        setWifiSsids.isEnabled = ssidOn
+        val on = binding.setWifiOnly.isChecked
+        binding.setWifiBlock.visibility = if (on) View.VISIBLE else View.GONE
+        val ssidOn = on && binding.setWifiSsidOnly.isChecked
+        binding.setWifiSsidOnly.isEnabled = on
+        binding.setWifiSsids.isEnabled = ssidOn
     }
 
     private fun hasLocation(): Boolean =
@@ -360,18 +345,19 @@ class SettingsActivity : ThemedActivity() {
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 pickRestoreFolder()
             } else {
-                Toast.makeText(this, Tr.t("Без разрешения на память папку не выбрать"), Toast.LENGTH_LONG).show()
+                pendingRestoreFolder = false
+                Toast.makeText(this, R.string.settings_no_storage, Toast.LENGTH_LONG).show()
             }
             return
         }
         if (requestCode != REQ_LOCATION) return
         val granted = hasLocation()
         loading = true
-        setWifiSsidOnly.isChecked = granted
+        binding.setWifiSsidOnly.isChecked = granted
         loading = false
         AppSettings.setWifiSsidOnly(this, granted)
         if (!granted) {
-            Toast.makeText(this, Tr.t("Без разрешения на геолокацию имя сети Wi-Fi не прочитать"), Toast.LENGTH_LONG).show()
+            Toast.makeText(this, R.string.settings_no_location, Toast.LENGTH_LONG).show()
         }
         updateWifiUi()
     }
@@ -381,11 +367,11 @@ class SettingsActivity : ThemedActivity() {
         ProfileStore.all().filter { it.schedEnabled && !it.schedOwn }
 
     private fun profileNames(list: List<Profile>): String =
-        list.joinToString(", ") { "«" + it.name.ifBlank { "(без имени)" } + "»" }
+        SettingsRules.profileNames(list.map { it.name }, getString(R.string.ssh_no_name))
 
     /** Отвязывает профили от общего расписания: их время сохраняется как «Своё расписание». */
     private fun detachLinked(list: List<Profile>) {
-        val old = Schedule.format(listOf(schedRow))
+        val old = Schedule.format(listOf(state.schedRow))
         for (p in list) {
             p.schedOwn = true
             p.schedRows = old
@@ -395,7 +381,7 @@ class SettingsActivity : ThemedActivity() {
 
     /** Новое общее время: если от него зависят профили — сначала предупредить и сохранить их время. */
     private fun onGeneralRowChange(newRow: Schedule.Row) {
-        if (newRow == schedRow) return
+        if (newRow == state.schedRow) return
         val linked = linkedProfiles()
         if (linked.isEmpty()) {
             applyGeneralRow(newRow)
@@ -403,20 +389,21 @@ class SettingsActivity : ThemedActivity() {
         }
         var confirmed = false
         val dlg = ThemedDialog.Builder(this)
-            .setTitle("Изменить общее расписание?")
+            .setTitle(R.string.settings_sched_change_title)
             .setMessage(
-                Tr.t("От расписания в общих настройках зависят профили: ") + profileNames(linked) +
-                    Tr.t(" (у них включено «Запускать профиль по расписанию» и выбрано «Как в общих настройках»).\n\n" +
-                        "У этих профилей время сохранится как «Своё расписание» (") +
-                    Tr.t(Schedule.describeRow(schedRow)) + Tr.t(") и больше не будет зависеть от общих настроек. " +
-                        "Новое общее время (") + Tr.t(Schedule.describeRow(newRow)) + Tr.t(") к ним не применится.")
+                getString(
+                    R.string.settings_sched_change_msg,
+                    profileNames(linked),
+                    Schedule.describeRow(this, state.schedRow),
+                    Schedule.describeRow(this, newRow)
+                )
             )
-            .setPositiveButton("Продолжить") { _, _ ->
+            .setPositiveButton(R.string.settings_continue) { _, _ ->
                 confirmed = true
                 detachLinked(linked)
                 applyGeneralRow(newRow)
             }
-            .setNegativeButton("Отмена", null)
+            .setNegativeButton(R.string.common_cancel, null)
             .create()
         dlg.setOnDismissListener {
             if (!confirmed) updateScheduleUi()
@@ -425,37 +412,37 @@ class SettingsActivity : ThemedActivity() {
     }
 
     private fun applyGeneralRow(row: Schedule.Row) {
-        schedRow = row
+        state.schedRow = row
         AppSettings.setScheduleRows(this, Schedule.format(listOf(row)))
         updateScheduleUi()
         ScheduleAlarm.reload(this)
     }
 
     private fun updateEncryptUi() {
-        val enc = setEncrypt.isChecked
-        setPassword.isEnabled = enc
-        setPassword2.isEnabled = enc
-        setWithPasswords.isEnabled = enc
-        setSshKeys.isEnabled = enc
-        setSshAll.isEnabled = enc && setSshKeys.isChecked
+        val enc = binding.setEncrypt.isChecked
+        binding.setPassword.isEnabled = enc
+        binding.setPassword2.isEnabled = enc
+        binding.setWithPasswords.isEnabled = enc
+        binding.setSshKeys.isEnabled = enc
+        binding.setSshAll.isEnabled = enc && binding.setSshKeys.isChecked
     }
 
     private fun clearPassword() {
-        if (!::setPassword.isInitialized) return
-        if (setPassword.text.isNotEmpty()) setPassword.setText("")
-        if (setPassword2.text.isNotEmpty()) setPassword2.setText("")
+        if (!::binding.isInitialized) return
+        if (binding.setPassword.text.isNotEmpty()) binding.setPassword.setText("")
+        if (binding.setPassword2.text.isNotEmpty()) binding.setPassword2.setText("")
     }
 
     private fun updateDirLabel() {
         val saved = AppSettings.exportDir(this)
         if (saved.isEmpty()) {
-            exportDir.text = Tr.t("Место не выбрано")
+            binding.setExportDir.text = getString(R.string.settings_export_no_place)
             return
         }
-        val uri = Uri.parse(saved)
+        val uri = saved.toUri()
         val seg = uri.lastPathSegment ?: saved
         val name = if (seg.contains(':')) seg.substringAfter(':') else seg
-        exportDir.text = name.ifBlank { Tr.t("Выбранная папка") }
+        binding.setExportDir.text = name.ifBlank { getString(R.string.settings_export_dir_chosen) }
     }
 
     // ---------- системные уведомления ----------
@@ -464,26 +451,43 @@ class SettingsActivity : ThemedActivity() {
     private fun updateBackgroundUi() {
         val ok = BackgroundWork.allowed(this)
         val pal = AppTheme.palette()
-        setBgStatus.text = Tr.t(if (ok) "Разрешено" else "Запрещено")
-        setBgStatus.setTextColor(if (ok) pal.ok else pal.accent)
+        binding.setBgStatus.text = getString(if (ok) R.string.settings_bg_allowed else R.string.settings_bg_denied)
+        binding.setBgStatus.setTextColor(if (ok) pal.ok else pal.accent)
+    }
+
+    /**
+     * Блок точных будильников (Android 12+): показывается, когда расписание используется,
+     * — с кнопкой перехода в системный экран разрешения и статусом.
+     */
+    private fun updateExactUi() {
+        val used = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ScheduleAlarm.nextTrigger(this) > 0
+        binding.setExactBlock.visibility = if (used) View.VISIBLE else View.GONE
+        if (!used) return
+        val ok = ScheduleAlarm.canExact(this)
+        val pal = AppTheme.palette()
+        binding.setExactStatus.text = getString(if (ok) R.string.settings_exact_granted else R.string.settings_exact_denied)
+        binding.setExactStatus.setTextColor(if (ok) pal.ok else pal.accent)
+    }
+
+    /** Системный экран разрешения точных будильников (Android 12+). */
+    private fun openExactAlarmSettings() {
+        if (!ScheduleAlarm.openExactSettings(this)) {
+            Toast.makeText(this, R.string.settings_err_sys_settings, Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun updateSysNotifLink() {
         val enabled = NotificationManagerCompat.from(this).areNotificationsEnabled()
-        sysNotif.visibility = if (enabled) View.GONE else View.VISIBLE
+        binding.setSysNotif.visibility = if (enabled) View.GONE else View.VISIBLE
     }
 
     private fun openSystemNotificationSettings() {
-        val intent = if (Build.VERSION.SDK_INT >= 26) {
-            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-        } else {
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
-        }
+        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
         try {
             startActivity(intent)
         } catch (e: Exception) {
-            Toast.makeText(this, Tr.t("Не удалось открыть системные настройки"), Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.settings_err_sys_settings, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -495,18 +499,18 @@ class SettingsActivity : ThemedActivity() {
     }
 
     private fun startPicker(intent: Intent, requestCode: Int) {
-        pickerActive = true
+        state.pickerActive = true
         try {
             startActivityForResult(intent, requestCode)
         } catch (e: Exception) {
-            pickerActive = false
-            Toast.makeText(this, Tr.t("Не удалось открыть системный выбор файлов"), Toast.LENGTH_SHORT).show()
+            state.pickerActive = false
+            Toast.makeText(this, R.string.settings_err_sys_picker, Toast.LENGTH_SHORT).show()
         }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        pickerActive = false
+        state.pickerActive = false
         val uri = if (resultCode == RESULT_OK) data?.data else null
         when (requestCode) {
             REQ_DIR -> {
@@ -531,51 +535,45 @@ class SettingsActivity : ThemedActivity() {
     // ---------- экспорт ----------
 
     private fun onExportClick() {
-        val encrypt = setEncrypt.isChecked
-        if (encrypt) {
-            val pw = setPassword.text.toString()
-            if (pw.length < 8) {
-                Toast.makeText(this, Tr.t("Пароль должен быть не менее 8 знаков"), Toast.LENGTH_LONG).show()
-                setPassword.requestFocus()
+        val encrypt = binding.setEncrypt.isChecked
+        val pw = binding.setPassword.text.toString()
+        when (SettingsRules.exportError(encrypt, pw, binding.setPassword2.text.toString())) {
+            SettingsRules.ExportError.PASS_SHORT -> {
+                Toast.makeText(this, R.string.settings_export_pass_short, Toast.LENGTH_LONG).show()
+                binding.setPassword.requestFocus()
                 return
             }
-            if (setPassword2.text.toString() != pw) {
-                Toast.makeText(this, Tr.t("Пароли не совпадают"), Toast.LENGTH_LONG).show()
-                setPassword2.requestFocus()
+            SettingsRules.ExportError.PASS_MISMATCH -> {
+                Toast.makeText(this, R.string.settings_export_pass_mismatch, Toast.LENGTH_LONG).show()
+                binding.setPassword2.requestFocus()
                 return
             }
+            null -> Unit
         }
-        if (AppSettings.exportDir(this).isEmpty()) {
-            Toast.makeText(this, Tr.t("Сначала выбери место сохранения"), Toast.LENGTH_SHORT).show()
+        if (SettingsRules.needsDir(AppSettings.exportDir(this))) {
+            Toast.makeText(this, R.string.settings_export_no_dir, Toast.LENGTH_SHORT).show()
             pickExportDir()
             return
         }
-        if (!encrypt) {
-            ThemedDialog.Builder(this)
-                .setTitle("Шифрование выключено")
-                .setMessage("Шифрование выключено — архив не будет зашифрован. Пароли в него не попадут.")
-                .setPositiveButton("Сохранить без шифрования") { _, _ -> askFileName() }
-                .setNegativeButton("Отмена", null)
+        when (SettingsRules.exportStep(encrypt, binding.setSshKeys.isChecked)) {
+            SettingsRules.ExportStep.PLAIN_WARN -> ThemedDialog.Builder(this)
+                .setTitle(R.string.settings_export_plain_title)
+                .setMessage(R.string.settings_export_plain_msg)
+                .setPositiveButton(R.string.settings_export_plain_save) { _, _ -> askFileName() }
+                .setNegativeButton(R.string.common_cancel, null)
                 .show()
-            return
-        }
-        if (setSshKeys.isChecked) {
-            ThemedDialog.Builder(this)
-                .setTitle("Экспорт с ключами SSH")
-                .setMessage(
-                    "В файл попадут приватные ключи SSH. Файл вместе с паролем даёт доступ ко всем " +
-                        "серверам, где эти ключи используются. Храни файл и пароль отдельно друг от друга."
-                )
-                .setPositiveButton("Продолжить") { _, _ -> askFileName() }
-                .setNegativeButton("Отмена", null)
+            SettingsRules.ExportStep.KEYS_WARN -> ThemedDialog.Builder(this)
+                .setTitle(R.string.settings_export_keys_title)
+                .setMessage(R.string.settings_export_keys_msg)
+                .setPositiveButton(R.string.settings_continue) { _, _ -> askFileName() }
+                .setNegativeButton(R.string.common_cancel, null)
                 .show()
-            return
+            SettingsRules.ExportStep.NONE -> askFileName()
         }
-        askFileName()
     }
 
     private fun askFileName() {
-        val encrypt = setEncrypt.isChecked
+        val encrypt = binding.setEncrypt.isChecked
         val edit = EditText(this)
         edit.setSingleLine(true)
         edit.setText(defaultFileName(encrypt))
@@ -584,26 +582,24 @@ class SettingsActivity : ThemedActivity() {
         box.setPadding(pad, pad / 2, pad, 0)
         box.addView(edit)
         ThemedDialog.Builder(this)
-            .setTitle("Имя файла")
+            .setTitle(R.string.settings_export_file_name)
             .setView(box)
-            .setPositiveButton("Сохранить") { _, _ ->
-                var name = edit.text.toString().trim()
-                if (name.isEmpty()) name = defaultFileName(encrypt)
-                val ext = if (encrypt) "." + Backup.EXT_ENCRYPTED else "." + Backup.EXT_PLAIN
-                if (!name.endsWith(ext)) name += ext
+            .setPositiveButton(R.string.common_save) { _, _ ->
+                val name = SettingsRules.exportFileName(
+                    edit.text.toString(), encrypt, defaultFileName(encrypt)
+                )
                 doExport(
-                    name, encrypt, encrypt && setWithPasswords.isChecked,
-                    encrypt && setSshKeys.isChecked, setSshAll.isChecked
+                    name, encrypt, encrypt && binding.setWithPasswords.isChecked,
+                    encrypt && binding.setSshKeys.isChecked, binding.setSshAll.isChecked
                 )
             }
-            .setNegativeButton("Отмена", null)
+            .setNegativeButton(R.string.common_cancel, null)
             .show()
     }
 
     private fun defaultFileName(encrypted: Boolean): String {
         val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
-        val ext = if (encrypted) Backup.EXT_ENCRYPTED else Backup.EXT_PLAIN
-        return "rxsync-backup-$stamp.$ext"
+        return SettingsRules.defaultExportName(encrypted, stamp)
     }
 
     private fun doExport(
@@ -613,40 +609,22 @@ class SettingsActivity : ThemedActivity() {
         withKeys: Boolean,
         allKeys: Boolean
     ) {
-        val dirUri = Uri.parse(AppSettings.exportDir(this))
-        val password = if (encrypt) setPassword.text.toString().toCharArray() else null
-        Thread {
+        val dirUri = AppSettings.exportDir(this).toUri()
+        val password = if (encrypt) binding.setPassword.text.toString().toCharArray() else null
+        appScope.launch {
             try {
-                val json = Backup.build(AndroidBackupStore(this), withPasswords, withKeys, allKeys)
-                val plain = json.toByteArray(Charsets.UTF_8)
-                val bytes: ByteArray = if (password != null) {
-                    BackupCrypto.encrypt(plain, password).also { java.util.Arrays.fill(plain, 0) }
-                } else {
-                    plain
-                }
-                writeToTree(dirUri, fileName, bytes)
-                runOnUiThread {
+                BackupFiles.export(
+                    this@SettingsActivity, dirUri, fileName, password, withPasswords, withKeys, allKeys
+                )
+                withContext(Dispatchers.Main) {
                     if (encrypt) clearPassword()
-                    Toast.makeText(this, Tr.t("Файл сохранён: $fileName"), Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@SettingsActivity, getString(R.string.settings_export_saved, fileName), Toast.LENGTH_LONG).show()
                 }
             } catch (e: Exception) {
                 val msg = e.message ?: e.javaClass.simpleName
-                runOnUiThread { showError("Не удалось сохранить файл: $msg") }
+                withContext(Dispatchers.Main) { showError(getString(R.string.settings_export_save_failed, msg)) }
             }
-        }.start()
-    }
-
-    private fun writeToTree(tree: Uri, name: String, bytes: ByteArray) {
-        val resolver = contentResolver
-        val parent = DocumentsContract.buildDocumentUriUsingTree(
-            tree, DocumentsContract.getTreeDocumentId(tree)
-        )
-        val mime = if (name.endsWith("." + Backup.EXT_PLAIN)) "application/json" else "application/octet-stream"
-        val doc = DocumentsContract.createDocument(resolver, parent, mime, name)
-            ?: throw IOException("не удалось создать файл в выбранной папке")
-        val out = resolver.openOutputStream(doc, "wt")
-            ?: throw IOException("не удалось открыть файл для записи")
-        out.use { it.write(bytes) }
+        }
     }
 
     // ---------- импорт ----------
@@ -655,55 +633,40 @@ class SettingsActivity : ThemedActivity() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType("*/*")
-        // На Android 8+ открываем папку последнего сохранения (если она была выбрана).
-        if (Build.VERSION.SDK_INT >= 26) {
-            val saved = AppSettings.exportDir(this)
-            if (saved.isNotEmpty()) {
-                try {
-                    val tree = Uri.parse(saved)
-                    val dirDoc = DocumentsContract.buildDocumentUriUsingTree(
-                        tree, DocumentsContract.getTreeDocumentId(tree)
-                    )
-                    intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, dirDoc)
-                } catch (ignored: Exception) {
-                    // Папка откроется без перехода к последней — не критично.
-                }
+        // Открываем папку последнего сохранения (если она была выбрана).
+        val saved = AppSettings.exportDir(this)
+        if (saved.isNotEmpty()) {
+            try {
+                val tree = saved.toUri()
+                val dirDoc = DocumentsContract.buildDocumentUriUsingTree(
+                    tree, DocumentsContract.getTreeDocumentId(tree)
+                )
+                intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, dirDoc)
+            } catch (ignored: Exception) {
+                // Папка откроется без перехода к последней — не критично.
             }
         }
         startPicker(intent, REQ_IMPORT_FILE)
     }
 
     private fun handleImportFile(uri: Uri) {
-        Thread {
-            try {
-                val bytes = contentResolver.openInputStream(uri)?.use { readLimited(it, MAX_FILE) }
-                    ?: throw BackupFormatException(Backup.NOT_BACKUP)
-                val encrypted = bytes.size >= 4 &&
-                    bytes[0] == 'R'.code.toByte() && bytes[1] == 'X'.code.toByte() &&
-                    bytes[2] == 'S'.code.toByte() && bytes[3] == 'B'.code.toByte()
-                runOnUiThread {
-                    if (encrypted) askImportPassword(bytes) else parsePlain(bytes)
-                }
+        appScope.launch {
+            val opened = try {
+                withContext(Dispatchers.IO) { BackupFiles.open(this@SettingsActivity, uri) }
             } catch (e: BackupFormatException) {
-                runOnUiThread { showError(e.message ?: Backup.NOT_BACKUP) }
+                withContext(Dispatchers.Main) { showError(e.message ?: Backup.NOT_BACKUP) }
+                return@launch
             } catch (e: Exception) {
-                runOnUiThread { showError(Backup.NOT_BACKUP) }
+                withContext(Dispatchers.Main) { showError(Backup.NOT_BACKUP) }
+                return@launch
             }
-        }.start()
-    }
-
-    private fun readLimited(input: InputStream, limit: Int): ByteArray {
-        val out = ByteArrayOutputStream()
-        val buf = ByteArray(8192)
-        var total = 0
-        while (true) {
-            val n = input.read(buf)
-            if (n <= 0) break
-            total += n
-            if (total > limit) throw BackupFormatException(Backup.NOT_BACKUP)
-            out.write(buf, 0, n)
+            withContext(Dispatchers.Main) {
+                when (opened) {
+                    is BackupFiles.Opened.Plain -> showImportDialog(opened.data, encrypted = false)
+                    is BackupFiles.Opened.Encrypted -> askImportPassword(opened.bytes)
+                }
+            }
         }
-        return out.toByteArray()
     }
 
     private fun askImportPassword(bytes: ByteArray) {
@@ -712,119 +675,111 @@ class SettingsActivity : ThemedActivity() {
         edit.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         // Явно прячем ввод звёздочками: на части прошивок одного inputType мало.
         edit.transformationMethod = android.text.method.PasswordTransformationMethod.getInstance()
-        edit.hint = Tr.t("Пароль к файлу")
+        edit.hint = getString(R.string.settings_import_pass_hint)
         val box = FrameLayout(this)
         val pad = (20 * resources.displayMetrics.density).toInt()
         box.setPadding(pad, pad / 2, pad, 0)
         box.addView(edit)
         ThemedDialog.Builder(this)
-            .setTitle("Файл зашифрован")
-            .setMessage("Введи пароль, которым был зашифрован файл.")
+            .setTitle(R.string.settings_import_enc_title)
+            .setMessage(R.string.settings_import_enc_msg)
             .setView(box)
-            .setPositiveButton("Далее") { _, _ ->
+            .setPositiveButton(R.string.ssh_next) { _, _ ->
                 val pw = edit.text.toString()
                 if (pw.isEmpty()) {
-                    Toast.makeText(this, Tr.t("Пароль не введён"), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, R.string.settings_import_pass_empty, Toast.LENGTH_SHORT).show()
                     return@setPositiveButton
                 }
                 decryptAndParse(bytes, pw.toCharArray())
             }
-            .setNegativeButton("Отмена", null)
+            .setNegativeButton(R.string.common_cancel, null)
             .show()
     }
 
     private fun decryptAndParse(bytes: ByteArray, password: CharArray) {
-        Thread {
-            try {
-                // decrypt затирает переданный массив пароля.
-                val plain = BackupCrypto.decrypt(bytes, password)
-                val text = String(plain, Charsets.UTF_8)
-                java.util.Arrays.fill(plain, 0)
-                val data = Backup.parse(text)
-                runOnUiThread { showImportDialog(data, encrypted = true) }
+        appScope.launch {
+            val data = try {
+                withContext(Dispatchers.IO) { BackupFiles.parseEncrypted(bytes, password) }
             } catch (e: BackupCrypto.BadPassword) {
-                runOnUiThread { showError("Неверный пароль или файл повреждён") }
+                withContext(Dispatchers.Main) { showError(getString(R.string.backup_bad_password)) }
+                return@launch
             } catch (e: BackupFormatException) {
-                runOnUiThread { showError(e.message ?: Backup.NOT_BACKUP) }
+                withContext(Dispatchers.Main) { showError(e.message ?: Backup.NOT_BACKUP) }
+                return@launch
             } catch (e: Exception) {
-                runOnUiThread { showError(e.message ?: Backup.NOT_BACKUP) }
+                withContext(Dispatchers.Main) { showError(e.message ?: Backup.NOT_BACKUP) }
+                return@launch
             }
-        }.start()
-    }
-
-    private fun parsePlain(bytes: ByteArray) {
-        try {
-            val text = String(bytes, Charsets.UTF_8)
-            val data = Backup.parse(text)
-            showImportDialog(data, encrypted = false)
-        } catch (e: BackupFormatException) {
-            showError(e.message ?: Backup.NOT_BACKUP)
-        } catch (e: Exception) {
-            showError(Backup.NOT_BACKUP)
+            withContext(Dispatchers.Main) { showImportDialog(data, encrypted = true) }
         }
     }
 
     private fun showImportDialog(data: Backup.Data, encrypted: Boolean) {
-        val view = layoutInflater.inflate(R.layout.dialog_import, null)
-        val profilesGroup = view.findViewById<RadioGroup>(R.id.import_profiles_group)
-        val profilesReplace = view.findViewById<android.widget.RadioButton>(R.id.import_profiles_replace)
-        val settingsReplace = view.findViewById<android.widget.RadioButton>(R.id.import_settings_replace)
-        val warn = view.findViewById<TextView>(R.id.import_warn)
+        val dialogBinding = DialogImportBinding.inflate(layoutInflater)
+        val profilesGroup = dialogBinding.importProfilesGroup
+        val profilesReplace = dialogBinding.importProfilesReplace
+        val settingsReplace = dialogBinding.importSettingsReplace
+        val warn = dialogBinding.importWarn
         val haveProfiles = ProfileStore.all().isNotEmpty()
 
         fun updateWarn() {
-            val replace = profilesReplace.isChecked
-            val parts = ArrayList<String>()
-            if (!encrypted) {
-                if (replace) {
-                    parts.add("Этот файл не зашифрован и не содержит паролей, все текущие профили будут удалены и пароли необходимо будет ввести заново")
-                } else {
-                    parts.add("Этот файл не зашифрован и не содержит паролей — пароли необходимо будет ввести заново")
-                }
-            } else if (replace && !data.hasPasswords && data.profiles.isNotEmpty()) {
-                parts.add("В файле нет паролей — после замены их необходимо будет ввести заново")
-            }
-            if (replace && haveProfiles) {
-                parts.add("Текущие профили будут удалены без возможности восстановления")
-            }
-            parts.add("Импорт меняет доверенные ключи SSH-серверов и сертификаты FTPS — импортируй только файл, которому доверяешь")
-            warn.text = parts.joinToString("\n\n") { Tr.t(it) }
-            warn.visibility = if (parts.isEmpty()) View.GONE else View.VISIBLE
+            val codes = SettingsRules.importWarnings(
+                encrypted = encrypted,
+                replace = profilesReplace.isChecked,
+                hasPasswords = data.hasPasswords,
+                profileCount = data.profiles.size,
+                haveProfiles = haveProfiles
+            )
+            warn.text = codes.joinToString("\n\n") { getString(importWarnRes(it)) }
+            warn.visibility = if (codes.isEmpty()) View.GONE else View.VISIBLE
         }
 
         profilesGroup.setOnCheckedChangeListener { _, _ -> updateWarn() }
         updateWarn()
 
-        ThemedDialog.Builder(this)
-            .setTitle("Импорт настроек")
-            .setView(view)
-            .setPositiveButton("Применить") { _, _ ->
+        val dialog = ThemedDialog.Builder(this)
+            .setTitle(R.string.settings_import_title)
+            .setView(dialogBinding.root)
+            .setPositiveButton(R.string.settings_import_apply) { _, _ ->
                 doApply(data, profilesReplace.isChecked, settingsReplace.isChecked)
             }
-            .setNegativeButton("Отмена", null)
+            .setNegativeButton(R.string.common_cancel) { _, _ -> data.wipeSecrets() }
             .show()
+        // Окно закрыли кнопкой «Назад» или касанием мимо — пароли копии затираются.
+        // После «Импортировать» их затирает сам Backup.apply.
+        dialog.setOnCancelListener { data.wipeSecrets() }
+    }
+
+    /** Строка ресурса для предупреждения импорта. */
+    private fun importWarnRes(w: SettingsRules.ImportWarn): Int = when (w) {
+        SettingsRules.ImportWarn.PLAIN -> R.string.settings_import_warn_plain
+        SettingsRules.ImportWarn.PLAIN_REPLACE -> R.string.settings_import_warn_plain_replace
+        SettingsRules.ImportWarn.NO_PASS -> R.string.settings_import_warn_no_pass
+        SettingsRules.ImportWarn.REPLACE -> R.string.settings_import_warn_replace
+        SettingsRules.ImportWarn.TRUST -> R.string.settings_import_warn_trust
     }
 
     private fun doApply(data: Backup.Data, replaceProfiles: Boolean, replaceSettings: Boolean) {
-        Thread {
+        appScope.launch {
             try {
-                val res = Backup.apply(AndroidBackupStore(this), data, replaceProfiles, replaceSettings)
-                runOnUiThread {
+                val res = Backup.apply(AndroidBackupStore(this@SettingsActivity), data, replaceProfiles, replaceSettings)
+                withContext(Dispatchers.Main) {
                     bind()
-                    ScheduleAlarm.reload(this)
-                    var text = "Настройки применены. Профилей импортировано: ${res.profiles}"
+                    ScheduleAlarm.reload(this@SettingsActivity)
+                    var text = getString(R.string.settings_import_done, res.profiles)
                     if (res.passwordFailed.isNotEmpty()) {
-                        text += "\n\nНе удалось сохранить пароли: " +
-                            res.passwordFailed.joinToString(", ") +
-                            " — введите их в этих профилях заново."
+                        text += getString(
+                            R.string.settings_import_pass_warn,
+                            res.passwordFailed.joinToString(", ")
+                        )
                     }
-                    Toast.makeText(this, Tr.t(text), Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@SettingsActivity, text, Toast.LENGTH_LONG).show()
                 }
             } catch (e: Exception) {
                 val msg = e.message ?: e.javaClass.simpleName
-                runOnUiThread { showError("Не удалось применить настройки: $msg") }
+                withContext(Dispatchers.Main) { showError(getString(R.string.settings_import_failed, msg)) }
             }
-        }.start()
+        }
     }
 
     // ---------- восстановление зашифрованных данных ----------
@@ -846,7 +801,7 @@ class SettingsActivity : ThemedActivity() {
 
         fun label(text: String, size: Float, color: Int, bold: Boolean, top: Int) {
             val tv = TextView(this)
-            tv.text = Tr.t(text)
+            tv.text = text
             tv.textSize = size
             tv.setTextColor(color)
             if (bold) tv.setTypeface(tv.typeface, android.graphics.Typeface.BOLD)
@@ -870,13 +825,13 @@ class SettingsActivity : ThemedActivity() {
                 // Фон строки по умолчанию, если тема не задала атрибут.
             }
             val t = TextView(this)
-            t.text = Tr.t(title)
+            t.text = title
             t.textSize = 15f
             t.setTextColor(pal.accent)
             row.addView(t)
             if (!where.isNullOrEmpty()) {
                 val w = TextView(this)
-                w.text = Tr.t(where)
+                w.text = where
                 w.textSize = 12f
                 w.setTypeface(android.graphics.Typeface.MONOSPACE)
                 w.setTextColor(pal.textSecondary)
@@ -893,19 +848,19 @@ class SettingsActivity : ThemedActivity() {
         }
 
         // 1. Архивы шифрующих профилей.
-        label("Архивы шифрующих профилей", 14f, pal.textPrimary, true, 4)
+        label(getString(R.string.settings_restore_archives), 14f, pal.textPrimary, true, 4)
         var anyArchive = false
         for (p in profiles) {
             if (!p.encrypt) continue
             for (c in RestoreRunner.candidates(p)) {
                 anyArchive = true
-                val title = Links.title(p) + (if (p.active) "" else Tr.t(" (неактивен)"))
-                val where = c.archiveDir + (if (c.local) "" else Tr.t("  (сервер)"))
+                val title = Links.title(p) + (if (p.active) "" else getString(R.string.settings_restore_inactive))
+                val where = c.archiveDir + (if (c.local) "" else getString(R.string.settings_restore_server))
                 item(title, where) { openRestoreProfile(p.id) }
             }
         }
         if (!anyArchive) {
-            label("Шифрующих профилей нет. Архив может лежать в папке из списка ниже или на устройстве.",
+            label(getString(R.string.settings_restore_no_archives),
                 12f, pal.textSecondary, false, 4)
         }
 
@@ -916,69 +871,74 @@ class SettingsActivity : ThemedActivity() {
         fun addPath(p: Profile, title: String, path: String, remote: Boolean) {
             val key = (if (remote) "s|" else "l|") + path
             if (path.isBlank() || !seen.add(key)) return
-            val where = path + (if (remote) Tr.t("  (сервер)") else "")
+            val where = path + (if (remote) getString(R.string.settings_restore_server) else "")
             otherRows.add(PathRow(title, where) { openRestoreAt(p.id, path, !remote) })
         }
         for (p in profiles) {
-            val title = Links.title(p) + (if (p.active) "" else Tr.t(" (неактивен)"))
+            val title = Links.title(p) + (if (p.active) "" else getString(R.string.settings_restore_inactive))
             val dest = p.destination.trim()
             if (dest.isNotEmpty()) {
-                addPath(p, Tr.t("$title — назначение"), dest, p.direction != Direction.LOCAL)
+                addPath(p, getString(R.string.settings_restore_at_dest, title), dest, SettingsRules.destOnServer(p.direction))
             }
             for (src in Links.sources(p)) {
                 if (src.isBlank()) continue
-                val remote = p.linkLeaderId.isEmpty() && p.direction == Direction.FROM_SERVER
-                addPath(p, Tr.t("$title — источник"), src.trim(), remote)
+                val remote = SettingsRules.sourceOnServer(p.direction, p.linkLeaderId.isNotEmpty())
+                addPath(p, getString(R.string.settings_restore_at_source, title), src.trim(), remote)
             }
         }
         if (otherRows.isNotEmpty()) {
-            label("Другие пути из профилей", 14f, pal.textPrimary, true, 14)
+            label(getString(R.string.settings_restore_other), 14f, pal.textPrimary, true, 14)
             for (r in otherRows) item(r.title, r.where, r.open)
         }
 
         // 3. Папка на устройстве.
-        label("Папка на устройстве", 14f, pal.textPrimary, true, 14)
-        item("Выбрать папку…", "Поиск архивов (*-Encrypted) в выбранной папке", {
+        label(getString(R.string.settings_restore_local), 14f, pal.textPrimary, true, 14)
+        item(getString(R.string.restore_pick_folder), getString(R.string.settings_restore_pick_note), {
             pickRestoreFolder()
         })
 
         // 4. Подсказка.
         label(
-            "Архив с сетевого ресурса (LAN или интернет) можно скачать на устройство " +
-                "самостоятельно и расшифровать здесь или настроить профиль на главном экране — " +
-                "тогда его архив появится в списке выше.",
+            getString(R.string.settings_restore_hint),
             12f, pal.textSecondary, false, 14
         )
 
         val scroll = ScrollView(this)
         scroll.addView(box)
         dlg = ThemedDialog.Builder(this)
-            .setTitle("Выберите данные для расшифровки")
+            .setTitle(R.string.settings_restore_title)
             .setView(scroll)
-            .setNegativeButton("Закрыть", null)
+            .setNegativeButton(R.string.common_close, null)
             .show()
     }
 
-    private fun hasStorageForRestore(): Boolean =
-        ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) ==
-            PackageManager.PERMISSION_GRANTED
+    private fun hasStorageForRestore(): Boolean = Storage.hasAccess(this)
 
     /** Выбор папки на устройстве для поиска архива (без профиля). */
     private fun pickRestoreFolder() {
         if (!hasStorageForRestore()) {
-            ActivityCompat.requestPermissions(
-                this,
-                arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE),
-                REQ_RESTORE_STORAGE
-            )
+            pendingRestoreFolder = true
+            if (Storage.needsAllFiles()) {
+                StoragePrompt.open(this) {
+                    pendingRestoreFolder = false
+                    Toast.makeText(this, R.string.settings_no_storage, Toast.LENGTH_LONG).show()
+                }
+            } else {
+                ActivityCompat.requestPermissions(
+                    this,
+                    arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE),
+                    REQ_RESTORE_STORAGE
+                )
+            }
             return
         }
-        val start = Environment.getExternalStorageDirectory()?.absolutePath ?: "/"
+        pendingRestoreFolder = false
+        val start = Storage.startDir(this)
         BrowserDialog.show(
             activity = this,
             profile = Profile(id = "", name = "", direction = Direction.LOCAL),
             local = true,
-            title = "Папка с архивом",
+            title = getString(R.string.settings_restore_folder),
             startPath = start,
             switchLabel = null,
             otherPath = null,
@@ -1014,9 +974,9 @@ class SettingsActivity : ThemedActivity() {
 
     private fun showError(text: String) {
         ThemedDialog.Builder(this)
-            .setTitle("Ошибка")
+            .setTitle(R.string.card_plate_error)
             .setMessage(text)
-            .setPositiveButton("Понятно", null)
+            .setPositiveButton(R.string.browser_got_it, null)
             .show()
     }
 
@@ -1025,6 +985,5 @@ class SettingsActivity : ThemedActivity() {
         private const val REQ_LOCATION = 103
         private const val REQ_IMPORT_FILE = 102
         private const val REQ_RESTORE_STORAGE = 104
-        private const val MAX_FILE = 8 * 1024 * 1024
     }
 }

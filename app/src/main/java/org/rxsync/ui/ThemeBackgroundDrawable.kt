@@ -1,7 +1,6 @@
 package org.rxsync.ui
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.ColorFilter
@@ -12,7 +11,8 @@ import android.graphics.Rect
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import org.rxsync.data.ThemeData
-import java.util.Random
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withRotation
 
 /**
  * Фон приложения из темы: цвет, поверх него (по желанию) полосы и шум.
@@ -72,15 +72,14 @@ class ThemeBackgroundDrawable(
         val cx = (b.left + b.right) / 2f
         val cy = (b.top + b.bottom) / 2f
         val radius = kotlin.math.sqrt(((b.width() * b.width() + b.height() * b.height()) / 4.0)).toFloat() + step
-        val save = canvas.save()
-        canvas.rotate(theme.stripes.angle.toFloat(), cx, cy)
-        canvas.clipRect(cx - radius, cy - radius, cx + radius, cy + radius)
-        var y = cy - radius
-        while (y <= cy + radius) {
-            canvas.drawLine(cx - radius, y, cx + radius, y, stripePaint)
-            y += step
+        canvas.withRotation(theme.stripes.angle.toFloat(), cx, cy) {
+            clipRect(cx - radius, cy - radius, cx + radius, cy + radius)
+            var y = cy - radius
+            while (y <= cy + radius) {
+                drawLine(cx - radius, y, cx + radius, y, stripePaint)
+                y += step
+            }
         }
-        canvas.restoreToCount(save)
     }
 
     /**
@@ -102,7 +101,7 @@ class ThemeBackgroundDrawable(
         if (key == noiseKey && noiseShader != null) return noiseShader
         val size = 192
         val bmp = try {
-            Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            createBitmap(size, size)
         } catch (e: Exception) {
             return null
         }

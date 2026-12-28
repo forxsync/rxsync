@@ -1,6 +1,5 @@
 package org.rxsync.ui
 
-import android.app.AlertDialog
 import android.app.TimePickerDialog
 import android.content.Context
 import android.graphics.Typeface
@@ -9,7 +8,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.LinearLayout
-import android.widget.Spinner
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import org.rxsync.app.R
@@ -49,7 +47,7 @@ object ScheduleEditorUi {
             )
 
             val spinner = ThemedSpinner(ctx)
-            spinner.adapter = AppTheme.spinnerAdapter(ctx, listOf("Ежедневно", "Еженедельно"))
+            spinner.adapter = AppTheme.spinnerAdapter(ctx, listOf(ctx.getString(R.string.sched_daily), ctx.getString(R.string.sched_weekly)))
             spinner.setSelection(if (row.weekly) 1 else 0)
             spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                 override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
@@ -95,16 +93,16 @@ object ScheduleEditorUi {
             line.addView(time)
 
             if (row.weekly) {
-                val day = chip(Schedule.dayLabel(row.day), 6)
+                val day = chip(Schedule.dayLabel(ctx, row.day), 6)
                 day.setOnClickListener {
                     ThemedDialog.Builder(ctx)
-                        .setTitle("День недели")
-                        .setSingleChoiceItems(Schedule.DAYS.toTypedArray(), row.day - 1) { dialog, which ->
+                        .setTitle(R.string.sched_day_title)
+                        .setSingleChoiceItems(Schedule.dayLabels(ctx), row.day - 1) { dialog, which ->
                             dialog.dismiss()
                             rows[i] = rows[i].copy(day = which + 1)
                             onChange()
                         }
-                        .setNegativeButton("Отмена", null)
+                        .setNegativeButton(R.string.common_cancel, null)
                         .show()
                 }
                 line.addView(day)
@@ -116,7 +114,7 @@ object ScheduleEditorUi {
                 remove.textSize = 16f
                 remove.setTextColor(AppTheme.palette().textSecondary)
                 remove.setPadding(dp(8), dp(3), dp(8), dp(3))
-                remove.contentDescription = Tr.t("Убрать время")
+                remove.contentDescription = ctx.getString(R.string.sched_remove)
                 remove.setOnClickListener {
                     rows.removeAt(i)
                     onChange()
@@ -132,6 +130,6 @@ object ScheduleEditorUi {
         }
         // Строки собраны в коде уже после общего прохода темы по экрану:
         // перекрашиваем фоны, второй слой, тени и цвет списка здесь же.
-        AppTheme.applyShadows(box, density, true)
+        ThemePaint.applyShadows(box, density, true)
     }
 }

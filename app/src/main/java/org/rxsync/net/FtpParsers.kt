@@ -63,6 +63,7 @@ object FtpParsers {
 
     /** Строка LIST в формате UNIX: `drwxr-xr-x 2 user group 4096 Jan 01 12:00 name`. */
     fun parseUnixLine(t: String): Entry? {
+        if (t.isEmpty()) return null
         val c = t[0]
         if (c != 'd' && c != '-' && c != 'l') return null
         // perms links owner group size month day time|year name

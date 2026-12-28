@@ -1,14 +1,18 @@
 package org.rxsync.sync
 
+import android.app.Activity
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.provider.Settings
 import org.rxsync.data.AppSettings
 import org.rxsync.data.Diag
 import org.rxsync.data.Profile
 import org.rxsync.data.ProfileStore
 import org.rxsync.data.Schedule
+import androidx.core.net.toUri
 
 /**
  * Будильник синхронизации по расписанию: считает ближайший запуск (общее расписание
@@ -19,6 +23,8 @@ object ScheduleAlarm {
 
     const val ACTION_ALARM = "org.rxsync.app.SCHEDULE_ALARM"
     private const val REQUEST_CODE = 4242
+    /** Повторный будильник после отказа системы запустить фоновую службу. */
+    private const val REQUEST_CODE_RETRY = 4243
 
     /** Общее время из настроек приложения (одно); пустое — ежедневно в 08:00. */
     fun generalRow(context: Context): Schedule.Row =
@@ -61,6 +67,46 @@ object ScheduleAlarm {
         return best
     }
 
+    /**
+     * Можно ли ставить точные будильники. На Android 12 и новее для этого нужно системное
+     * разрешение «Будильники и напоминания» (SCHEDULE_EXACT_ALARM), на более старых
+     * версиях оно не требуется.
+     */
+    fun canExact(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        val am = context.applicationContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+            ?: return false
+        return try {
+            am.canScheduleExactAlarms()
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Открывает системный экран, где Rxsync разрешают точные будильники (Android 12+).
+     * false — экран на устройстве недоступен.
+     */
+    fun openExactSettings(activity: Activity): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+        val candidates = arrayOf(
+            Intent(
+                Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                ("package:" + activity.packageName).toUri()
+            ),
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, ("package:" + activity.packageName).toUri())
+        )
+        for (intent in candidates) {
+            try {
+                activity.startActivity(intent)
+                return true
+            } catch (ignored: Exception) {
+                // Это действие на устройстве недоступно — пробуем следующее.
+            }
+        }
+        return false
+    }
+
     /** Пересчитывает и ставит будильник на ближайший запуск (или снимает его). */
     fun reload(context: Context) {
         try {
@@ -70,12 +116,38 @@ object ScheduleAlarm {
             am.cancel(pi)
             val next = nextTrigger(app)
             if (next <= 0) return
-            try {
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi)
-            } catch (e: SecurityException) {
-                // Точные будильники запрещены системой — ставим обычный «с пробуждением».
-                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi)
+            // Точный будильник — только с разрешения (Android 12+). Без него ставим неточный:
+            // система выполнит его с задержкой, но запуск не потеряется — приёмник смотрит
+            // расписание за последние 12 часов.
+            if (canExact(app)) {
+                try {
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi)
+                    return
+                } catch (e: SecurityException) {
+                    // Разрешение отняли между проверкой и вызовом — ставим неточный.
+                }
             }
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pi)
+        } catch (e: Exception) {
+            Diag.warn("ScheduleAlarm", e)
+        }
+    }
+
+    /**
+     * Повторная попытка через [at] (мс): ставится неточным будильником — он не требует
+     * разрешения на точные будильники и срабатывает даже в режиме экономии энергии.
+     * Приёмник тот же [ScheduleReceiver], он снова проверит, какие профили пора запускать.
+     */
+    fun scheduleRetry(context: Context, at: Long) {
+        try {
+            val app = context.applicationContext
+            val am = app.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+            val i = Intent(app, ScheduleReceiver::class.java).setAction(ACTION_ALARM)
+            val pi = PendingIntent.getBroadcast(
+                app, REQUEST_CODE_RETRY, i,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         } catch (e: Exception) {
             Diag.warn("ScheduleAlarm", e)
         }

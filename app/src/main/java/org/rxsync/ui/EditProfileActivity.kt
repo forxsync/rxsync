@@ -1,56 +1,46 @@
 package org.rxsync.ui
 
-import android.Manifest
-import android.app.AlertDialog
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
 import android.text.Editable
 import android.text.TextWatcher
 import android.os.Bundle
-import android.os.Environment
 import android.view.View
+import android.view.ViewStub
 import android.widget.AdapterView
-import android.widget.ArrayAdapter
-import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.RadioButton
-import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.RadioGroup
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
+import androidx.activity.OnBackPressedCallback
+import androidx.lifecycle.ViewModelProvider
 import org.rxsync.app.R
-import org.rxsync.crypto.KeystoreSecret
+import org.rxsync.app.databinding.ActivityEditProfileBinding
 import org.rxsync.crypto.TransitCrypto
 import org.rxsync.data.Access
 import org.rxsync.data.AppSettings
 import org.rxsync.data.Direction
+import org.rxsync.data.HostSpec
 import org.rxsync.data.Links
 import org.rxsync.data.Network
 import org.rxsync.data.Profile
 import org.rxsync.data.ProfileSlot
+import org.rxsync.data.ProfileSlots
 import org.rxsync.data.ProfileStore
 import org.rxsync.data.Protocol
 import org.rxsync.data.RsyncAuth
 import org.rxsync.data.Secrets
 import org.rxsync.data.SshAuth
-import org.rxsync.data.SshConfig
 import org.rxsync.data.SshKey
-import org.rxsync.data.SshKeyException
 import org.rxsync.data.SshKeys
 import org.rxsync.data.SshPaths
 import org.rxsync.data.Schedule
+import org.rxsync.data.SshConfig
 import org.rxsync.data.SshKnownHosts
-import org.rxsync.net.Ssh
+import org.rxsync.net.FtpTls
+import org.rxsync.net.SshKex
 import org.rxsync.sync.ProfileData
 import org.rxsync.sync.RestoreRunner
 import org.rxsync.sync.RsyncRunner
@@ -58,6 +48,7 @@ import org.rxsync.sync.ScheduleAlarm
 
 class EditProfileActivity : ThemedActivity() {
 
+    private lateinit var binding: ActivityEditProfileBinding
     private lateinit var profile: Profile
     private lateinit var direction: Spinner
     private lateinit var netLan: RadioButton
@@ -65,17 +56,8 @@ class EditProfileActivity : ThemedActivity() {
     private lateinit var name: EditText
     private lateinit var host: EditText
     private lateinit var access: Spinner
-    private lateinit var ftpPort: EditText
-    private lateinit var ftpUser: EditText
-    private lateinit var ftpPass: EditText
     private lateinit var source: EditText
     private lateinit var destination: EditText
-    private lateinit var rsyncPort: EditText
-    private lateinit var rsyncUser: EditText
-    private lateinit var rsyncPass: EditText
-    private lateinit var rsyncAuth: Spinner
-    private lateinit var blockRsyncPass: View
-    private lateinit var rsyncAnonNote: View
     private lateinit var optionsView: EditText
     private lateinit var labelSource: TextView
     private lateinit var labelDest: TextView
@@ -83,79 +65,14 @@ class EditProfileActivity : ThemedActivity() {
     private lateinit var blockWhere: View
     private lateinit var blockHost: View
     private lateinit var blockAccess: View
-    private lateinit var blockFtpAuth: View
-    private lateinit var blockRsyncAuth: View
-    private lateinit var blockSsh: View
-    private lateinit var blockSshKey: View
-    private lateinit var blockSshPass: View
 
-    private lateinit var sshPort: EditText
-    private lateinit var sshUser: EditText
-    private lateinit var sshAuth: Spinner
-    private lateinit var sshKeyView: TextView
-    private lateinit var sshKeyPass: EditText
-    private lateinit var sshKeyPassHeader: View
-    private lateinit var sshKeyPassSummary: TextView
-    private lateinit var sshKeyPassArrow: TextView
-    private lateinit var sshKeyPassBody: View
-    private lateinit var sshPass: EditText
-    private lateinit var sshHostKeyState: TextView
-    private lateinit var sshHostKeyReset: View
 
     // Протокол синхронизации, SSH для rsync и спойлер настроек для опытных.
     private lateinit var protocol: Spinner
     private lateinit var blockProtocol: View
-    private lateinit var blockRsyncSsh: View
-    private lateinit var blockRsshLogin: View
-    private lateinit var blockRsshAuth: View
-    private lateinit var blockRsshKey: View
-    private lateinit var blockRsshPass: View
-    private lateinit var rsyncBrowseLogin: CheckBox
-    private lateinit var rsyncBrowseAuth: CheckBox
-    private lateinit var ftpCertSpoiler: View
-    private lateinit var ftpCertHeader: View
-    private lateinit var ftpCertSummary: TextView
-    private lateinit var ftpCertArrow: TextView
-    private lateinit var ftpCertBody: View
-    private lateinit var ftpCertState: TextView
-    private lateinit var ftpCertReset: View
+    private lateinit var ftpTlsNote: TextView
+    private lateinit var ftpCompat: CheckBox
     private lateinit var accessFtpNote: View
-    private lateinit var sshHostKeyHeader: View
-    private lateinit var sshHostKeySummary: TextView
-    private lateinit var sshHostKeyArrow: TextView
-    private lateinit var sshHostKeyBody: View
-    private lateinit var rsshHostKeySpoiler: View
-    private lateinit var rsshHostKeyHeader: View
-    private lateinit var rsshHostKeySummary: TextView
-    private lateinit var rsshHostKeyArrow: TextView
-    private lateinit var rsshHostKeyBody: View
-    private lateinit var blockAdvanced: View
-    private lateinit var advancedHeader: View
-    private lateinit var advancedArrow: TextView
-    private lateinit var advancedBody: View
-    private lateinit var sshPassNote: View
-    private lateinit var rsshPassNote: View
-    private lateinit var rsshPort: EditText
-    private lateinit var rsshUser: EditText
-    private lateinit var rsshAuth: Spinner
-    private lateinit var rsshKeyView: TextView
-    private lateinit var rsshKeyPass: EditText
-    private lateinit var rsshKeyPassHeader: View
-    private lateinit var rsshKeyPassSummary: TextView
-    private lateinit var rsshKeyPassArrow: TextView
-    private lateinit var rsshKeyPassBody: View
-    private lateinit var rsshPass: EditText
-    private lateinit var rsshHostKeyState: TextView
-    private lateinit var rsshHostKeyReset: View
-    private lateinit var sshRootEdit: EditText
-    private lateinit var rsshRootEdit: EditText
-    private lateinit var labelSshRoot: View
-    private lateinit var sshRootNote: View
-    private lateinit var labelRsshRoot: View
-    private lateinit var rsshRootNote: View
-    private lateinit var labelRemoteRsync: View
-    private lateinit var rsyncRemotePath: EditText
-    private lateinit var rsyncPathPreview: View
 
     // Синхронизация по расписанию: участие вообще, общее расписание или своё.
     private lateinit var schedEnabledCheck: CheckBox
@@ -174,36 +91,156 @@ class EditProfileActivity : ThemedActivity() {
     private lateinit var labelEncPass: View
     private lateinit var deletePlain: CheckBox
     private lateinit var transitLeaderNote: View
-    private var schedRows: MutableList<Schedule.Row> = ArrayList()
+    /** Секция «Ключ SSH»: список, импорт, создание, удаление. */
+    private lateinit var keySection: SshKeySection
+    /** Выбор папки для источника и назначения, запрос доступа к памяти. */
+    private lateinit var browser: ProfileBrowser
 
-    /** Выбранный ключ SSH для rsync через SSH. */
-    private var selectedRsshKeyId: String = ""
-    /** Куда вернуть результат импорта/создания ключа: false — обзор, true — rsync. */
-    private var keyTargetRsync = false
-
-    /** Выбранный ключ SSH (id из SshKeys); переносится в профиль при сохранении. */
-    private var selectedSshKeyId: String = ""
     private lateinit var searchNet: View
 
-    /** Порты, запомненные для каждого протокола: 0 — FTP, 1 — FTPS. */
-    private var plainPort: Int = 21
-    private var securePort: Int = 21
-    private var currentAccess: Int = 1
+    // ---------- Блоки формы, раздуваемые по требованию (ViewStub) ----------
+    //
+    // На экране одновременно нужен один блок типа доступа (FTP, SSH, rsync-демон,
+    // rsync через SSH) и спойлер «Дополнительно» — это примерно 130 представлений из 190.
+    // Поэтому каждый из них лежит в отдельном макете и раздувается при первом показе,
+    // а значения ещё не раздутого блока хранятся в slotModel и переносятся в поля
+    // при раздувании (см. fill…).
+    private var vFtpAuth: View? = null
+    private var vSsh: View? = null
+    private var vRsyncAuth: View? = null
+    private var vRssh: View? = null
+    private var vAdvanced: View? = null
 
-    /** Снимок формы при открытии и после сохранения — для проверки изменений. */
-    private var savedSnapshot: String = ""
+    /** Слот, показанный в форме сейчас: источник значений для нераздутых блоков. */
+    private var slotModel: ProfileSlot = ProfileSlot()
+
+    private val ftpAuthBlock: View
+        get() = vFtpAuth ?: bindBlock(binding.stubFtpAuth) {
+            vFtpAuth = it
+            bindFtpAuth(it)
+        }
+
+    private val sshBlock: View
+        get() = vSsh ?: bindBlock(binding.stubSsh) {
+            vSsh = it
+            bindSsh(it)
+        }
+
+    private val rsyncAuthBlock: View
+        get() = vRsyncAuth ?: bindBlock(binding.stubRsyncAuth) {
+            vRsyncAuth = it
+            bindRsyncAuth(it)
+        }
+
+    private val rsshBlock: View
+        get() = vRssh ?: bindBlock(binding.stubRsyncSsh) {
+            vRssh = it
+            bindRssh(it)
+        }
+
+    private val advancedBlock: View
+        get() = vAdvanced ?: bindBlock(binding.stubAdvanced) {
+            vAdvanced = it
+            bindAdvanced(it)
+        }
+
+    private val blockFtpAuth: View get() = ftpAuthBlock.findViewById(R.id.block_ftp_auth)
+    private val ftpPort: EditText get() = ftpAuthBlock.findViewById(R.id.edit_ftp_port)
+    private val ftpUser: EditText get() = ftpAuthBlock.findViewById(R.id.edit_ftp_user)
+    private val ftpPass: EditText get() = ftpAuthBlock.findViewById(R.id.edit_ftp_pass)
+    private val ftpCertSpoiler: View get() = ftpAuthBlock.findViewById(R.id.ftp_cert_spoiler)
+    private val ftpCertHeader: View get() = ftpAuthBlock.findViewById(R.id.ftp_cert_header)
+    private val ftpCertSummary: TextView get() = ftpAuthBlock.findViewById(R.id.ftp_cert_summary)
+    private val ftpCertArrow: TextView get() = ftpAuthBlock.findViewById(R.id.ftp_cert_arrow)
+    private val ftpCertBody: View get() = ftpAuthBlock.findViewById(R.id.ftp_cert_body)
+    private val ftpCertState: TextView get() = ftpAuthBlock.findViewById(R.id.ftp_cert_state)
+    private val ftpCertReset: View get() = ftpAuthBlock.findViewById(R.id.ftp_cert_reset)
+
+    private val blockSsh: View get() = sshBlock.findViewById(R.id.block_ssh)
+    private val blockSshKey: View get() = sshBlock.findViewById(R.id.block_ssh_key)
+    private val blockSshPass: View get() = sshBlock.findViewById(R.id.block_ssh_pass)
+    private val sshPort: EditText get() = sshBlock.findViewById(R.id.edit_ssh_port)
+    private val sshUser: EditText get() = sshBlock.findViewById(R.id.edit_ssh_user)
+    private val sshAuth: Spinner get() = sshBlock.findViewById(R.id.edit_ssh_auth)
+    private val sshKeyView: TextView get() = sshBlock.findViewById(R.id.ssh_key_view)
+    private val sshKeyPass: EditText get() = sshBlock.findViewById(R.id.edit_ssh_keypass)
+    private val sshKeyPassHeader: View get() = sshBlock.findViewById(R.id.ssh_keypass_header)
+    private val sshKeyPassSummary: TextView get() = sshBlock.findViewById(R.id.ssh_keypass_summary)
+    private val sshKeyPassArrow: TextView get() = sshBlock.findViewById(R.id.ssh_keypass_arrow)
+    private val sshKeyPassBody: View get() = sshBlock.findViewById(R.id.ssh_keypass_body)
+    private val sshPass: EditText get() = sshBlock.findViewById(R.id.edit_ssh_pass)
+    private val sshHostKeyState: TextView get() = sshBlock.findViewById(R.id.ssh_hostkey_state)
+    private val sshHostKeyReset: View get() = sshBlock.findViewById(R.id.ssh_hostkey_reset)
+    private val sshHostKeyHeader: View get() = sshBlock.findViewById(R.id.ssh_hostkey_header)
+    private val sshHostKeySummary: TextView get() = sshBlock.findViewById(R.id.ssh_hostkey_summary)
+    private val sshHostKeyArrow: TextView get() = sshBlock.findViewById(R.id.ssh_hostkey_arrow)
+    private val sshHostKeyBody: View get() = sshBlock.findViewById(R.id.ssh_hostkey_body)
+    private val sshPassNote: View get() = sshBlock.findViewById(R.id.ssh_pass_note)
+    private val sshKexNote: TextView get() = sshBlock.findViewById(R.id.ssh_kex_note)
+
+    private val blockRsyncAuth: View get() = rsyncAuthBlock.findViewById(R.id.block_rsync_auth)
+    private val blockRsyncPass: View get() = rsyncAuthBlock.findViewById(R.id.block_rsync_pass)
+    private val rsyncPort: EditText get() = rsyncAuthBlock.findViewById(R.id.edit_port)
+    private val rsyncUser: EditText get() = rsyncAuthBlock.findViewById(R.id.edit_rsync_user)
+    private val rsyncPass: EditText get() = rsyncAuthBlock.findViewById(R.id.edit_rsync_pass)
+    private val rsyncAuth: Spinner get() = rsyncAuthBlock.findViewById(R.id.edit_rsync_auth)
+    private val rsyncAnonNote: View get() = rsyncAuthBlock.findViewById(R.id.rsync_anon_note)
+
+    private val blockRsyncSsh: View get() = rsshBlock.findViewById(R.id.block_rsync_ssh)
+    private val blockRsshLogin: View get() = rsshBlock.findViewById(R.id.block_rssh_login)
+    private val blockRsshAuth: View get() = rsshBlock.findViewById(R.id.block_rssh_auth)
+    private val blockRsshKey: View get() = rsshBlock.findViewById(R.id.block_rssh_key)
+    private val blockRsshPass: View get() = rsshBlock.findViewById(R.id.block_rssh_pass)
+    private val rsyncBrowseLogin: CheckBox get() = rsshBlock.findViewById(R.id.rsync_browse_login)
+    private val rsyncBrowseAuth: CheckBox get() = rsshBlock.findViewById(R.id.rsync_browse_auth)
+    private val rsshPassNote: View get() = rsshBlock.findViewById(R.id.rssh_pass_note)
+    private val rsshKexNote: TextView get() = rsshBlock.findViewById(R.id.rssh_kex_note)
+    private val rsshPort: EditText get() = rsshBlock.findViewById(R.id.edit_rssh_port)
+    private val rsshUser: EditText get() = rsshBlock.findViewById(R.id.edit_rssh_user)
+    private val rsshAuth: Spinner get() = rsshBlock.findViewById(R.id.edit_rssh_auth)
+    private val rsshKeyView: TextView get() = rsshBlock.findViewById(R.id.rssh_key_view)
+    private val rsshKeyPass: EditText get() = rsshBlock.findViewById(R.id.edit_rssh_keypass)
+    private val rsshKeyPassHeader: View get() = rsshBlock.findViewById(R.id.rssh_keypass_header)
+    private val rsshKeyPassSummary: TextView get() = rsshBlock.findViewById(R.id.rssh_keypass_summary)
+    private val rsshKeyPassArrow: TextView get() = rsshBlock.findViewById(R.id.rssh_keypass_arrow)
+    private val rsshKeyPassBody: View get() = rsshBlock.findViewById(R.id.rssh_keypass_body)
+    private val rsshPass: EditText get() = rsshBlock.findViewById(R.id.edit_rssh_pass)
+    private val rsshHostKeyState: TextView get() = rsshBlock.findViewById(R.id.rssh_hostkey_state)
+    private val rsshHostKeyReset: View get() = rsshBlock.findViewById(R.id.rssh_hostkey_reset)
+    private val rsshHostKeySpoiler: View get() = rsshBlock.findViewById(R.id.rssh_hostkey_spoiler)
+    private val rsshHostKeyHeader: View get() = rsshBlock.findViewById(R.id.rssh_hostkey_header)
+    private val rsshHostKeySummary: TextView get() = rsshBlock.findViewById(R.id.rssh_hostkey_summary)
+    private val rsshHostKeyArrow: TextView get() = rsshBlock.findViewById(R.id.rssh_hostkey_arrow)
+    private val rsshHostKeyBody: View get() = rsshBlock.findViewById(R.id.rssh_hostkey_body)
+
+    private val blockAdvanced: View get() = advancedBlock.findViewById(R.id.block_advanced)
+    private val advancedHeader: View get() = advancedBlock.findViewById(R.id.advanced_header)
+    private val advancedArrow: TextView get() = advancedBlock.findViewById(R.id.advanced_arrow)
+    private val advancedBody: View get() = advancedBlock.findViewById(R.id.advanced_body)
+    private val sshRootEdit: EditText get() = advancedBlock.findViewById(R.id.edit_ssh_root)
+    private val rsshRootEdit: EditText get() = advancedBlock.findViewById(R.id.edit_rssh_root)
+    private val labelSshRoot: View get() = advancedBlock.findViewById(R.id.label_ssh_root)
+    private val sshRootNote: View get() = advancedBlock.findViewById(R.id.ssh_root_note)
+    private val labelRsshRoot: View get() = advancedBlock.findViewById(R.id.label_rssh_root)
+    private val rsshRootNote: View get() = advancedBlock.findViewById(R.id.rssh_root_note)
+    private val labelRemoteRsync: View get() = advancedBlock.findViewById(R.id.label_remote_rsync)
+    private val rsyncRemotePath: EditText get() = advancedBlock.findViewById(R.id.edit_rsync_remote_path)
+    private val rsyncPathPreview: View get() = advancedBlock.findViewById(R.id.rsync_path_preview)
+
+    /**
+     * Пункты спиннеров, выставленные самой формой. Спиннер присылает onItemSelected
+     * ещё и после программного выбора — такой приход правкой не считается.
+     */
+    private var selAccess = 0
+    private var selSshAuth = 0
+    private var selRsyncAuth = 0
+    private var selRsshAuth = 0
+    private var selProtocol = 0
     private var initialized = false
 
-    /** Какую папку пользователь хотел открыть, когда запрашивалось разрешение на память. */
-    private var pendingBrowseSource: Boolean? = null
+    /** Состояние экрана, переживающее пересоздание (смена темы, языка). */
+    private lateinit var state: EditProfileState
 
-    /** Ключ текущего слота (направление/сеть) и настройки всех слотов в пределах сессии правки. */
-    private var curKey: String = ""
-    private val sessionSlots = LinkedHashMap<String, ProfileSlot>()
-    private val touchedSlots = HashSet<String>()
-    private val existingKeys = HashSet<String>()
-    private var baseSlot: ProfileSlot = ProfileSlot()
-    private var currentFtpFingerprint: String = ""
     /** Идёт загрузка полей из слота — слушатели переключателей в это время молчат. */
     private var loading = false
 
@@ -211,21 +248,9 @@ class EditProfileActivity : ThemedActivity() {
     private fun isFollower(): Boolean = profile.linkLeaderId.isNotEmpty()
 
     /** Позиция направления в спиннере: у связанного только «на сервер» и «только на устройстве». */
-    private fun dirPos(dir: String): Int = if (isFollower()) {
-        if (dir == Direction.LOCAL) 1 else 0
-    } else when (dir) {
-        Direction.FROM_SERVER -> 1
-        Direction.LOCAL -> 2
-        else -> 0
-    }
+    private fun dirPos(dir: String): Int = ProfileForm.dirPos(isFollower(), dir)
 
-    private fun dirAt(pos: Int): String = if (isFollower()) {
-        if (pos == 1) Direction.LOCAL else Direction.TO_SERVER
-    } else when (pos) {
-        1 -> Direction.FROM_SERVER
-        2 -> Direction.LOCAL
-        else -> Direction.TO_SERVER
-    }
+    private fun dirAt(pos: Int): String = ProfileForm.dirAt(isFollower(), pos)
 
     /** Выбранное направление с учётом того, что у связанного профиля пунктов меньше. */
     private fun selectedDir(): String = dirAt(direction.selectedItemPosition)
@@ -233,208 +258,121 @@ class EditProfileActivity : ThemedActivity() {
     /** Текущее назначение ведущего — источник связанного профиля. */
     private fun leaderDestination(): String = Links.leaderOf(profile)?.destination?.trim().orEmpty()
 
+    /** Экран с полями ввода: при открытой клавиатуре содержимое поднимается над ней. */
+    override fun imeInsetEnabled(): Boolean = true
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_edit_profile)
+        binding = ActivityEditProfileBinding.inflate(layoutInflater)
+        setContentView(binding.root)
         ProfileStore.init(this)
+        state = ViewModelProvider(this, ViewModelProvider.NewInstanceFactory())
+            .get(EditProfileState::class.java)
 
         val id = intent.getStringExtra(EXTRA_ID) ?: run { finish(); return }
         profile = ProfileStore.get(id) ?: run { finish(); return }
         if (!profile.optionsSet) profile.options = Profile.DEFAULT_OPTIONS
 
-        direction = findViewById(R.id.edit_direction)
-        netLan = findViewById(R.id.net_lan)
-        netInternet = findViewById(R.id.net_internet)
-        name = findViewById(R.id.edit_name)
-        host = findViewById(R.id.edit_host)
-        searchNet = findViewById(R.id.search_net)
-        access = findViewById(R.id.edit_access)
-        ftpPort = findViewById(R.id.edit_ftp_port)
-        ftpUser = findViewById(R.id.edit_ftp_user)
-        ftpPass = findViewById(R.id.edit_ftp_pass)
-        source = findViewById(R.id.edit_source)
-        destination = findViewById(R.id.edit_destination)
-        rsyncPort = findViewById(R.id.edit_port)
-        rsyncUser = findViewById(R.id.edit_rsync_user)
-        rsyncPass = findViewById(R.id.edit_rsync_pass)
-        rsyncAuth = findViewById(R.id.edit_rsync_auth)
-        blockRsyncPass = findViewById(R.id.block_rsync_pass)
-        rsyncAnonNote = findViewById(R.id.rsync_anon_note)
-        optionsView = findViewById(R.id.edit_options)
-        labelSource = findViewById(R.id.label_source)
-        labelDest = findViewById(R.id.label_dest)
+        direction = binding.editDirection
+        netLan = binding.netLan
+        netInternet = binding.netInternet
+        name = binding.editName
+        host = binding.editHost
+        searchNet = binding.searchNet
+        access = binding.editAccess
+        source = binding.editSource
+        destination = binding.editDestination
+        optionsView = binding.editOptions
+        labelSource = binding.labelSource
+        labelDest = binding.labelDest
 
-        blockWhere = findViewById(R.id.block_where)
-        blockHost = findViewById(R.id.block_host)
-        blockAccess = findViewById(R.id.block_access)
-        blockFtpAuth = findViewById(R.id.block_ftp_auth)
-        blockRsyncAuth = findViewById(R.id.block_rsync_auth)
-        blockProtocol = findViewById(R.id.block_protocol)
-        blockSsh = findViewById(R.id.block_ssh)
-        blockSshKey = findViewById(R.id.block_ssh_key)
-        blockSshPass = findViewById(R.id.block_ssh_pass)
-        sshPort = findViewById(R.id.edit_ssh_port)
-        sshUser = findViewById(R.id.edit_ssh_user)
-        sshAuth = findViewById(R.id.edit_ssh_auth)
-        sshKeyView = findViewById(R.id.ssh_key_view)
-        sshKeyPass = findViewById(R.id.edit_ssh_keypass)
-        sshKeyPassHeader = findViewById(R.id.ssh_keypass_header)
-        sshKeyPassSummary = findViewById(R.id.ssh_keypass_summary)
-        sshKeyPassArrow = findViewById(R.id.ssh_keypass_arrow)
-        sshKeyPassBody = findViewById(R.id.ssh_keypass_body)
-        sshPass = findViewById(R.id.edit_ssh_pass)
-        ftpCertSpoiler = findViewById(R.id.ftp_cert_spoiler)
-        ftpCertHeader = findViewById(R.id.ftp_cert_header)
-        ftpCertSummary = findViewById(R.id.ftp_cert_summary)
-        ftpCertArrow = findViewById(R.id.ftp_cert_arrow)
-        ftpCertBody = findViewById(R.id.ftp_cert_body)
-        ftpCertState = findViewById(R.id.ftp_cert_state)
-        ftpCertReset = findViewById(R.id.ftp_cert_reset)
-        accessFtpNote = findViewById(R.id.access_ftp_note)
-        sshHostKeyState = findViewById(R.id.ssh_hostkey_state)
-        sshHostKeyReset = findViewById(R.id.ssh_hostkey_reset)
-        sshHostKeyHeader = findViewById(R.id.ssh_hostkey_header)
-        sshHostKeySummary = findViewById(R.id.ssh_hostkey_summary)
-        sshHostKeyArrow = findViewById(R.id.ssh_hostkey_arrow)
-        sshHostKeyBody = findViewById(R.id.ssh_hostkey_body)
+        blockWhere = binding.blockWhere
+        blockHost = binding.blockHost
+        blockAccess = binding.blockAccess
+        blockProtocol = binding.blockProtocol
+        ftpTlsNote = binding.ftpTlsNote
+        ftpCompat = binding.ftpCompat
+        accessFtpNote = binding.accessFtpNote
 
-        protocol = findViewById(R.id.edit_protocol)
-        blockRsyncSsh = findViewById(R.id.block_rsync_ssh)
-        blockRsshLogin = findViewById(R.id.block_rssh_login)
-        blockRsshAuth = findViewById(R.id.block_rssh_auth)
-        blockRsshKey = findViewById(R.id.block_rssh_key)
-        blockRsshPass = findViewById(R.id.block_rssh_pass)
-        rsyncBrowseLogin = findViewById(R.id.rsync_browse_login)
-        rsyncBrowseAuth = findViewById(R.id.rsync_browse_auth)
-        sshPassNote = findViewById(R.id.ssh_pass_note)
-        rsshPassNote = findViewById(R.id.rssh_pass_note)
-        rsshPort = findViewById(R.id.edit_rssh_port)
-        rsshUser = findViewById(R.id.edit_rssh_user)
-        rsshAuth = findViewById(R.id.edit_rssh_auth)
-        rsshKeyView = findViewById(R.id.rssh_key_view)
-        rsshKeyPass = findViewById(R.id.edit_rssh_keypass)
-        rsshKeyPassHeader = findViewById(R.id.rssh_keypass_header)
-        rsshKeyPassSummary = findViewById(R.id.rssh_keypass_summary)
-        rsshKeyPassArrow = findViewById(R.id.rssh_keypass_arrow)
-        rsshKeyPassBody = findViewById(R.id.rssh_keypass_body)
-        rsshPass = findViewById(R.id.edit_rssh_pass)
-        rsshHostKeyState = findViewById(R.id.rssh_hostkey_state)
-        rsshHostKeyReset = findViewById(R.id.rssh_hostkey_reset)
-        rsshHostKeySpoiler = findViewById(R.id.rssh_hostkey_spoiler)
-        rsshHostKeyHeader = findViewById(R.id.rssh_hostkey_header)
-        rsshHostKeySummary = findViewById(R.id.rssh_hostkey_summary)
-        rsshHostKeyArrow = findViewById(R.id.rssh_hostkey_arrow)
-        rsshHostKeyBody = findViewById(R.id.rssh_hostkey_body)
-        sshRootEdit = findViewById(R.id.edit_ssh_root)
-        rsshRootEdit = findViewById(R.id.edit_rssh_root)
-        labelSshRoot = findViewById(R.id.label_ssh_root)
-        sshRootNote = findViewById(R.id.ssh_root_note)
-        labelRsshRoot = findViewById(R.id.label_rssh_root)
-        rsshRootNote = findViewById(R.id.rssh_root_note)
-        labelRemoteRsync = findViewById(R.id.label_remote_rsync)
-        rsyncRemotePath = findViewById(R.id.edit_rsync_remote_path)
-        rsyncPathPreview = findViewById(R.id.rsync_path_preview)
-        blockAdvanced = findViewById(R.id.block_advanced)
-        advancedHeader = findViewById(R.id.advanced_header)
-        advancedArrow = findViewById(R.id.advanced_arrow)
-        advancedBody = findViewById(R.id.advanced_body)
-        schedEnabledCheck = findViewById(R.id.sched_enabled)
-        schedModeGroup = findViewById(R.id.sched_mode_group)
-        schedModeGlobal = findViewById(R.id.sched_mode_global)
-        schedModeOwn = findViewById(R.id.sched_mode_own)
-        schedNote = findViewById(R.id.sched_note)
-        schedOwnBlock = findViewById(R.id.sched_own_block)
-        schedRowsBox = findViewById(R.id.sched_rows)
-        schedAfterLeader = findViewById(R.id.sched_after_leader)
-        linkNamePrefix = findViewById(R.id.link_name_prefix)
-        createLinked = findViewById(R.id.create_linked)
-        blockEncrypt = findViewById(R.id.block_encrypt)
-        encryptCheck = findViewById(R.id.encrypt_check)
-        encPass = findViewById(R.id.edit_enc_pass)
-        labelEncPass = findViewById(R.id.label_enc_pass)
-        deletePlain = findViewById(R.id.delete_plain)
-        transitLeaderNote = findViewById(R.id.transit_leader_note)
+        protocol = binding.editProtocol
+        schedEnabledCheck = binding.schedEnabled
+        schedModeGroup = binding.schedModeGroup
+        schedModeGlobal = binding.schedModeGlobal
+        schedModeOwn = binding.schedModeOwn
+        schedNote = binding.schedNote
+        schedOwnBlock = binding.schedOwnBlock
+        schedRowsBox = binding.schedRows
+        schedAfterLeader = binding.schedAfterLeader
+        linkNamePrefix = binding.linkNamePrefix
+        createLinked = binding.createLinked
+        blockEncrypt = binding.blockEncrypt
+        encryptCheck = binding.encryptCheck
+        encPass = binding.editEncPass
+        labelEncPass = binding.labelEncPass
+        deletePlain = binding.deletePlain
+        transitLeaderNote = binding.transitLeaderNote
         SshKeys.init(this)
+        keySection = SshKeySection(
+            activity = this,
+            selectedId = { rsync -> if (rsync) state.selectedRsshKeyId else state.selectedSshKeyId },
+            onPicked = { rsync, key -> applyPickedKey(rsync, key) },
+            onDeleted = { key -> onKeyDeleted(key) }
+        )
+        browser = ProfileBrowser(
+            activity = this,
+            profile = { profile },
+            direction = { selectedDir() },
+            source = source,
+            destination = destination,
+            beforeOpen = { persist() },
+            onFingerprint = { fp ->
+                // Доверие подтверждено в обзоре: запоминаем и в форме, иначе следующее
+                // сохранение профиля затёрло бы отпечаток (доверие спрашивалось бы заново).
+                state.currentFtpFingerprint = fp
+                updateFtpCertUi()
+                markDirty()
+            },
+            onClosed = { refreshTrustUi() }
+        )
 
         direction.adapter = AppTheme.spinnerAdapter(
             this,
-            if (isFollower()) listOf("С устройства на сервер", "Только на устройстве")
-            else listOf("С устройства на сервер", "С сервера на устройство", "Только на устройстве")
+            if (isFollower()) listOf(
+                getString(R.string.edit_dir_to_server), getString(R.string.edit_dir_local)
+            )
+            else listOf(
+                getString(R.string.edit_dir_to_server),
+                getString(R.string.edit_dir_from_server),
+                getString(R.string.edit_dir_local)
+            )
         )
         access.adapter = AppTheme.spinnerAdapter(this, listOf("FTP", "FTPS", "SFTP"))
-        sshAuth.adapter = AppTheme.spinnerAdapter(this, listOf("Ключ", "Пароль"))
-        rsshAuth.adapter = AppTheme.spinnerAdapter(this, listOf("Ключ", "Пароль"))
-        rsyncAuth.adapter = AppTheme.spinnerAdapter(this, listOf("Логин", "Анонимный вход"))
-        protocol.adapter = AppTheme.spinnerAdapter(this, listOf("Rsync (демон)", "Rsync (SSH)"))
+        // Спиннеры внутри блоков настраиваются при раздувании блока (bind…).
+        protocol.adapter = AppTheme.spinnerAdapter(this, listOf(getString(R.string.edit_proto_daemon), "Rsync (SSH)"))
 
-        // Слоты настроек: текущий экран — в верхних полях профиля, остальные — в profile.slots.
+        // Поля: при пересоздании экрана (сменилась тема, язык) — черновик из состояния,
+        // иначе — из профиля.
         loading = true
-        curKey = Profile.slotKey(profile.direction, profile.network)
-        val startSlot = ProfileSlot.fromProfile(profile)
-        sessionSlots[curKey] = startSlot
-        for ((k, v) in profile.slots) if (k != curKey) sessionSlots[k] = v
-        existingKeys.clear()
-        existingKeys.addAll(profile.slots.keys)
-        existingKeys.add(curKey)
-        touchedSlots.clear()
-        baseSlot = startSlot
-        currentFtpFingerprint = startSlot.ftpFingerprint
+        if (state.hasDraft) applyDraft() else loadFromProfile()
 
-        name.setText(profile.name)
-        direction.setSelection(dirPos(profile.direction))
-        if (profile.network == Network.INTERNET) netInternet.isChecked = true else netLan.isChecked = true
-        applySlot(startSlot)
-        optionsView.setText(profile.options.joinToString(" "))
-        // Своё расписание — из профиля; «Как в общих настройках» — начинаем с общего времени,
-        // чтобы при переключении на «Своё расписание» время не пришлось вводить заново.
-        schedRows = Schedule.parse(
-            if (profile.schedOwn) profile.schedRows
-            else Schedule.format(listOf(ScheduleAlarm.generalRow(this)))
-        )
-        if (profile.schedOwn) schedModeOwn.isChecked = true else schedModeGlobal.isChecked = true
-        schedEnabledCheck.isChecked = profile.schedEnabled
-        schedAfterLeader.isChecked = profile.runAfterLeader
-        schedAfterLeader.visibility = if (isFollower()) View.VISIBLE else View.GONE
-        encryptCheck.isChecked = profile.encrypt
-        deletePlain.isChecked = profile.deletePlain
-        encPass.setText(if (Secrets.hasEncPassword(this, profile.id)) PASS_MASK else "")
-
-        setupSpoiler(ftpCertHeader, ftpCertSummary, ftpCertBody, ftpCertArrow)
-        setupSpoiler(sshHostKeyHeader, sshHostKeySummary, sshHostKeyBody, sshHostKeyArrow)
-        setupSpoiler(rsshHostKeyHeader, rsshHostKeySummary, rsshHostKeyBody, rsshHostKeyArrow)
-        setupSpoiler(sshKeyPassHeader, sshKeyPassSummary, sshKeyPassBody, sshKeyPassArrow)
-        setupSpoiler(rsshKeyPassHeader, rsshKeyPassSummary, rsshKeyPassBody, rsshKeyPassArrow)
-        setupSpoiler(advancedHeader, null, advancedBody, advancedArrow)
-        InfoTipUi.attach(this, ProfileTips.ALL)
-        sshKeyPass.addTextChangedListener(simpleWatcher { updatePassPhraseSummaries() })
-        rsshKeyPass.addTextChangedListener(simpleWatcher { updatePassPhraseSummaries() })
+        InfoTipUi.attach(this, ProfileTips.FORM)
 
         access.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                if (position != currentAccess) {
+                if (position != state.currentAccess) {
                     // Сохраняем введённый порт за тем протоколом, который был выбран, и подставляем порт нового.
                     val typed = ftpPort.text.toString().trim().toIntOrNull() ?: 21
-                    if (currentAccess == 0) plainPort = typed
-                    if (currentAccess == 1) securePort = typed
-                    currentAccess = position
-                    if (position == 0) ftpPort.setText(plainPort.toString())
-                    if (position == 1) ftpPort.setText(securePort.toString())
+                    if (state.currentAccess == 0) state.plainPort = typed
+                    if (state.currentAccess == 1) state.securePort = typed
+                    state.currentAccess = position
+                    if (position == 0) ftpPort.setText(num(state.plainPort))
+                    if (position == 1) ftpPort.setText(num(state.securePort))
                 }
                 updateAccessUi()
-            }
-
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
-        }
-        sshAuth.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                updateSshAuthUi()
-            }
-
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
-        }
-        rsyncAuth.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                updateRsyncAuthUi()
+                if (position != selAccess) {
+                    selAccess = position
+                    markDirty()
+                }
             }
 
             override fun onNothingSelected(parent: AdapterView<*>?) {}
@@ -442,43 +380,53 @@ class EditProfileActivity : ThemedActivity() {
         protocol.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                 if (initialized && !loading) updateExtraUi()
+                if (position != selProtocol) {
+                    selProtocol = position
+                    markDirty()
+                }
             }
 
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
-        rsshAuth.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                updateRsshAuthUi()
+        ftpCompat.setOnCheckedChangeListener { _, _ ->
+            if (initialized && !loading) {
+                updateFtpCertUi()
+                markDirty()
             }
-
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
-        }
-        rsyncBrowseLogin.setOnCheckedChangeListener { _, _ ->
-            if (initialized && !loading) updateExtraUi()
-        }
-        rsyncBrowseAuth.setOnCheckedChangeListener { _, _ ->
-            if (initialized && !loading) updateExtraUi()
         }
         schedEnabledCheck.setOnCheckedChangeListener { _, _ ->
-            if (initialized && !loading) updateScheduleUi()
+            if (initialized && !loading) {
+                updateScheduleUi()
+                markDirty()
+            }
         }
         schedAfterLeader.setOnCheckedChangeListener { _, _ ->
-            if (initialized && !loading) updateScheduleUi()
+            if (initialized && !loading) {
+                updateScheduleUi()
+                markDirty()
+            }
         }
         createLinked.setOnClickListener { createLinkedProfile() }
         encryptCheck.setOnCheckedChangeListener { _, _ ->
-            if (initialized && !loading) updateEncryptUi()
+            if (initialized && !loading) {
+                updateEncryptUi()
+                markDirty()
+            }
         }
         deletePlain.setOnCheckedChangeListener { _, checked ->
             if (!initialized || loading) return@setOnCheckedChangeListener
             if (checked) confirmDeletePlain() else updateEncryptUi()
         }
-        findViewById<RadioGroup>(R.id.sched_mode_group).setOnCheckedChangeListener { _, _ ->
-            if (initialized && !loading) updateScheduleUi()
+        binding.schedModeGroup.setOnCheckedChangeListener { _, _ ->
+            if (initialized && !loading) {
+                updateScheduleUi()
+                markDirty()
+            }
         }
-        findViewById<View>(R.id.sched_add).setOnClickListener {
-            schedRows.add(Schedule.Row())
+        binding.schedAdd.setOnClickListener {
+            state.schedRows.add(Schedule.Row())
             updateScheduleUi()
+            markDirty()
         }
 
         direction.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -490,53 +438,38 @@ class EditProfileActivity : ThemedActivity() {
 
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
-        findViewById<RadioGroup>(R.id.edit_network_group).setOnCheckedChangeListener { _, _ ->
+        binding.editNetworkGroup.setOnCheckedChangeListener { _, _ ->
             if (!initialized || loading) return@setOnCheckedChangeListener
             switchSlot()
             updateSearchNet()
             updateAccessLabels()
             updatePassNotes()
         }
-        findViewById<Button>(R.id.rssh_port_default).setOnClickListener {
-            rsshPort.setText("22")
-        }
-        findViewById<View>(R.id.rssh_key_pick).setOnClickListener { showSshKeyDialog(true) }
-        rsshHostKeyReset.setOnClickListener { confirmResetRsshHostKey() }
         host.addTextChangedListener(simpleWatcher { updateRsshHostKeyUi() })
-        rsshPort.addTextChangedListener(simpleWatcher { updateRsshHostKeyUi() })
         applyDirection(direction.selectedItemPosition)
         updateRsyncAuthUi()
 
-        findViewById<View>(R.id.header_save).setOnClickListener { save() }
-        findViewById<View>(R.id.header_close).setOnClickListener { closeWithCheck() }
-        findViewById<View>(R.id.header_menu).setOnClickListener { showMenu() }
-        findViewById<View>(R.id.search_net).setOnClickListener {
+        binding.headerSave.setOnClickListener { save() }
+        binding.headerClose.setOnClickListener { closeWithCheck() }
+        // «Назад» — то же, что крестик: при несохранённых правках спрашиваем, сохранить ли.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                closeWithCheck()
+            }
+        })
+        binding.headerMenu.setOnClickListener { showMenu() }
+        binding.searchNet.setOnClickListener {
             NetSearchDialog.show(this) { foundHost ->
                 host.setText(foundHost)
             }
         }
-        findViewById<View>(R.id.browse_source).setOnClickListener { openBrowser(isSource = true) }
-        findViewById<View>(R.id.browse_dest).setOnClickListener { openBrowser(isSource = false) }
-        findViewById<View>(R.id.browse_options).setOnClickListener { editOptions() }
+        binding.browseSource.setOnClickListener { browser.open(isSource = true) }
+        binding.browseDest.setOnClickListener { browser.open(isSource = false) }
+        binding.browseOptions.setOnClickListener { editOptions() }
         optionsView.setOnClickListener { editOptions() }
-        findViewById<Button>(R.id.ftp_port_default).setOnClickListener {
-            val def = 21
-            if (currentAccess == 0) plainPort = def else securePort = def
-            ftpPort.setText(def.toString())
-        }
-        findViewById<Button>(R.id.rsync_port_default).setOnClickListener {
-            rsyncPort.setText("873")
-        }
-        findViewById<Button>(R.id.ssh_port_default).setOnClickListener {
-            sshPort.setText("22")
-        }
-        findViewById<View>(R.id.ssh_key_pick).setOnClickListener { showSshKeyDialog(false) }
-        sshHostKeyReset.setOnClickListener { confirmResetHostKey() }
-        ftpCertReset.setOnClickListener { confirmResetFtpCert() }
+        // Обработчики и слушатели полей блоков подключаются при раздувании (bind…).
         host.addTextChangedListener(simpleWatcher { updateHostKeyUi() })
         host.addTextChangedListener(simpleWatcher { updateFtpCertUi() })
-        sshPort.addTextChangedListener(simpleWatcher { updateHostKeyUi() })
-        ftpPort.addTextChangedListener(simpleWatcher { updateFtpCertUi() })
 
         loading = false
         applyDirection(direction.selectedItemPosition)
@@ -547,9 +480,83 @@ class EditProfileActivity : ThemedActivity() {
         updateFtpCertUi()
         updatePassPhraseSummaries()
         updateScheduleUi()
-        savedSnapshot = snapshot()
+        state.dirty = false
         initialized = true
+        for (field in formFields()) field.addTextChangedListener(simpleWatcher { markDirty() })
     }
+
+    /** Поля формы из профиля: слоты, тексты, расписание, галки. */
+    private fun loadFromProfile() {
+        state.curKey = Profile.slotKey(profile.direction, profile.network)
+        val startSlot = ProfileSlot.fromProfile(profile)
+        state.sessionSlots[state.curKey] = startSlot
+        for ((k, v) in profile.slots) if (k != state.curKey) state.sessionSlots[k] = v
+        state.existingKeys.clear()
+        state.existingKeys.addAll(profile.slots.keys)
+        state.existingKeys.add(state.curKey)
+        state.touchedSlots.clear()
+        state.baseSlot = startSlot
+        state.currentFtpFingerprint = startSlot.ftpFingerprint
+
+        name.setText(profile.name)
+        direction.setSelection(dirPos(profile.direction))
+        if (profile.network == Network.INTERNET) netInternet.isChecked = true else netLan.isChecked = true
+        applySlot(startSlot)
+        optionsView.setText(profile.options.joinToString(" "))
+        // Своё расписание — из профиля; «Как в общих настройках» — начинаем с общего времени,
+        // чтобы при переключении на «Своё расписание» время не пришлось вводить заново.
+        state.schedRows = Schedule.parse(
+            if (profile.schedOwn) profile.schedRows
+            else Schedule.format(listOf(ScheduleAlarm.generalRow(this)))
+        )
+        if (profile.schedOwn) schedModeOwn.isChecked = true else schedModeGlobal.isChecked = true
+        schedEnabledCheck.isChecked = profile.schedEnabled
+        schedAfterLeader.isChecked = profile.runAfterLeader
+        schedAfterLeader.visibility = if (isFollower()) View.VISIBLE else View.GONE
+        encryptCheck.isChecked = profile.encrypt
+        deletePlain.isChecked = profile.deletePlain
+        encPass.setText(if (Secrets.hasEncPassword(this, profile.id)) PASS_MASK else "")
+    }
+
+    /** Поля формы из черновика (экран пересоздан, правки не сохранены). */
+    private fun applyDraft() {
+        name.setText(state.name)
+        direction.setSelection(dirPos(state.direction))
+        if (state.internet) netInternet.isChecked = true else netLan.isChecked = true
+        applySlot(state.slot)
+        optionsView.setText(state.options)
+        if (state.schedOwnMode) schedModeOwn.isChecked = true else schedModeGlobal.isChecked = true
+        schedEnabledCheck.isChecked = state.schedEnabled
+        schedAfterLeader.isChecked = state.schedAfter
+        schedAfterLeader.visibility = if (isFollower()) View.VISIBLE else View.GONE
+        encryptCheck.isChecked = state.encrypt
+        deletePlain.isChecked = state.deletePlain
+        encPass.setText(if (Secrets.hasEncPassword(this, profile.id)) PASS_MASK else "")
+    }
+
+    /**
+     * Черновик верхних полей при уходе экрана в фон (onPause): переживает пересоздание
+     * экрана. Пароли не сохраняются — поле восстановится маской, если пароль уже сохранён.
+     */
+    private fun captureDraft() {
+        if (!initialized) return
+        state.hasDraft = true
+        state.name = name.text.toString()
+        state.direction = selectedDir()
+        state.internet = netInternet.isChecked
+        state.options = optionsView.text.toString()
+        state.slot = captureSlot()
+        state.schedEnabled = schedEnabledCheck.isChecked
+        state.schedAfter = schedAfterLeader.isChecked
+        state.schedOwnMode = schedModeOwn.isChecked
+        state.encrypt = encryptCheck.isChecked
+        state.deletePlain = deletePlain.isChecked
+    }
+
+    /** Поля, которые есть на экране всегда: изменение — правка. Поля блоков (ViewStub) подключаются в bind…. */
+    private fun formFields(): List<EditText> = listOf(
+        name, host, source, destination, optionsView, encPass
+    )
 
     private fun simpleWatcher(onChange: () -> Unit) = object : TextWatcher {
         override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -562,6 +569,13 @@ class EditProfileActivity : ThemedActivity() {
     override fun onResume() {
         super.onResume()
         refreshTrustUi()
+        browser.resume()
+    }
+
+    override fun onPause() {
+        // Правки в полях переживут пересоздание экрана (смена темы «как в системе» и т.п.).
+        captureDraft()
+        super.onPause()
     }
 
     /**
@@ -575,11 +589,12 @@ class EditProfileActivity : ThemedActivity() {
     }
 
     private fun refreshTrustUi() {
-        if (::sshHostKeyState.isInitialized) {
+        if (vSsh != null) {
             updateHostKeyUi()
             updateRsshHostKeyUi()
+            updateSshKexNotes()
         }
-        if (::ftpCertState.isInitialized) updateFtpCertUi()
+        if (vFtpAuth != null) updateFtpCertUi()
     }
 
     /** Спойлер: нажатие на заголовок (и на строку-сводку) раскрывает или прячет содержимое. */
@@ -593,50 +608,103 @@ class EditProfileActivity : ThemedActivity() {
         summary?.setOnClickListener(toggle)
     }
 
+    /** Раскрывает спойлер, если он свёрнут (нажатием по заголовку, как это делает пользователь). */
+    private fun expandSpoiler(header: View, body: View) {
+        if (body.visibility != View.VISIBLE) header.performClick()
+    }
+
+    // ---------- Вид формы: что показано при текущих значениях ----------
+
     /** Пометки «(рекомендуется)» в списках типа доступа и протокола — для «Интернета». */
     private fun updateAccessLabels() {
         val internet = netInternet.isChecked
         val accPos = if (::access.isInitialized) access.selectedItemPosition.coerceAtLeast(0) else 0
         val protoPos = if (::protocol.isInitialized) protocol.selectedItemPosition.coerceAtLeast(0) else 0
-        val sshPos = if (::sshAuth.isInitialized) sshAuth.selectedItemPosition.coerceAtLeast(0) else 0
-        val rsshPos = if (::rsshAuth.isInitialized) rsshAuth.selectedItemPosition.coerceAtLeast(0) else 0
+        val sshPos = sshAuthPos()
+        val rsshPos = rsshAuthPos()
         val prevLoading = loading
         loading = true
         access.adapter = AppTheme.spinnerAdapter(
             this,
-            if (internet) listOf("FTP", "FTPS", "SFTP (рекомендуется)") else listOf("FTP", "FTPS", "SFTP")
+            if (internet) listOf("FTP", "FTPS", getString(R.string.edit_sftp_rec)) else listOf("FTP", "FTPS", "SFTP")
         )
         protocol.adapter = AppTheme.spinnerAdapter(
             this,
-            if (internet) listOf("Rsync (демон)", "Rsync (SSH) (рекомендуется)") else listOf("Rsync (демон)", "Rsync (SSH)")
+            if (internet) listOf(getString(R.string.edit_proto_daemon), getString(R.string.edit_rssh_rec)) else listOf(getString(R.string.edit_proto_daemon), "Rsync (SSH)")
         )
-        val authItems = if (internet) listOf("Ключ (рекомендуется)", "Пароль") else listOf("Ключ", "Пароль")
-        sshAuth.adapter = AppTheme.spinnerAdapter(this, authItems)
-        rsshAuth.adapter = AppTheme.spinnerAdapter(this, authItems)
+        // Спиннеры входов SSH — только в раздутых блоках; остальные возьмут список при раздувании.
+        vSsh?.let { v ->
+            val a = v.findViewById<Spinner>(R.id.edit_ssh_auth)
+            a.adapter = AppTheme.spinnerAdapter(this, sshAuthItems())
+            a.setSelection(sshPos)
+            selSshAuth = a.selectedItemPosition
+        }
+        vRssh?.let { v ->
+            val a = v.findViewById<Spinner>(R.id.edit_rssh_auth)
+            a.adapter = AppTheme.spinnerAdapter(this, sshAuthItems())
+            a.setSelection(rsshPos)
+            selRsshAuth = a.selectedItemPosition
+        }
         access.setSelection(accPos)
         protocol.setSelection(protoPos)
-        sshAuth.setSelection(sshPos)
-        rsshAuth.setSelection(rsshPos)
+        selAccess = accPos
+        selProtocol = protoPos
+        if (vSsh == null) selSshAuth = sshPos
+        if (vRssh == null) selRsshAuth = rsshPos
         loading = prevLoading
         updateRsyncAuthUi()
         updateSshAuthUi()
         updateRsshAuthUi()
     }
 
+    /** Пункты списка входа SSH: в интернете ключ помечен «(рекомендуется)». */
+    private fun sshAuthItems(): List<String> {
+        val internet = netInternet.isChecked
+        return listOf(
+            getString(if (internet) R.string.edit_key_rec else R.string.key_default_name),
+            getString(R.string.common_password)
+        )
+    }
+
+    /** Положение спиннера входа SSH-обзора: из поля, если блок раздут, иначе из модели. */
+    private fun sshAuthPos(): Int = if (vSsh != null) sshAuth.selectedItemPosition.coerceAtLeast(0)
+        else if (slotModel.sshAuth == SshAuth.PASSWORD) 1 else 0
+
+    /** Положение спиннера входа rsync через SSH. */
+    private fun rsshAuthPos(): Int = if (vRssh != null) rsshAuth.selectedItemPosition.coerceAtLeast(0)
+        else if (slotModel.rsyncSshAuth == SshAuth.PASSWORD) 1 else 0
+
+    /** Положение спиннера входа rsync-демона (0 — логин, 1 — анонимно). */
+    private fun rsyncAuthPos(): Int = if (vRsyncAuth != null) rsyncAuth.selectedItemPosition.coerceAtLeast(0)
+        else if (slotModel.rsyncAuth == RsyncAuth.ANONYMOUS) 1 else 0
+
+    /** Галочка «взять логин и порт из SFTP-обзора»: из поля, если блок раздут, иначе из модели. */
+    private fun rsshLoginChecked(): Boolean = if (vRssh != null) rsyncBrowseLogin.isChecked
+        else slotModel.rsyncSshUseBrowseLogin
+
+    /** Галочка «взять ключ/пароль из SFTP-обзора». */
+    private fun rsshAuthChecked(): Boolean = if (vRssh != null) rsyncBrowseAuth.isChecked
+        else slotModel.rsyncSshUseBrowseAuth
+
+    /** Введённый порт FTP, если блок раздут; иначе — порт из состояния. */
+    private fun typedFtpPort(): Int = if (vFtpAuth != null) ftpPort.text.toString().trim().toIntOrNull() ?: 21
+        else if (state.currentAccess == 0) state.plainPort else state.securePort
+
     /** Строка-сводка спойлера «Парольная фраза ключа». */
     private fun passPhraseSummary(t: CharSequence?): String {
-        val v = t?.toString() ?: ""
-        return when {
-            v.isEmpty() -> "не задана"
-            v == PASS_MASK -> "сохранена — не меняй поле, чтобы оставить прежнюю"
-            else -> "задана — сохранится вместе с профилем"
-        }
+        val v = t?.toString()
+        return getString(
+            when (ProfileVisibility.passPhrase(v, PASS_MASK)) {
+                ProfileVisibility.Phrase.NONE -> R.string.edit_pass_none
+                ProfileVisibility.Phrase.KEPT -> R.string.edit_pass_kept
+                ProfileVisibility.Phrase.SET -> R.string.edit_pass_set
+            }
+        )
     }
 
     private fun updatePassPhraseSummaries() {
-        if (!::sshKeyPassSummary.isInitialized) return
-        sshKeyPassSummary.text = Tr.t(passPhraseSummary(sshKeyPass.text))
-        rsshKeyPassSummary.text = Tr.t(passPhraseSummary(rsshKeyPass.text))
+        if (vSsh != null) sshKeyPassSummary.text = passPhraseSummary(sshKeyPass.text)
+        if (vRssh != null) rsshKeyPassSummary.text = passPhraseSummary(rsshKeyPass.text)
     }
 
     /** SFTP-поля видны только для SFTP и только в сетевых направлениях; FTP-поля — для FTP/FTPS. */
@@ -645,92 +713,138 @@ class EditProfileActivity : ThemedActivity() {
         updateExtraUi()
     }
 
+    /**
+     * Пометка об обмене ключами SSH: что доступно на устройстве и что выбрал сервер
+     * при последнем подключении. Итог пробы приходит из фонового потока.
+     */
+    private fun updateSshKexNotes() {
+        if (vSsh == null) return
+        val browse = SshConfig.browse(profile)
+        val rsync = SshConfig.rsync(profile)
+        sshKexNote.text = kexNote(browse.host, browse.port)
+        rsshKexNote.text = kexNote(rsync.host, rsync.port)
+    }
+
+    private fun kexNote(host: String, port: Int): CharSequence {
+        // Пока идёт проба, известен только итог проб и подсказка о будущем выборе;
+        // после пробы и первого подключения показывается выбранный сервером обмен.
+        val last = SshKex.last(this, profile.id, host, port)
+        if (last == null) {
+            if (SshKex.available() == null) {
+                SshKex.probe {
+                    if (!isFinishing && !isDestroyed) updateSshKexNotes()
+                }
+            }
+            return getString(R.string.ssh_kex_unknown)
+        }
+        return when (last) {
+            SshKex.HYBRID -> getString(R.string.ssh_kex_hybrid)
+            SshKex.SNTRUP, SshKex.SNTRUP_OPENSSH -> getString(R.string.ssh_kex_sntrup, last)
+            else -> getString(R.string.ssh_kex_classic)
+        }
+    }
+
     /** Видимость полей в зависимости от направления, типа доступа, протокола и галочек SSH для rsync. */
     private fun updateExtraUi() {
         if (loading) return
         val serverVisible = selectedDir() != Direction.LOCAL
-        val sftp = currentAccess == 2
-        val sshRsync = protocol.selectedItemPosition == 1
-        val useBrowseLogin = sftp && rsyncBrowseLogin.isChecked
-        val useBrowseAuth = sftp && rsyncBrowseAuth.isChecked
-        val sameConn = useBrowseLogin && useBrowseAuth
+        val plan = ProfileVisibility.plan(
+            serverVisible = serverVisible,
+            access = state.currentAccess,
+            protocolPos = protocol.selectedItemPosition,
+            rsshLoginChecked = rsshLoginChecked(),
+            rsshAuthChecked = rsshAuthChecked()
+        )
+        val sftp = plan.sshBlock
 
-        blockFtpAuth.visibility = if (serverVisible && !sftp) View.VISIBLE else View.GONE
+        showBlock(binding.stubFtpAuth, vFtpAuth, plan.ftpAuth) { ftpAuthBlock }
         // Спойлер сертификата — только для FTPS; предупреждение о незашифрованном FTP — для FTP.
-        ftpCertSpoiler.visibility = if (serverVisible && !sftp && currentAccess == 1) View.VISIBLE else View.GONE
-        accessFtpNote.visibility = if (serverVisible && !sftp && currentAccess == 0) View.VISIBLE else View.GONE
+        vFtpAuth?.let { v ->
+            v.findViewById<View>(R.id.ftp_cert_spoiler).visibility =
+                if (plan.ftpCert) View.VISIBLE else View.GONE
+        }
+        InfoTipUi.setVisible(ftpCompat, plan.ftpCompatTip)
+        accessFtpNote.visibility = if (plan.ftpPlainNote) View.VISIBLE else View.GONE
         updateFtpCertUi()
-        blockSsh.visibility = if (serverVisible && sftp) View.VISIBLE else View.GONE
-        blockProtocol.visibility = if (serverVisible) View.VISIBLE else View.GONE
-        blockRsyncAuth.visibility = if (serverVisible && !sshRsync) View.VISIBLE else View.GONE
-        blockRsyncSsh.visibility = if (serverVisible && sshRsync) View.VISIBLE else View.GONE
+        updateFtpsTlsNote(HostSpec.bare(host.text.toString()))
+        showBlock(binding.stubSsh, vSsh, plan.sshBlock) { sshBlock }
+        blockProtocol.visibility = if (plan.protocolBlock) View.VISIBLE else View.GONE
+        showBlock(binding.stubRsyncAuth, vRsyncAuth, plan.rsyncAuthBlock) { rsyncAuthBlock }
+        showBlock(binding.stubRsyncSsh, vRssh, plan.rsshBlock) { rsshBlock }
 
-        // Галочки «взять из SFTP-обзора» имеют смысл, только когда обзор идёт по SFTP.
-        rsyncBrowseLogin.visibility = if (sftp) View.VISIBLE else View.GONE
-        rsyncBrowseAuth.visibility = if (sftp) View.VISIBLE else View.GONE
-
-        blockRsshLogin.visibility = if (!useBrowseLogin) View.VISIBLE else View.GONE
-        blockRsshAuth.visibility = if (!useBrowseAuth) View.VISIBLE else View.GONE
-        rsshHostKeySpoiler.visibility = if (!useBrowseLogin) View.VISIBLE else View.GONE
+        vRssh?.let { v ->
+            // Галочки «взять из SFTP-обзора» имеют смысл, только когда обзор идёт по SFTP.
+            InfoTipUi.setVisible(v.findViewById(R.id.rsync_browse_login), plan.browseChecks)
+            InfoTipUi.setVisible(v.findViewById(R.id.rsync_browse_auth), plan.browseChecks)
+            v.findViewById<View>(R.id.block_rssh_login).visibility = if (plan.rsshLogin) View.VISIBLE else View.GONE
+            v.findViewById<View>(R.id.block_rssh_auth).visibility = if (plan.rsshAuth) View.VISIBLE else View.GONE
+            v.findViewById<View>(R.id.rssh_hostkey_spoiler).visibility = if (plan.rsshHostKey) View.VISIBLE else View.GONE
+        }
 
         // Спойлер опытных настроек: корни путей и путь к rsync.
-        val advancedVisible = serverVisible && (sftp || sshRsync)
-        blockAdvanced.visibility = if (advancedVisible) View.VISIBLE else View.GONE
-
-        val rootVisible = serverVisible && sftp
-        labelSshRoot.visibility = if (rootVisible) View.VISIBLE else View.GONE
-        sshRootEdit.visibility = if (rootVisible) View.VISIBLE else View.GONE
-        sshRootNote.visibility = if (rootVisible) View.VISIBLE else View.GONE
-
-        val rsshRootVisible = serverVisible && sshRsync && !sameConn
-        labelRsshRoot.visibility = if (rsshRootVisible) View.VISIBLE else View.GONE
-        rsshRootEdit.visibility = if (rsshRootVisible) View.VISIBLE else View.GONE
-        rsshRootNote.visibility = if (rsshRootVisible) View.VISIBLE else View.GONE
-
-        val remoteVisible = serverVisible && sshRsync
-        labelRemoteRsync.visibility = if (remoteVisible) View.VISIBLE else View.GONE
-        rsyncRemotePath.visibility = if (remoteVisible) View.VISIBLE else View.GONE
-        rsyncPathPreview.visibility = if (remoteVisible) View.VISIBLE else View.GONE
+        showBlock(binding.stubAdvanced, vAdvanced, plan.advanced) { advancedBlock }
+        vAdvanced?.let { v ->
+            setVisible3(v, R.id.label_ssh_root, R.id.edit_ssh_root, R.id.ssh_root_note, plan.sshRoot)
+            setVisible3(v, R.id.label_rssh_root, R.id.edit_rssh_root, R.id.rssh_root_note, plan.rsshRoot)
+            setVisible3(v, R.id.label_remote_rsync, R.id.edit_rsync_remote_path, R.id.rsync_path_preview, plan.remoteRsync)
+        }
 
         updateSshAuthUi()
         updateRsshAuthUi()
         updatePassNotes()
     }
 
+    /** Видимость трёх полей блока разом: подпись, поле, примечание. */
+    private fun setVisible3(root: View, idLabel: Int, idField: Int, idNote: Int, visible: Boolean) {
+        val v = if (visible) View.VISIBLE else View.GONE
+        root.findViewById<View>(idLabel).visibility = v
+        root.findViewById<View>(idField).visibility = v
+        root.findViewById<View>(idNote).visibility = v
+    }
+
+    /**
+     * Показывает или прячет блок формы. Нераздутый блок — это его ViewStub: прячем сам
+     * ViewStub, а видимый блок раздувается (ensure).
+     */
+    private inline fun showBlock(stub: ViewStub, inflated: View?, visible: Boolean, ensure: () -> View) {
+        if (visible) {
+            ensure().visibility = View.VISIBLE
+        } else {
+            (inflated ?: stub).visibility = View.GONE
+        }
+    }
+
     /** Блок «Синхронизация по расписанию»: выбор общего расписания или своего, строки своего. */
     private fun updateScheduleUi() {
         if (!::schedOwnBlock.isInitialized) return
-        schedAfterLeader.visibility = if (isFollower()) View.VISIBLE else View.GONE
         val enabled = schedEnabledCheck.isChecked
-        schedModeGroup.visibility = if (enabled) View.VISIBLE else View.GONE
         val own = schedModeOwn.isChecked
-        schedOwnBlock.visibility = if (enabled && own) View.VISIBLE else View.GONE
-        if (isFollower() && !enabled) {
-            val after = schedAfterLeader.isChecked
-            schedNote.text = Tr.t(if (after) {
-                "Связанный профиль запускается сам после успешного выполнения ведущего. " +
-                    "По своему расписанию он не запускается."
-            } else {
-                "Связанный профиль не запускается ни после ведущего, ни по расписанию — только вручную " +
-                    "кнопкой ▶ на его карточке."
-            })
-            return
+        val ui = ProfileVisibility.scheduleUi(isFollower(), enabled, own)
+        schedAfterLeader.visibility = if (ui.afterLeader) View.VISIBLE else View.GONE
+        schedModeGroup.visibility = if (ui.modeGroup) View.VISIBLE else View.GONE
+        schedOwnBlock.visibility = if (ui.ownBlock) View.VISIBLE else View.GONE
+        when (ProfileVisibility.scheduleNote(
+            follower = isFollower(),
+            enabled = enabled,
+            own = own,
+            afterLeader = schedAfterLeader.isChecked,
+            generalEnabled = AppSettings.scheduleEnabled(this)
+        )) {
+            ProfileVisibility.SchedNote.LINKED_AFTER -> schedNote.text = getString(R.string.edit_sched_after)
+            ProfileVisibility.SchedNote.LINKED_OFF -> schedNote.text = getString(R.string.edit_sched_linked_off)
+            ProfileVisibility.SchedNote.OFF -> schedNote.text = getString(R.string.edit_sched_off)
+            ProfileVisibility.SchedNote.OWN -> schedNote.text = getString(R.string.edit_sched_own)
+            ProfileVisibility.SchedNote.GENERAL_OFF -> schedNote.text = getString(R.string.edit_sched_general_off)
+            ProfileVisibility.SchedNote.GENERAL -> schedNote.text = getString(
+                R.string.edit_sched_general,
+                Schedule.describeRow(this, ScheduleAlarm.generalRow(this))
+            )
         }
-        schedNote.text = Tr.t(when {
-            !enabled -> "Профиль не запускается по расписанию — его можно запускать только вручную " +
-                "или батчем. Отметить можно здесь или в общих настройках — тогда профиль " +
-                "будет запускаться по общему времени."
-            own -> "Своё расписание действует только для этого профиля, в том числе когда общее " +
-                "расписание выключено. Запускаются активные и настроенные профили."
-            !AppSettings.scheduleEnabled(this) ->
-                "Расписание в общих настройках выключено — профиль по расписанию запускаться не будет. " +
-                    "Включить его можно в «Настройках» приложения."
-            else -> "Профиль запускается по общему расписанию: " +
-                Schedule.describeRow(ScheduleAlarm.generalRow(this)) +
-                ". Изменить его можно в «Настройках» приложения."
-        })
         if (enabled && own) {
-            ScheduleEditorUi.build(this, schedRowsBox, schedRows) { updateScheduleUi() }
+            ScheduleEditorUi.build(this, schedRowsBox, state.schedRows) {
+                markDirty()
+                updateScheduleUi()
+            }
         } else {
             schedRowsBox.removeAllViews()
         }
@@ -739,68 +853,57 @@ class EditProfileActivity : ThemedActivity() {
     /** Напоминание под полем пароля SSH: в интернете ключ безопаснее. */
     private fun updatePassNotes() {
         val internet = netInternet.isChecked
-        val sftp = currentAccess == 2
-        sshPassNote.visibility = if (internet && sftp && sshAuth.selectedItemPosition == 1) View.VISIBLE else View.GONE
-        val rsshPassUsed = rsshAuth.selectedItemPosition == 1 && !(sftp && rsyncBrowseAuth.isChecked)
-        rsshPassNote.visibility = if (internet && rsshPassUsed) View.VISIBLE else View.GONE
+        val access = state.currentAccess
+        if (vSsh != null) {
+            sshPassNote.visibility =
+                if (ProfileVisibility.sshPassNote(internet, access, sshAuthPos())) View.VISIBLE else View.GONE
+        }
+        if (vRssh != null) {
+            val passNote = ProfileVisibility.rsshPassNote(internet, access, rsshAuthPos(), rsshAuthChecked())
+            rsshPassNote.visibility = if (passNote) View.VISIBLE else View.GONE
+        }
     }
 
     private fun updateRsshAuthUi() {
-        val byKey = rsshAuth.selectedItemPosition == 0
+        if (vRssh == null) return
+        val byKey = ProfileVisibility.byKey(rsshAuthPos())
         blockRsshKey.visibility = if (byKey) View.VISIBLE else View.GONE
         blockRsshPass.visibility = if (byKey) View.GONE else View.VISIBLE
         updatePassNotes()
     }
 
     private fun updateRsshKeyLabel() {
-        val key = if (selectedRsshKeyId.isEmpty()) null else SshKeys.get(this, selectedRsshKeyId)
-        rsshKeyView.text = Tr.t(when {
-            key != null -> key.name + " (" + key.type + ")"
-            selectedRsshKeyId.isNotEmpty() -> "Ключ не найден — выбери другой"
-            else -> "Ключ не выбран"
-        })
+        if (vRssh == null) return
+        val key = if (state.selectedRsshKeyId.isEmpty()) null else SshKeys.get(this, state.selectedRsshKeyId)
+        rsshKeyView.text = if (key != null) key.name + " (" + key.type + ")"
+        else getString(if (state.selectedRsshKeyId.isNotEmpty()) R.string.edit_key_not_found else R.string.profile_ssh_key_none)
     }
 
     private fun updateRsshHostKeyUi() {
-        val h = host.text.toString().trim()
+        if (vRssh == null) return
+        val h = HostSpec.bare(host.text.toString())
         if (h.isEmpty()) {
-            rsshHostKeyState.text = Tr.t("Сначала укажи адрес сервера")
-            rsshHostKeySummary.text = Tr.t("Сначала укажи адрес сервера")
+            rsshHostKeyState.text = getString(R.string.edit_host_empty)
+            rsshHostKeySummary.text = getString(R.string.edit_host_empty)
             rsshHostKeyReset.visibility = View.GONE
             return
         }
         val port = rsshPort.text.toString().trim().toIntOrNull() ?: 22
         val known = SshKnownHosts.get(this, h, port)
         if (known == null) {
-            rsshHostKeyState.text = Tr.t("ещё не проверялся — отпечаток спросят при первом подключении")
+            rsshHostKeyState.text = getString(R.string.edit_host_unchecked)
             rsshHostKeyReset.visibility = View.GONE
         } else {
-            rsshHostKeyState.text = Tr.t("доверен: " + known.fingerprint + " (" + known.type + ")")
+            rsshHostKeyState.text = getString(R.string.edit_host_trusted, known.fingerprint, known.type)
             rsshHostKeyReset.visibility = View.VISIBLE
         }
         rsshHostKeySummary.text = rsshHostKeyState.text
     }
 
-    private fun confirmResetRsshHostKey() {
-        val h = host.text.toString().trim()
-        if (h.isEmpty()) return
-        val port = rsshPort.text.toString().trim().toIntOrNull() ?: 22
-        ThemedDialog.Builder(this)
-            .setTitle("Сбросить доверие?")
-            .setMessage("Забыть ключ сервера $h:$port? При следующем подключении отпечаток спросят заново.")
-            .setPositiveButton("Сбросить") { _, _ ->
-                SshKnownHosts.forget(this, h, port)
-                updateRsshHostKeyUi()
-                updateHostKeyUi()
-                Toast.makeText(this, Tr.t("Доверие сброшено"), Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton("Отмена", null)
-            .show()
-    }
-
     /** Вход в rsync-демон: анонимно — логин неактивен и не отправляется, пароль не нужен. */
     private fun updateRsyncAuthUi() {
-        val anon = rsyncAuth.selectedItemPosition == 1
+        if (vRsyncAuth == null) return
+        val anon = ProfileVisibility.rsyncAnonymous(rsyncAuthPos())
         rsyncUser.isEnabled = !anon
         rsyncUser.alpha = if (anon) 0.4f else 1f
         blockRsyncPass.visibility = if (anon) View.GONE else View.VISIBLE
@@ -808,36 +911,37 @@ class EditProfileActivity : ThemedActivity() {
     }
 
     private fun updateSshAuthUi() {
-        val byKey = sshAuth.selectedItemPosition == 0
+        if (vSsh == null) return
+        val byKey = ProfileVisibility.byKey(sshAuthPos())
         blockSshKey.visibility = if (byKey) View.VISIBLE else View.GONE
         blockSshPass.visibility = if (byKey) View.GONE else View.VISIBLE
-        if (::sshPassNote.isInitialized) updatePassNotes()
+        updatePassNotes()
+        updateSshKexNotes()
     }
 
     private fun updateKeyLabel() {
-        val key = if (selectedSshKeyId.isEmpty()) null else SshKeys.get(this, selectedSshKeyId)
-        sshKeyView.text = Tr.t(when {
-            key != null -> key.name + " (" + key.type + ")"
-            selectedSshKeyId.isNotEmpty() -> "Ключ не найден — выбери другой"
-            else -> "Ключ не выбран"
-        })
+        if (vSsh == null) return
+        val key = if (state.selectedSshKeyId.isEmpty()) null else SshKeys.get(this, state.selectedSshKeyId)
+        sshKeyView.text = if (key != null) key.name + " (" + key.type + ")"
+        else getString(if (state.selectedSshKeyId.isNotEmpty()) R.string.edit_key_not_found else R.string.profile_ssh_key_none)
     }
 
     private fun updateHostKeyUi() {
-        val h = host.text.toString().trim()
+        if (vSsh == null) return
+        val h = HostSpec.bare(host.text.toString())
         if (h.isEmpty()) {
-            sshHostKeyState.text = Tr.t("Сначала укажи адрес сервера")
-            sshHostKeySummary.text = Tr.t("Сначала укажи адрес сервера")
+            sshHostKeyState.text = getString(R.string.edit_host_empty)
+            sshHostKeySummary.text = getString(R.string.edit_host_empty)
             sshHostKeyReset.visibility = View.GONE
             return
         }
         val port = sshPort.text.toString().trim().toIntOrNull() ?: 22
         val known = SshKnownHosts.get(this, h, port)
         if (known == null) {
-            sshHostKeyState.text = Tr.t("ещё не проверялся — отпечаток спросят при первом подключении")
+            sshHostKeyState.text = getString(R.string.edit_host_unchecked)
             sshHostKeyReset.visibility = View.GONE
         } else {
-            sshHostKeyState.text = Tr.t("доверен: " + known.fingerprint + " (" + known.type + ")")
+            sshHostKeyState.text = getString(R.string.edit_host_trusted, known.fingerprint, known.type)
             sshHostKeyReset.visibility = View.VISIBLE
         }
         sshHostKeySummary.text = sshHostKeyState.text
@@ -845,331 +949,175 @@ class EditProfileActivity : ThemedActivity() {
 
     /** Спойлер «Сертификат сервера (FTPS)»: состояние доверия и сброс. */
     private fun updateFtpCertUi() {
-        if (!::ftpCertState.isInitialized) return
-        val h = host.text.toString().trim()
+        if (vFtpAuth == null) return
+        val h = HostSpec.bare(host.text.toString())
         if (h.isEmpty()) {
-            ftpCertState.text = Tr.t("Сначала укажи адрес сервера")
-            ftpCertSummary.text = Tr.t("Сначала укажи адрес сервера")
+            ftpCertState.text = getString(R.string.edit_host_empty)
+            ftpCertSummary.text = getString(R.string.edit_host_empty)
             ftpCertReset.visibility = View.GONE
             return
         }
-        if (currentFtpFingerprint.isEmpty()) {
-            ftpCertState.text = Tr.t("ещё не проверялся — отпечаток спросят при первом подключении")
+        if (state.currentFtpFingerprint.isEmpty()) {
+            ftpCertState.text = getString(R.string.edit_host_unchecked)
             ftpCertReset.visibility = View.GONE
         } else {
-            ftpCertState.text = Tr.t("доверен: " + currentFtpFingerprint)
+            ftpCertState.text = getString(R.string.edit_cert_trusted, state.currentFtpFingerprint)
             ftpCertReset.visibility = View.VISIBLE
         }
         ftpCertSummary.text = ftpCertState.text
+        updateFtpsTlsNote(h)
     }
 
-    private fun confirmResetFtpCert() {
-        val h = host.text.toString().trim()
-        if (h.isEmpty()) return
-        ThemedDialog.Builder(this)
-            .setTitle("Сбросить доверие?")
-            .setMessage("Забыть сертификат сервера $h? При следующем подключении отпечаток спросят заново.")
-            .setPositiveButton("Сбросить") { _, _ ->
-                currentFtpFingerprint = ""
-                updateFtpCertUi()
-                Toast.makeText(this, Tr.t("Доверие сброшено — сохрани профиль"), Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton("Отмена", null)
-            .show()
+    /**
+     * Строка о версии TLS последнего подключения к FTPS-серверу — под выбором типа доступа:
+     * зелёная для TLS 1.2/1.3 и предупреждение цветом для устаревших TLS 1.0/1.1.
+     * Показывается только для FTPS и только после первого подключения. Если галочка
+     * «Режим совместимости» не совпадает с версией прошлого подключения (например, её
+     * выключили после TLS 1.0), строка скрыта до нового успешного подключения: она
+     * больше не описывает то, что предложит Rxsync.
+     */
+    private fun updateFtpsTlsNote(hostValue: String) {
+        if (!::ftpTlsNote.isInitialized) return
+        if (state.currentAccess != 1 || hostValue.isEmpty()) {
+            ftpTlsNote.visibility = View.GONE
+            return
+        }
+        val typed = typedFtpPort()
+        val port = if (state.currentAccess == 1) typed else state.securePort
+        val protocol = if (hostValue.isEmpty() || port <= 0) null
+            else FtpTls.last(this, profile.id, hostValue, port)
+        if (protocol.isNullOrEmpty()) {
+            ftpTlsNote.visibility = View.GONE
+            return
+        }
+        val legacy = FtpTls.isLegacy(protocol)
+        val compat = ::ftpCompat.isInitialized && ftpCompat.isChecked
+        if (legacy != compat) {
+            ftpTlsNote.visibility = View.GONE
+            return
+        }
+        val pal = AppTheme.palette()
+        val version = FtpTls.shortVersion(protocol)
+        ftpTlsNote.text = when {
+            legacy -> getString(R.string.ftp_tls_legacy, version)
+            version == "1.3" -> getString(R.string.ftp_tls_note13)
+            else -> getString(R.string.ftp_tls_note, version)
+        }
+        // Устаревшие версии — предупреждение цветом, современные — зелёным.
+        ftpTlsNote.setTextColor(if (legacy) pal.warn else pal.ok)
+        ftpTlsNote.visibility = View.VISIBLE
     }
 
+    // ---------- Доверие серверу: сброс подтверждения ----------
+
+    /** Сброс доверия к ключу сервера обзора SFTP. */
     private fun confirmResetHostKey() {
-        val h = host.text.toString().trim()
+        val h = HostSpec.bare(host.text.toString())
         if (h.isEmpty()) return
-        val port = sshPort.text.toString().trim().toIntOrNull() ?: 22
+        val port = if (vSsh != null) sshPort.text.toString().trim().toIntOrNull() ?: 22 else slotModel.sshPort
         ThemedDialog.Builder(this)
-            .setTitle("Сбросить доверие?")
-            .setMessage("Забыть ключ сервера $h:$port? При следующем подключении отпечаток спросят заново.")
-            .setPositiveButton("Сбросить") { _, _ ->
+            .setTitle(R.string.edit_reset_trust_title)
+            .setMessage(getString(R.string.edit_reset_host_msg, h, port))
+            .setPositiveButton(R.string.common_reset) { _, _ ->
                 SshKnownHosts.forget(this, h, port)
                 updateHostKeyUi()
-                Toast.makeText(this, Tr.t("Доверие сброшено"), Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.edit_trust_reset), Toast.LENGTH_SHORT).show()
             }
-            .setNegativeButton("Отмена", null)
+            .setNegativeButton(R.string.common_cancel, null)
             .show()
     }
 
-    // ---------- ключи SSH ----------
-
-    private fun showSshKeyDialog(rsync: Boolean) {
-        val keys = SshKeys.all(this)
-        val labels = ArrayList<String>()
-        for (k in keys) labels.add(k.name + " (" + k.type + ", " + k.fingerprint.take(20) + "…)")
-        val idxImport = labels.size
-        labels.add("Импортировать ключ из файла…")
-        val idxCreate = labels.size
-        labels.add("Создать новый ключ (Ed25519)")
-        val currentId = if (rsync) selectedRsshKeyId else selectedSshKeyId
-        val selected = SshKeys.get(this, currentId)
-        val idxDelete = labels.size
-        if (selected != null) labels.add("Удалить ключ «" + selected.name + "»")
+    /** Сброс доверия к ключу сервера rsync через SSH. */
+    private fun confirmResetRsshHostKey() {
+        val h = HostSpec.bare(host.text.toString())
+        if (h.isEmpty()) return
+        val port = if (vRssh != null) rsshPort.text.toString().trim().toIntOrNull() ?: 22 else slotModel.rsyncSshPort
         ThemedDialog.Builder(this)
-            .setTitle("Ключ SSH")
-            .setItems(labels.toTypedArray()) { _, which ->
-                when {
-                    which < keys.size -> {
-                        val id = keys[which].id
-                        val passField = if (rsync) rsshKeyPass else sshKeyPass
-                        if (rsync) {
-                            selectedRsshKeyId = id
-                            updateRsshKeyLabel()
-                        } else {
-                            selectedSshKeyId = id
-                            updateKeyLabel()
-                        }
-                        if (Secrets.hasKeyPassphrase(this, id)) {
-                            passField.setText(PASS_MASK)
-                            passField.hint = Tr.t("Парольная фраза сохранена")
-                        } else {
-                            passField.setText("")
-                            passField.hint = null
-                        }
-                    }
-                    which == idxImport -> {
-                        keyTargetRsync = rsync
-                        startKeyImport()
-                    }
-                    which == idxCreate -> {
-                        keyTargetRsync = rsync
-                        showCreateKeyDialog()
-                    }
-                    which == idxDelete -> if (selected != null) confirmDeleteKey(selected)
-                }
+            .setTitle(R.string.edit_reset_trust_title)
+            .setMessage(getString(R.string.edit_reset_host_msg, h, port))
+            .setPositiveButton(R.string.common_reset) { _, _ ->
+                SshKnownHosts.forget(this, h, port)
+                updateRsshHostKeyUi()
+                updateHostKeyUi()
+                Toast.makeText(this, getString(R.string.edit_trust_reset), Toast.LENGTH_SHORT).show()
             }
+            .setNegativeButton(R.string.common_cancel, null)
+            .show()
+    }
+
+    /** Сброс доверия к сертификату сервера FTPS. */
+    private fun confirmResetFtpCert() {
+        val h = HostSpec.bare(host.text.toString())
+        if (h.isEmpty()) return
+        ThemedDialog.Builder(this)
+            .setTitle(R.string.edit_reset_trust_title)
+            .setMessage(getString(R.string.edit_reset_cert_msg, h))
+            .setPositiveButton(R.string.common_reset) { _, _ ->
+                state.currentFtpFingerprint = ""
+                updateFtpCertUi()
+                markDirty()
+                Toast.makeText(this, getString(R.string.edit_trust_reset_ftp), Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(R.string.common_cancel, null)
             .show()
     }
 
     /** Ставит выбранный ключ в то подключение, для которого открывали список/импорт/создание. */
-    private fun applyPickedKey(key: SshKey) {
-        if (keyTargetRsync) {
-            selectedRsshKeyId = key.id
+    private fun applyPickedKey(rsync: Boolean, key: SshKey) {
+        markDirty()
+        if (rsync) {
+            state.selectedRsshKeyId = key.id
             updateRsshKeyLabel()
-            if (Secrets.hasKeyPassphrase(this, key.id)) {
+            if (vRssh != null && Secrets.hasKeyPassphrase(this, key.id)) {
                 rsshKeyPass.setText(PASS_MASK)
-                rsshKeyPass.hint = Tr.t("Парольная фраза сохранена")
+                rsshKeyPass.hint = getString(R.string.edit_passphrase_saved)
+                expandSpoiler(rsshKeyPassHeader, rsshKeyPassBody)
             }
         } else {
-            selectedSshKeyId = key.id
+            state.selectedSshKeyId = key.id
             updateKeyLabel()
-            if (Secrets.hasKeyPassphrase(this, key.id)) {
+            if (vSsh != null && Secrets.hasKeyPassphrase(this, key.id)) {
                 sshKeyPass.setText(PASS_MASK)
-                sshKeyPass.hint = Tr.t("Парольная фраза сохранена")
+                sshKeyPass.hint = getString(R.string.edit_passphrase_saved)
+                expandSpoiler(sshKeyPassHeader, sshKeyPassBody)
             }
         }
     }
 
-    private fun startKeyImport() {
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
-            .addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("*/*")
-        try {
-            startActivityForResult(intent, REQ_KEY_IMPORT)
-        } catch (e: Exception) {
-            Toast.makeText(this, Tr.t("Не удалось открыть выбор файла"), Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun showCreateKeyDialog() {
-        val input = EditText(this)
-        input.setSingleLine(true)
-        input.hint = Tr.t("Название ключа")
-        val n = SshKeys.all(this).size + 1
-        input.setText(Tr.t("Ключ $n"))
-        val pad = (20 * resources.displayMetrics.density).toInt()
-        val box = android.widget.FrameLayout(this)
-        box.setPadding(pad, pad / 2, pad, 0)
-        box.addView(input)
-        ThemedDialog.Builder(this)
-            .setTitle("Новый ключ Ed25519")
-            .setView(box)
-            .setPositiveButton("Создать") { _, _ ->
-                val name = input.text.toString().trim().ifEmpty { Tr.t("Ключ $n") }
-                try {
-                    val key = SshKeys.generate(this, name)
-                    applyPickedKey(key)
-                    showPublicKeyDialog(key)
-                } catch (e: Exception) {
-                    Toast.makeText(this, Tr.t("Не удалось создать ключ: " + (e.message ?: "")), Toast.LENGTH_LONG).show()
-                }
-            }
-            .setNegativeButton("Отмена", null)
-            .show()
-    }
-
-    private fun showPublicKeyDialog(key: SshKey) {
-        ThemedDialog.Builder(this)
-            .setTitle("Ключ создан")
-            .setMessage(Tr.t("Публичный ключ — добавь его на сервер (например, в ~/.ssh/authorized_keys):\n\n") + key.publicKey)
-            .setPositiveButton("Копировать") { _, _ ->
-                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("SSH public key", key.publicKey))
-                Toast.makeText(this, Tr.t("Публичный ключ скопирован"), Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton("Готово", null)
-            .show()
-    }
-
-    private fun confirmDeleteKey(key: SshKey) {
-        val usedBy = ProfileStore.all().filter { it.sshKeyId == key.id || it.rsyncSshKeyId == key.id }
-        if (usedBy.isNotEmpty()) {
-            val names = usedBy.joinToString(", ") { it.name.ifBlank { "(без имени)" } }
-            ThemedDialog.Builder(this)
-                .setTitle("Ключ используется")
-                .setMessage("Ключ «${key.name}» используется профилями: $names. Сначала выбери в них другой ключ или отключи SSH — удалить ключ нельзя.")
-                .setPositiveButton("Понятно", null)
-                .show()
-            return
-        }
-        ThemedDialog.Builder(this)
-            .setTitle("Удалить ключ?")
-            .setMessage("Ключ «${key.name}» и его парольная фраза будут удалены. Отменить это нельзя.")
-            .setPositiveButton("Удалить") { _, _ ->
-                SshKeys.remove(this, key.id)
-                if (selectedSshKeyId == key.id) selectedSshKeyId = ""
-                if (selectedRsshKeyId == key.id) selectedRsshKeyId = ""
-                updateKeyLabel()
-                updateRsshKeyLabel()
-                Toast.makeText(this, Tr.t("Ключ удалён"), Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton("Отмена", null)
-            .show()
-    }
-
-    private fun importKeyFromUri(uri: Uri, passphrase: CharArray?) {
-        Thread {
-            var err: String? = null
-            var needPass = false
-            var key: SshKey? = null
-            try {
-                val bytes = contentResolver.openInputStream(uri)?.use { input ->
-                    val out = java.io.ByteArrayOutputStream()
-                    val buf = ByteArray(4096)
-                    var total = 0
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n <= 0) break
-                        total += n
-                        if (total > MAX_KEY_FILE) throw SshKeyException("Файл ключа слишком большой")
-                        out.write(buf, 0, n)
-                    }
-                    out.toByteArray()
-                } ?: throw SshKeyException("Не удалось открыть файл")
-                val text = String(bytes, Charsets.UTF_8)
-                val name = uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { null } ?: "Ключ"
-                key = SshKeys.importKey(this, name, text, passphrase)
-            } catch (e: SshKeyException) {
-                err = e.message
-                if (passphrase == null && e.message == "Ключ защищён парольной фразой") needPass = true
-            } catch (e: Exception) {
-                err = "Не удалось прочитать файл ключа"
-            }
-            runOnUiThread {
-                if (isFinishing) return@runOnUiThread
-                val k = key
-                if (k != null) {
-                    applyPickedKey(k)
-                    Toast.makeText(this, Tr.t("Ключ добавлен: " + k.name), Toast.LENGTH_SHORT).show()
-                    return@runOnUiThread
-                }
-                if (needPass) askKeyPassphrase(uri) else showKeyError(err ?: "Не удалось импортировать ключ")
-            }
-        }.start()
-    }
-
-    private fun askKeyPassphrase(uri: Uri) {
-        val input = EditText(this)
-        input.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-        input.setSingleLine(true)
-        input.hint = Tr.t("Парольная фраза ключа")
-        val pad = (20 * resources.displayMetrics.density).toInt()
-        val box = android.widget.FrameLayout(this)
-        box.setPadding(pad, pad / 2, pad, 0)
-        box.addView(input)
-        ThemedDialog.Builder(this)
-            .setTitle("Ключ защищён парольной фразой")
-            .setMessage("Введи парольную фразу ключа. Она сохранится в зашифрованном виде на этом устройстве.")
-            .setView(box)
-            .setPositiveButton("Далее") { _, _ ->
-                val chars = input.text.toString().toCharArray()
-                importKeyFromUri(uri, chars)
-            }
-            .setNegativeButton("Отмена", null)
-            .show()
-    }
-
-    private fun showKeyError(msg: String) {
-        ThemedDialog.Builder(this)
-            .setTitle("Ключ не импортирован")
-            .setMessage(msg)
-            .setPositiveButton("Понятно", null)
-            .show()
+    /** Ключ удалён: убираем его из выбранных и обновляем подписи. */
+    private fun onKeyDeleted(key: SshKey) {
+        if (state.selectedSshKeyId == key.id) state.selectedSshKeyId = ""
+        if (state.selectedRsshKeyId == key.id) state.selectedRsshKeyId = ""
+        updateKeyLabel()
+        updateRsshKeyLabel()
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQ_KEY_IMPORT && resultCode == RESULT_OK) {
+        if (requestCode == SshKeySection.REQ_KEY_IMPORT && resultCode == RESULT_OK) {
             val uri = data?.data ?: return
-            importKeyFromUri(uri, null)
+            keySection.onFileChosen(uri)
         }
     }
 
-    override fun onBackPressed() {
-        closeWithCheck()
+    /** Правка формы: поля, переключатели и расписание помечают форму изменённой. */
+    private fun markDirty() {
+        if (initialized && !loading) state.dirty = true
     }
 
-    /** Что в форме изменилось с последнего сохранения (для вопроса при закрытии). */
-    private fun snapshot(): String = buildString {
-        append(selectedDir()).append('|')
-        append(netLan.isChecked).append('|')
-        append(name.text).append('|')
-        append(encryptCheck.isChecked).append('|')
-        append(deletePlain.isChecked).append('|')
-        append(encPass.text).append('|')
-        append(host.text).append('|')
-        append(currentAccess).append('|')
-        append(plainPort).append('|').append(securePort).append('|')
-        append(ftpPort.text).append('|')
-        append(ftpUser.text).append('|')
-        append(ftpPass.text).append('|')
-        append(source.text).append('|')
-        append(destination.text).append('|')
-        append(protocol.selectedItemPosition).append('|')
-        append(rsyncPort.text).append('|')
-        append(rsyncAuth.selectedItemPosition).append('|')
-        append(rsyncUser.text).append('|')
-        append(rsyncPass.text).append('|')
-        append(rsyncBrowseLogin.isChecked).append('|')
-        append(rsyncBrowseAuth.isChecked).append('|')
-        append(sshRootEdit.text).append('|')
-        append(rsshRootEdit.text).append('|')
-        append(rsyncRemotePath.text).append('|')
-        append(rsshPort.text).append('|')
-        append(rsshUser.text).append('|')
-        append(rsshAuth.selectedItemPosition).append('|')
-        append(selectedRsshKeyId).append('|')
-        append(rsshKeyPass.text).append('|')
-        append(rsshPass.text).append('|')
-        append(currentAccess).append('|')
-        append(currentFtpFingerprint).append('|')
-        append(sshPort.text).append('|')
-        append(sshUser.text).append('|')
-        append(sshAuth.selectedItemPosition).append('|')
-        append(selectedSshKeyId).append('|')
-        append(sshKeyPass.text).append('|')
-        append(sshPass.text).append('|')
-        append(optionsView.text).append('|')
-        append(schedEnabledCheck.isChecked).append('|')
-        append(schedAfterLeader.isChecked).append('|')
-        append(schedModeOwn.isChecked).append('|')
-        append(Schedule.format(schedRows))
+    /**
+     * Пишет текст в поле самой формой (не пользователем): на время записи слушатели
+     * не считают это правкой. Одинаковый текст не переписывается.
+     */
+    private fun setTextQuiet(field: EditText, text: CharSequence) {
+        if (field.text.toString() == text.toString()) return
+        val prev = loading
+        loading = true
+        field.setText(text)
+        loading = prev
     }
 
-    private fun hasChanges(): Boolean = initialized && snapshot() != savedSnapshot
+    private fun hasChanges(): Boolean = initialized && state.dirty
 
     /** Крестик и «Назад»: если были правки — спросить, сохранить ли. */
     private fun closeWithCheck() {
@@ -1178,10 +1126,10 @@ class EditProfileActivity : ThemedActivity() {
             return
         }
         ThemedDialog.Builder(this)
-            .setMessage("В профиле есть изменения, сохранить?")
-            .setPositiveButton("Сохранить") { _, _ -> save() }
-            .setNegativeButton("Не сохранять") { _, _ -> finish() }
-            .setNeutralButton("Отмена", null)
+            .setMessage(R.string.edit_changes_msg)
+            .setPositiveButton(R.string.common_save) { _, _ -> save() }
+            .setNegativeButton(R.string.edit_dont_save) { _, _ -> finish() }
+            .setNeutralButton(R.string.common_cancel, null)
             .show()
     }
 
@@ -1194,17 +1142,17 @@ class EditProfileActivity : ThemedActivity() {
         blockHost.visibility = if (serverVisible) View.VISIBLE else View.GONE
         blockAccess.visibility = if (serverVisible) View.VISIBLE else View.GONE
         // Для «С сервера на устройство» источник — на сервере; для остальных — на устройстве.
-        labelDest.text = Tr.t(if (fromServer || local) "Назначение (папка на устройстве)" else "Назначение (папка на сервере)")
-        labelSource.text = Tr.t(when {
-            isFollower() -> "Источник — назначение связанной задачи (не изменяется)"
-            fromServer -> "Источники (папки на сервере)"
-            else -> "Источники (папки на устройстве)"
+        labelDest.text = getString(if (fromServer || local) R.string.edit_dest_device else R.string.edit_dest_server)
+        labelSource.text = getString(when {
+            isFollower() -> R.string.edit_source_follower
+            fromServer -> R.string.edit_source_server
+            else -> R.string.edit_source_device
         })
         // У связанного профиля источник — назначение ведущего: показать и не давать менять.
         source.isEnabled = !isFollower()
         source.alpha = if (isFollower()) 0.55f else 1f
-        findViewById<View>(R.id.browse_source).visibility = if (isFollower()) View.GONE else View.VISIBLE
-        if (isFollower()) source.setText(leaderDestination())
+        binding.browseSource.visibility = if (isFollower()) View.GONE else View.VISIBLE
+        if (isFollower()) setTextQuiet(source, leaderDestination())
         updateLinkedUi()
         updateAccessUi()
         updateSearchNet()
@@ -1221,9 +1169,9 @@ class EditProfileActivity : ThemedActivity() {
         if (!::createLinked.isInitialized) return
         if (isFollower()) {
             val leader = Links.leaderOf(profile)
-            val leaderName = leader?.name?.ifBlank { Tr.t("(без имени)") } ?: Tr.t("(связанный профиль удалён)")
+            val leaderName = leader?.name?.ifBlank { getString(R.string.ssh_no_name) } ?: getString(R.string.link_deleted)
             linkNamePrefix.visibility = View.VISIBLE
-            linkNamePrefix.text = "🔗 $leaderName —"
+            linkNamePrefix.text = getString(R.string.edit_link_prefix, leaderName)
             createLinked.visibility = View.GONE
         } else {
             linkNamePrefix.visibility = View.GONE
@@ -1236,11 +1184,8 @@ class EditProfileActivity : ThemedActivity() {
     }
 
     /** Доступно ли шифрование: у связанного и у одиночного профиля; не для «С сервера». */
-    private fun encryptAllowed(): Boolean {
-        if (isFollower()) return true
-        if (Links.followerOf(profile.id) != null) return false
-        return selectedDir() != Direction.FROM_SERVER
-    }
+    private fun encryptAllowed(): Boolean =
+        ProfileForm.encryptAllowed(isFollower(), Links.followerOf(profile.id) != null, selectedDir())
 
     /** Показ блока шифрования: галка, пароль (только при включённой галке), удаление открытой копии. */
     private fun updateEncryptUi() {
@@ -1262,23 +1207,14 @@ class EditProfileActivity : ThemedActivity() {
      */
     private fun confirmDeletePlain() {
         ThemedDialog.Builder(this)
-            .setTitle("Удалять незашифрованные данные?")
-            .setMessage(
-                "Незашифрованные данные на устройстве будут удаляться после успешной " +
-                    "зашифрованной отправки.\n\n" +
-                    "Из-за этого синхронизация ведущего профиля перестанет быть инкрементной: " +
-                    "при каждом запуске он будет заново забирать всё из источника на устройство — " +
-                    "сверять ему будет не с чем. Связанный профиль шифрует и отправляет только " +
-                    "новые и изменившиеся файлы (сверка по индексу архива на назначении), но если " +
-                    "индекс потерян или не подошёл пароль, архив придётся закачать полностью.\n\n" +
-                    "Удаление файлов на Android не гарантирует их физического затирания: данные " +
-                    "могут остаться в кэшах, корзине и на флеш-памяти."
-            )
-            .setNegativeButton("Отмена") { _, _ ->
+            .setTitle(R.string.edit_delete_plain_title)
+            .setMessage(R.string.edit_delete_plain_msg)
+            .setNegativeButton(R.string.common_cancel) { _, _ ->
                 deletePlain.isChecked = false
             }
-            .setPositiveButton("Понятно") { _, _ ->
+            .setPositiveButton(R.string.browser_got_it) { _, _ ->
                 updateEncryptUi()
+                markDirty()
             }
             .setOnCancelListener {
                 deletePlain.isChecked = false
@@ -1290,11 +1226,12 @@ class EditProfileActivity : ThemedActivity() {
     private fun createLinkedProfile() {
         persist()
         var n = 1
+        val transitBase = getString(R.string.main_transit_base)
         val names = ProfileStore.all().map { it.name }.toHashSet()
-        while (names.contains("Транзит $n")) n++
+        while (names.contains("$transitBase $n")) n++
         val follower = Profile(
             id = ProfileStore.newId(),
-            name = "Транзит $n",
+            name = "$transitBase $n",
             linkLeaderId = profile.id,
             runAfterLeader = true,
             direction = Direction.TO_SERVER,
@@ -1305,7 +1242,7 @@ class EditProfileActivity : ThemedActivity() {
         follower.optionsSet = false
         ProfileStore.insertAfterLeader(profile.id, follower)
         ScheduleAlarm.reload(this)
-        Toast.makeText(this, Tr.t("Связанный профиль создан"), Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.edit_linked_created), Toast.LENGTH_SHORT).show()
         startActivity(
             Intent(this, EditProfileActivity::class.java)
                 .putExtra(EditProfileActivity.EXTRA_ID, follower.id)
@@ -1316,17 +1253,20 @@ class EditProfileActivity : ThemedActivity() {
     private fun showMenu() {
         val items = ArrayList<String>()
         // Архив мог остаться и при выключенном шифровании — пункт зависит только от путей профиля.
-        if (RestoreRunner.candidates(profile).isNotEmpty()) items.add("Восстановить из архива…")
-        items.add(if (profile.active) "Деактивировать профиль" else "Активировать профиль")
-        items.add("Сбросить все неактивные настройки (сохраняет настройки только на текущем экране)")
-        items.add("Удалить профиль")
+        if (RestoreRunner.candidates(profile).isNotEmpty()) items.add(getString(R.string.menu_restore))
+        val itemToggle = getString(if (profile.active) R.string.menu_deactivate else R.string.menu_activate)
+        items.add(itemToggle)
+        val itemResetInactive = getString(R.string.edit_menu_reset_inactive)
+        items.add(itemResetInactive)
+        val itemDelete = getString(R.string.menu_delete)
+        items.add(itemDelete)
         ThemedDialog.Builder(this)
             .setItems(items.toTypedArray()) { _, which ->
                 when (items[which]) {
-                    "Восстановить из архива…" -> openRestore()
-                    "Деактивировать профиль", "Активировать профиль" -> toggleActive()
-                    "Сбросить все неактивные настройки (сохраняет настройки только на текущем экране)" -> confirmResetInactive()
-                    "Удалить профиль" -> confirmDeleteProfile()
+                    getString(R.string.menu_restore) -> openRestore()
+                    itemToggle -> toggleActive()
+                    itemResetInactive -> confirmResetInactive()
+                    itemDelete -> confirmDeleteProfile()
                 }
             }
             .show()
@@ -1344,18 +1284,18 @@ class EditProfileActivity : ThemedActivity() {
         val follower = Links.followerOf(profile.id)
         if (follower != null) {
             ThemedDialog.Builder(this)
-                .setTitle("Удалить профиль?")
-                .setMessage("У профиля «${Links.title(profile)}» есть связанный профиль. Можно удалить только основной — связанный останется и станет обычным, — или удалить оба.")
-                .setNegativeButton("Отмена", null)
-                .setNeutralButton("Отвязать связанный") { _, _ -> doDeleteProfile(follower, false) }
-                .setPositiveButton("Удалить оба") { _, _ -> doDeleteProfile(follower, true) }
+                .setTitle(R.string.main_delete_title)
+                .setMessage(getString(R.string.edit_delete_msg_linked, Links.title(profile)))
+                .setNegativeButton(R.string.common_cancel, null)
+                .setNeutralButton(R.string.main_delete_unlink) { _, _ -> doDeleteProfile(follower, false) }
+                .setPositiveButton(R.string.main_delete_both) { _, _ -> doDeleteProfile(follower, true) }
                 .show()
             return
         }
         ThemedDialog.Builder(this)
-            .setMessage("Удалить профиль «${profile.name}»? Пароли тоже будут удалены.")
-            .setNegativeButton("Отмена", null)
-            .setPositiveButton("Удалить") { _, _ -> doDeleteProfile(null, false) }
+            .setMessage(getString(R.string.edit_delete_msg, profile.name))
+            .setNegativeButton(R.string.common_cancel, null)
+            .setPositiveButton(R.string.main_delete) { _, _ -> doDeleteProfile(null, false) }
             .show()
     }
 
@@ -1380,72 +1320,57 @@ class EditProfileActivity : ThemedActivity() {
 
     /** Понятное название слота для пояснений в диалогах. */
     private fun slotLabel(key: String): String {
-        if (key == Profile.SLOT_LOCAL) return "Только на устройстве"
+        if (key == Profile.SLOT_LOCAL) return getString(R.string.edit_dir_local)
         val dir = when (key.substringBefore('/')) {
-            Direction.FROM_SERVER -> "С сервера на устройство"
-            else -> "С устройства на сервер"
+            Direction.FROM_SERVER -> getString(R.string.edit_dir_from_server)
+            else -> getString(R.string.edit_dir_to_server)
         }
         val net = when (key.substringAfter('/', "")) {
-            Network.INTERNET -> "Интернет"
-            else -> "Локальная сеть (LAN)"
+            Network.INTERNET -> getString(R.string.profile_net_internet)
+            else -> getString(R.string.profile_net_lan)
         }
         return "$dir · $net"
     }
 
-    /** Какие ещё экраны (направления/сети) имеют сохранённые или изменённые настройки. */
-    private fun inactiveKeys(): List<String> {
-        val keys = LinkedHashSet<String>()
-        keys.addAll(profile.slots.keys)
-        keys.addAll(sessionSlots.keys)
-        keys.addAll(touchedSlots)
-        keys.remove(curKey)
-        return keys.sorted()
-    }
-
     private fun confirmResetInactive() {
-        val others = inactiveKeys()
+        val others = ProfileSlots.inactiveKeys(
+            state.curKey, profile.slots.keys, state.sessionSlots.keys, state.touchedSlots
+        )
         if (others.isEmpty()) {
-            Toast.makeText(this, Tr.t("Неактивных настроек нет"), Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.edit_no_inactive), Toast.LENGTH_SHORT).show()
             return
         }
         val list = others.joinToString("\n• ", prefix = "• ") { slotLabel(it) }
         ThemedDialog.Builder(this)
-            .setTitle("Сбросить неактивные настройки?")
-            .setMessage(
-                "Будут удалены настройки для других экранов профиля:\n$list\n\n" +
-                    "У них удаляются: адрес сервера, тип доступа (FTP/FTPS/SFTP), протокол синхронизации, " +
-                    "SSH-параметры (порты, логины, выбранные ключи, корни путей), параметры rsync-демона, " +
-                    "источники, назначение и сохранённый отпечаток FTP-сервера.\n\n" +
-                    "Останутся только настройки текущего экрана — ${slotLabel(curKey)}. " +
-                    "Название профиля, опции rsync, пароли и SSH-ключи не удаляются: они общие для профиля."
-            )
-            .setPositiveButton("Сбросить") { _, _ -> performResetInactive() }
-            .setNegativeButton("Отмена", null)
+            .setTitle(R.string.edit_reset_inactive_title)
+            .setMessage(getString(R.string.edit_reset_inactive_msg, list, slotLabel(state.curKey)))
+            .setPositiveButton(R.string.common_reset) { _, _ -> performResetInactive() }
+            .setNegativeButton(R.string.common_cancel, null)
             .show()
     }
 
     /** Оставляет в профиле настройки только текущего экрана и сразу сохраняет профиль. */
     private fun performResetInactive() {
-        sessionSlots.clear()
-        touchedSlots.clear()
-        existingKeys.clear()
-        existingKeys.add(curKey)
-        sessionSlots[curKey] = captureSlot()
+        state.sessionSlots.clear()
+        state.touchedSlots.clear()
+        state.existingKeys.clear()
+        state.existingKeys.add(state.curKey)
+        state.sessionSlots[state.curKey] = captureSlot()
         persist()
-        Toast.makeText(this, Tr.t("Неактивные настройки сброшены"), Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.edit_inactive_reset), Toast.LENGTH_SHORT).show()
     }
 
     private fun editOptions() {
-        val current = optionsView.text.toString().split(" ").filter { it.isNotBlank() }
+        val current = ProfileForm.options(optionsView.text.toString())
         RsyncOptionsDialog.show(this, current) { result ->
             optionsView.setText(result.joinToString(" "))
             profile.options = result
             if (result.contains("--delete") && !profile.deleteWarned) {
                 profile.deleteWarned = true
                 ThemedDialog.Builder(this)
-                    .setTitle("Внимание")
-                    .setMessage("На приёмнике будут удалены лишние файлы, которых нет в источнике. Удаление идёт только внутри папки-приёмника, соответствующей папке источника; папки, убранные из списка источников, не трогаются.")
-                    .setPositiveButton("Понятно", null)
+                    .setTitle(R.string.edit_warn_title)
+                    .setMessage(R.string.edit_delete_warn)
+                    .setPositiveButton(R.string.browser_got_it, null)
                     .show()
             }
         }
@@ -1459,12 +1384,9 @@ class EditProfileActivity : ThemedActivity() {
 
     private fun warnGone() {
         ThemedDialog.Builder(this)
-            .setTitle("Профиль удалён")
-            .setMessage(
-                "Пока профиль был открыт в редакторе, его удалили или заменили " +
-                    "(например, восстановлением резервной копии с заменой). Изменения не сохранены."
-            )
-            .setPositiveButton("Понятно") { _, _ -> finish() }
+            .setTitle(R.string.edit_gone_title)
+            .setMessage(R.string.edit_gone_msg)
+            .setPositiveButton(R.string.browser_got_it) { _, _ -> finish() }
             .setOnCancelListener { finish() }
             .show()
     }
@@ -1474,176 +1396,413 @@ class EditProfileActivity : ThemedActivity() {
             warnGone()
             return
         }
-        if (name.text.toString().trim().isEmpty()) {
-            Toast.makeText(this, Tr.t("Введите название профиля"), Toast.LENGTH_SHORT).show()
+        val encOn = encryptAllowed() && encryptCheck.isChecked
+        val shown = encPass.text.toString()
+        val kept = shown == PASS_MASK && Secrets.hasEncPassword(this, profile.id)
+        val errs = ProfileValidator.errors(name.text.toString(), encOn, shown, kept)
+        if (ProfileValidator.Error.NAME_EMPTY in errs) {
+            Toast.makeText(this, getString(R.string.edit_name_empty), Toast.LENGTH_SHORT).show()
             return
         }
-        if (encryptAllowed() && encryptCheck.isChecked) {
-            val shown = encPass.text.toString()
-            val kept = shown == PASS_MASK && Secrets.hasEncPassword(this, profile.id)
-            if (!kept && shown.length < 8) {
-                Toast.makeText(this, Tr.t("Пароль шифрования — не короче 8 знаков"), Toast.LENGTH_SHORT).show()
-                return
-            }
+        if (ProfileValidator.Error.ENC_PASS_SHORT in errs) {
+            Toast.makeText(this, getString(R.string.edit_enc_pass_short), Toast.LENGTH_SHORT).show()
+            return
         }
-        if (netInternet.isChecked && usesSshPassword() && !profile.sshPassWarned) {
+        if (ProfileValidator.sshPassWarn(netInternet.isChecked, usesSshPassword(), profile.sshPassWarned)) {
             profile.sshPassWarned = true
             Toast.makeText(
                 this,
-                Tr.t("Вход по паролю SSH из интернета менее безопасен, чем по ключу — лучше использовать ключ"),
+                getString(R.string.edit_ssh_pass_warn),
                 Toast.LENGTH_LONG
             ).show()
         }
         persist()
-        Toast.makeText(this, Tr.t("Сохранено"), Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.edit_saved), Toast.LENGTH_SHORT).show()
         finish()
     }
 
     /** Используется ли где-либо в профиле вход по паролю SSH. */
-    private fun usesSshPassword(): Boolean {
-        val sftp = currentAccess == 2
-        val browsePass = sftp && sshAuth.selectedItemPosition == 1
-        val protoSsh = protocol.selectedItemPosition == 1
-        val useBrowseAuth = sftp && rsyncBrowseAuth.isChecked
-        val rsyncPass = protoSsh && !useBrowseAuth && rsshAuth.selectedItemPosition == 1
-        return browsePass || rsyncPass
-    }
+    private fun usesSshPassword(): Boolean = ProfileForm.usesSshPassword(
+        sftpAccess = state.currentAccess == 2,
+        sshPassword = sshAuthPos() == 1,
+        protocolSsh = protocol.selectedItemPosition == 1,
+        useBrowseAuth = rsshAuthChecked(),
+        rsyncAuthPassword = rsshAuthPos() == 1
+    )
 
     /** Меню ⋮: деактивация/активация профиля и удаление. */
     private fun toggleActive() {
         ProfileStore.setActiveWithFollower(profile, !profile.active)
         Toast.makeText(
             this,
-            Tr.t(if (profile.active) "Профиль активирован" else "Профиль деактивирован"),
+            getString(if (profile.active) R.string.main_profile_on else R.string.main_profile_off),
             Toast.LENGTH_SHORT
         ).show()
     }
 
     /** Собирает значения формы в слот текущего экрана. */
+    /** Переносит значения раздутых блоков в slotModel; нераздутые уже в нём. */
+    private fun captureBlocks() {
+        if (vFtpAuth != null) {
+            val typed = typedFtpPort()
+            slotModel.ftpUser = ftpUser.text.toString().trim()
+            slotModel.ftpPort = if (state.currentAccess == 0) typed else state.plainPort
+            slotModel.ftpsPort = if (state.currentAccess == 1) typed else state.securePort
+            slotModel.ftpCompatTls = ftpCompat.isChecked
+        }
+        if (vSsh != null) {
+            slotModel.sshPort = sshPort.text.toString().trim().toIntOrNull() ?: 22
+            slotModel.sshUser = sshUser.text.toString().trim()
+            slotModel.sshAuth = if (sshAuthPos() == 1) SshAuth.PASSWORD else SshAuth.KEY
+            slotModel.sshKeyId = state.selectedSshKeyId
+        }
+        if (vRsyncAuth != null) {
+            val anon = ProfileVisibility.rsyncAnonymous(rsyncAuthPos())
+            slotModel.port = rsyncPort.text.toString().trim().toIntOrNull() ?: 873
+            slotModel.rsyncUser = if (anon) "" else rsyncUser.text.toString().trim()
+            slotModel.rsyncAuth = if (anon) RsyncAuth.ANONYMOUS else RsyncAuth.LOGIN
+        }
+        if (vRssh != null) {
+            slotModel.rsyncSshUseBrowseLogin = rsyncBrowseLogin.isChecked
+            slotModel.rsyncSshUseBrowseAuth = rsyncBrowseAuth.isChecked
+            slotModel.rsyncSshPort = rsshPort.text.toString().trim().toIntOrNull() ?: 22
+            slotModel.rsyncSshUser = rsshUser.text.toString().trim()
+            slotModel.rsyncSshAuth = if (rsshAuthPos() == 1) SshAuth.PASSWORD else SshAuth.KEY
+            slotModel.rsyncSshKeyId = state.selectedRsshKeyId
+        }
+        if (vAdvanced != null) {
+            slotModel.sshRoot = SshPaths.normalize(sshRootEdit.text.toString())
+            slotModel.rsyncSshRoot = SshPaths.normalize(rsshRootEdit.text.toString())
+            slotModel.sshRsyncPath = ProfileForm.sshRsyncPath(rsyncRemotePath.text.toString().trim())
+        }
+    }
+
+    /** Значения формы: поля экрана, раздутые блоки и slotModel (для нераздутых). */
     private fun captureSlot(): ProfileSlot {
-        val acc = when (currentAccess) {
+        captureBlocks()
+        val m = slotModel
+        val acc = when (state.currentAccess) {
             0 -> Access.FTP
             2 -> Access.SFTP
             else -> Access.FTPS
         }
-        val typedFtp = ftpPort.text.toString().trim().toIntOrNull() ?: 21
-        val plain = if (currentAccess == 0) typedFtp else plainPort
-        val secure = if (currentAccess == 1) typedFtp else securePort
-        val anon = rsyncAuth.selectedItemPosition == 1
-        return ProfileSlot(
-            host = host.text.toString().trim(),
-            port = rsyncPort.text.toString().trim().toIntOrNull() ?: 873,
-            rsyncUser = if (anon) "" else rsyncUser.text.toString().trim(),
-            rsyncAuth = if (anon) RsyncAuth.ANONYMOUS else RsyncAuth.LOGIN,
-            protocol = if (protocol.selectedItemPosition == 1) Protocol.SSH else Protocol.DAEMON,
-            ftpUser = ftpUser.text.toString().trim(),
-            ftpPort = plain,
-            ftpsPort = secure,
-            ftpSecure = acc == Access.FTPS,
-            access = acc,
-            sshPort = sshPort.text.toString().trim().toIntOrNull() ?: 22,
-            sshUser = sshUser.text.toString().trim(),
-            sshAuth = if (sshAuth.selectedItemPosition == 1) SshAuth.PASSWORD else SshAuth.KEY,
-            sshKeyId = selectedSshKeyId,
-            sshRsyncPath = rsyncRemotePath.text.toString().trim().ifEmpty { "rsync" },
-            sshRoot = SshPaths.normalize(sshRootEdit.text.toString()),
-            rsyncSshUseBrowseLogin = rsyncBrowseLogin.isChecked,
-            rsyncSshUseBrowseAuth = rsyncBrowseAuth.isChecked,
-            rsyncSshPort = rsshPort.text.toString().trim().toIntOrNull() ?: 22,
-            rsyncSshUser = rsshUser.text.toString().trim(),
-            rsyncSshAuth = if (rsshAuth.selectedItemPosition == 1) SshAuth.PASSWORD else SshAuth.KEY,
-            rsyncSshKeyId = selectedRsshKeyId,
-            rsyncSshRoot = SshPaths.normalize(rsshRootEdit.text.toString()),
-            ftpFingerprint = currentFtpFingerprint,
-            sources = if (isFollower()) emptyList() else
-                source.text.toString().lines().map { it.trim() }.filter { it.isNotEmpty() },
-            destination = destination.text.toString().trim()
-        )
+        val typedFtp = typedFtpPort()
+        m.host = HostSpec.bare(host.text.toString())
+        m.ftpPort = if (state.currentAccess == 0) typedFtp else state.plainPort
+        m.ftpsPort = if (state.currentAccess == 1) typedFtp else state.securePort
+        m.ftpSecure = acc == Access.FTPS
+        m.ftpCompatTls = ftpCompat.isChecked
+        m.access = acc
+        m.protocol = if (protocol.selectedItemPosition == 1) Protocol.SSH else Protocol.DAEMON
+        m.sshKeyId = state.selectedSshKeyId
+        m.rsyncSshKeyId = state.selectedRsshKeyId
+        m.ftpFingerprint = state.currentFtpFingerprint
+        m.sources = if (isFollower()) emptyList() else ProfileForm.sources(source.text.toString())
+        m.destination = destination.text.toString().trim()
+        return m.copy()
     }
 
     /** Показывает в полях сохранённый слот (или умолчания нового экрана). */
     private fun applySlot(slot: ProfileSlot) {
+        slotModel = slot.copy()
         host.setText(slot.host)
-        plainPort = slot.ftpPort
-        securePort = slot.ftpsPort
-        currentAccess = when (slot.access) {
+        state.plainPort = slot.ftpPort
+        state.securePort = slot.ftpsPort
+        state.currentAccess = when (slot.access) {
             Access.FTP -> 0
             Access.SFTP -> 2
             else -> 1
         }
-        access.setSelection(currentAccess)
-        ftpPort.setText((if (currentAccess == 1) securePort else plainPort).toString())
-        ftpUser.setText(slot.ftpUser)
-        sshPort.setText(slot.sshPort.toString())
-        sshUser.setText(slot.sshUser)
-        sshAuth.setSelection(if (slot.sshAuth == SshAuth.PASSWORD) 1 else 0)
-        selectedSshKeyId = slot.sshKeyId
-        updateKeyLabel()
-        setSecretMasks()
-        rsyncPort.setText(slot.port.toString())
-        rsyncUser.setText(if (slot.rsyncAuth == RsyncAuth.ANONYMOUS) "" else slot.rsyncUser)
-        rsyncAuth.setSelection(if (slot.rsyncAuth == RsyncAuth.ANONYMOUS) 1 else 0)
+        access.setSelection(state.currentAccess)
+        selAccess = state.currentAccess
+        state.selectedSshKeyId = slot.sshKeyId
+        state.selectedRsshKeyId = slot.rsyncSshKeyId
+        state.currentFtpFingerprint = slot.ftpFingerprint
         protocol.setSelection(if (slot.protocol == Protocol.SSH) 1 else 0)
-        sshRootEdit.setText(slot.sshRoot.ifEmpty { "/" })
-        rsshRootEdit.setText(slot.rsyncSshRoot.ifEmpty { "/" })
-        rsyncRemotePath.setText(slot.sshRsyncPath.ifEmpty { "rsync" })
-        rsyncBrowseLogin.isChecked = slot.rsyncSshUseBrowseLogin
-        rsyncBrowseAuth.isChecked = slot.rsyncSshUseBrowseAuth
-        rsshPort.setText(slot.rsyncSshPort.toString())
-        rsshUser.setText(slot.rsyncSshUser)
-        selectedRsshKeyId = slot.rsyncSshKeyId
-        rsshAuth.setSelection(if (slot.rsyncSshAuth == SshAuth.PASSWORD) 1 else 0)
-        updateRsshKeyLabel()
+        selProtocol = protocol.selectedItemPosition
+        ftpCompat.isChecked = slot.ftpCompatTls
         source.setText(if (isFollower()) leaderDestination() else slot.sources.joinToString("\n"))
         destination.setText(slot.destination)
-        currentFtpFingerprint = slot.ftpFingerprint
+        // Раздутые блоки получают значения сразу; нераздутые возьмут их из slotModel
+        // при раздувании (bind… → fill…).
+        fillFtpAuth()
+        fillSsh()
+        fillRsyncAuth()
+        fillRssh()
+        fillAdvanced()
         updateRsyncAuthUi()
     }
 
-    /** Пароли и парольные фразы общие для профиля: показываем звёздочки, если они сохранены. */
+    /**
+     * Пароли и парольные фразы общие для профиля: показываем звёздочки, если они сохранены.
+     * Введённое значение (не пустое и не маска) не затираем — его сохранит [persist]:
+     * иначе раздувание другого блока или переключение вкладки теряло бы набранный пароль.
+     */
     private fun setSecretMasks() {
-        if (selectedSshKeyId.isNotEmpty() && Secrets.hasKeyPassphrase(this, selectedSshKeyId)) {
-            sshKeyPass.setText(PASS_MASK)
-            sshKeyPass.hint = Tr.t("Парольная фраза сохранена")
-        } else {
-            sshKeyPass.setText("")
-            sshKeyPass.hint = null
+        if (vSsh != null) {
+            showSecret(
+                sshKeyPass,
+                state.selectedSshKeyId.isNotEmpty() && Secrets.hasKeyPassphrase(this, state.selectedSshKeyId),
+                R.string.edit_passphrase_saved
+            )
+            showSecret(sshPass, Secrets.hasSshPassword(this, profile.id), R.string.edit_pass_saved)
         }
-        if (selectedRsshKeyId.isNotEmpty() && Secrets.hasKeyPassphrase(this, selectedRsshKeyId)) {
-            rsshKeyPass.setText(PASS_MASK)
-            rsshKeyPass.hint = Tr.t("Парольная фраза сохранена")
-        } else {
-            rsshKeyPass.setText("")
-            rsshKeyPass.hint = null
+        if (vRssh != null) {
+            showSecret(
+                rsshKeyPass,
+                state.selectedRsshKeyId.isNotEmpty() && Secrets.hasKeyPassphrase(this, state.selectedRsshKeyId),
+                R.string.edit_passphrase_saved
+            )
+            showSecret(rsshPass, Secrets.hasRsyncSshPassword(this, profile.id), R.string.edit_pass_saved)
         }
-        if (Secrets.hasSshPassword(this, profile.id)) {
-            sshPass.setText(PASS_MASK)
-            sshPass.hint = Tr.t("Пароль сохранён")
-        } else {
-            sshPass.setText("")
-            sshPass.hint = null
+        if (vFtpAuth != null) {
+            showSecret(ftpPass, Secrets.hasFtpPassword(this, profile.id), R.string.edit_pass_saved)
         }
-        if (Secrets.hasRsyncSshPassword(this, profile.id)) {
-            rsshPass.setText(PASS_MASK)
-            rsshPass.hint = Tr.t("Пароль сохранён")
-        } else {
-            rsshPass.setText("")
-            rsshPass.hint = null
+        if (vRsyncAuth != null) {
+            showSecret(rsyncPass, Secrets.hasRsyncPassword(this, profile.id), R.string.edit_pass_saved)
         }
-        if (Secrets.hasFtpPassword(this, profile.id)) {
-            ftpPass.setText(PASS_MASK)
-            ftpPass.hint = Tr.t("Пароль сохранён")
+    }
+
+    /**
+     * Маска в поле пароля, если пароль сохранён ([saved]), иначе пусто и подсказка снята.
+     * Поле с введённым пользователем значением (не пустое и не маска) не меняется.
+     */
+    private fun showSecret(field: EditText, saved: Boolean, savedHint: Int) {
+        val cur = field.text.toString()
+        if (cur.isNotEmpty() && cur != PASS_MASK) return
+        if (saved) {
+            field.setText(PASS_MASK)
+            field.hint = getString(savedHint)
         } else {
-            ftpPass.setText("")
-            ftpPass.hint = null
+            field.setText("")
+            field.hint = null
         }
-        if (Secrets.hasRsyncPassword(this, profile.id)) {
-            rsyncPass.setText(PASS_MASK)
-            rsyncPass.hint = Tr.t("Пароль сохранён")
-        } else {
-            rsyncPass.setText("")
-            rsyncPass.hint = null
+    }
+
+    // ---------- Заполнение блоков из slotModel ----------
+
+    private fun fillFtpAuth() {
+        if (vFtpAuth == null) return
+        ftpPort.setText(num(if (state.currentAccess == 1) state.securePort else state.plainPort))
+        ftpUser.setText(slotModel.ftpUser)
+        setSecretMasks()
+        updateFtpCertUi()
+    }
+
+    private fun fillSsh() {
+        if (vSsh == null) return
+        sshPort.setText(num(slotModel.sshPort))
+        sshUser.setText(slotModel.sshUser)
+        sshAuth.setSelection(if (slotModel.sshAuth == SshAuth.PASSWORD) 1 else 0)
+        selSshAuth = sshAuth.selectedItemPosition
+        setSecretMasks()
+        updateKeyLabel()
+        updateSshAuthUi()
+        updateHostKeyUi()
+    }
+
+    private fun fillRsyncAuth() {
+        if (vRsyncAuth == null) return
+        rsyncPort.setText(num(slotModel.port))
+        rsyncUser.setText(if (slotModel.rsyncAuth == RsyncAuth.ANONYMOUS) "" else slotModel.rsyncUser)
+        rsyncAuth.setSelection(if (slotModel.rsyncAuth == RsyncAuth.ANONYMOUS) 1 else 0)
+        selRsyncAuth = rsyncAuth.selectedItemPosition
+        setSecretMasks()
+        updateRsyncAuthUi()
+    }
+
+    private fun fillRssh() {
+        if (vRssh == null) return
+        rsyncBrowseLogin.isChecked = slotModel.rsyncSshUseBrowseLogin
+        rsyncBrowseAuth.isChecked = slotModel.rsyncSshUseBrowseAuth
+        rsshPort.setText(num(slotModel.rsyncSshPort))
+        rsshUser.setText(slotModel.rsyncSshUser)
+        rsshAuth.setSelection(if (slotModel.rsyncSshAuth == SshAuth.PASSWORD) 1 else 0)
+        selRsshAuth = rsshAuth.selectedItemPosition
+        setSecretMasks()
+        updateRsshKeyLabel()
+        updateRsshAuthUi()
+        updateRsshHostKeyUi()
+    }
+
+    private fun fillAdvanced() {
+        if (vAdvanced == null) return
+        sshRootEdit.setText(slotModel.sshRoot.ifEmpty { "/" })
+        rsshRootEdit.setText(slotModel.rsyncSshRoot.ifEmpty { "/" })
+        rsyncRemotePath.setText(ProfileForm.sshRsyncPath(slotModel.sshRsyncPath))
+    }
+
+    // ---------- Раздувание блоков (ViewStub) ----------
+
+    /** На время привязки блока слушатели не считают изменения полей правкой. */
+    private fun bindBlock(stub: ViewStub, bind: (View) -> Unit): View {
+        val root = stub.inflate()
+        LargeFont.stackTaggedRows(this, root)
+        val prev = loading
+        loading = true
+        try {
+            bind(root)
+        } finally {
+            loading = prev
         }
+        // Общий проход по теме: блок раздут после onContentChanged, поэтому цвета разметки
+        // (в том числе кнопки «Порт по умолчанию» — красный акцент из стиля) надо перекрасить.
+        ThemePaint.applyShadows(root, resources.displayMetrics.density, textShadowAllowed())
+        return root
+    }
+
+    private fun bindFtpAuth(root: View) {
+        setupSpoiler(
+            root.findViewById(R.id.ftp_cert_header), root.findViewById(R.id.ftp_cert_summary),
+            root.findViewById(R.id.ftp_cert_body), root.findViewById(R.id.ftp_cert_arrow)
+        )
+        root.findViewById<View>(R.id.ftp_port_default).setOnClickListener {
+            val def = 21
+            if (state.currentAccess == 0) state.plainPort = def else state.securePort = def
+            ftpPort.setText(num(def))
+        }
+        root.findViewById<View>(R.id.ftp_cert_reset).setOnClickListener { confirmResetFtpCert() }
+        val port = root.findViewById<EditText>(R.id.edit_ftp_port)
+        port.addTextChangedListener(simpleWatcher { updateFtpCertUi() })
+        InfoTipUi.attach(this, ProfileTips.FTP)
+        fillFtpAuth()
+        for (f in listOf(
+            port, root.findViewById<EditText>(R.id.edit_ftp_user),
+            root.findViewById<EditText>(R.id.edit_ftp_pass)
+        )) f.addTextChangedListener(simpleWatcher { markDirty() })
+    }
+
+    private fun bindSsh(root: View) {
+        setupSpoiler(
+            root.findViewById(R.id.ssh_hostkey_header), root.findViewById(R.id.ssh_hostkey_summary),
+            root.findViewById(R.id.ssh_hostkey_body), root.findViewById(R.id.ssh_hostkey_arrow)
+        )
+        setupSpoiler(
+            root.findViewById(R.id.ssh_keypass_header), root.findViewById(R.id.ssh_keypass_summary),
+            root.findViewById(R.id.ssh_keypass_body), root.findViewById(R.id.ssh_keypass_arrow)
+        )
+        val auth = root.findViewById<Spinner>(R.id.edit_ssh_auth)
+        auth.adapter = AppTheme.spinnerAdapter(this, sshAuthItems())
+        auth.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                updateSshAuthUi()
+                if (position != selSshAuth) {
+                    selSshAuth = position
+                    markDirty()
+                }
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+        root.findViewById<View>(R.id.ssh_port_default).setOnClickListener {
+            sshPort.setText(getString(R.string.port_ssh_default))
+        }
+        root.findViewById<View>(R.id.ssh_key_pick).setOnClickListener { keySection.show(false) }
+        root.findViewById<View>(R.id.ssh_hostkey_reset).setOnClickListener { confirmResetHostKey() }
+        val port = root.findViewById<EditText>(R.id.edit_ssh_port)
+        port.addTextChangedListener(simpleWatcher { updateHostKeyUi() })
+        val kp = root.findViewById<EditText>(R.id.edit_ssh_keypass)
+        kp.addTextChangedListener(simpleWatcher { updatePassPhraseSummaries() })
+        InfoTipUi.attach(this, ProfileTips.SSH)
+        fillSsh()
+        for (f in listOf(
+            port, root.findViewById<EditText>(R.id.edit_ssh_user), kp,
+            root.findViewById<EditText>(R.id.edit_ssh_pass)
+        )) f.addTextChangedListener(simpleWatcher { markDirty() })
+    }
+
+    private fun bindRsyncAuth(root: View) {
+        val auth = root.findViewById<Spinner>(R.id.edit_rsync_auth)
+        auth.adapter = AppTheme.spinnerAdapter(
+            this, listOf(getString(R.string.common_login), getString(R.string.edit_auth_anon))
+        )
+        auth.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                updateRsyncAuthUi()
+                if (position != selRsyncAuth) {
+                    selRsyncAuth = position
+                    markDirty()
+                }
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+        root.findViewById<View>(R.id.rsync_port_default).setOnClickListener {
+            rsyncPort.setText(getString(R.string.port_rsync_default))
+        }
+        InfoTipUi.attach(this, ProfileTips.RSYNC)
+        fillRsyncAuth()
+        for (f in listOf(
+            root.findViewById<EditText>(R.id.edit_port), root.findViewById<EditText>(R.id.edit_rsync_user),
+            root.findViewById<EditText>(R.id.edit_rsync_pass)
+        )) f.addTextChangedListener(simpleWatcher { markDirty() })
+    }
+
+    private fun bindRssh(root: View) {
+        val login = root.findViewById<CheckBox>(R.id.rsync_browse_login)
+        val browseAuth = root.findViewById<CheckBox>(R.id.rsync_browse_auth)
+        login.setOnCheckedChangeListener { _, checked ->
+            slotModel.rsyncSshUseBrowseLogin = checked
+            if (initialized && !loading) {
+                updateExtraUi()
+                markDirty()
+            }
+        }
+        browseAuth.setOnCheckedChangeListener { _, checked ->
+            slotModel.rsyncSshUseBrowseAuth = checked
+            if (initialized && !loading) {
+                updateExtraUi()
+                markDirty()
+            }
+        }
+        setupSpoiler(
+            root.findViewById(R.id.rssh_hostkey_header), root.findViewById(R.id.rssh_hostkey_summary),
+            root.findViewById(R.id.rssh_hostkey_body), root.findViewById(R.id.rssh_hostkey_arrow)
+        )
+        setupSpoiler(
+            root.findViewById(R.id.rssh_keypass_header), root.findViewById(R.id.rssh_keypass_summary),
+            root.findViewById(R.id.rssh_keypass_body), root.findViewById(R.id.rssh_keypass_arrow)
+        )
+        val auth = root.findViewById<Spinner>(R.id.edit_rssh_auth)
+        auth.adapter = AppTheme.spinnerAdapter(this, sshAuthItems())
+        auth.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                updateRsshAuthUi()
+                if (position != selRsshAuth) {
+                    selRsshAuth = position
+                    markDirty()
+                }
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+        root.findViewById<View>(R.id.rssh_port_default).setOnClickListener {
+            rsshPort.setText(getString(R.string.port_ssh_default))
+        }
+        root.findViewById<View>(R.id.rssh_key_pick).setOnClickListener { keySection.show(true) }
+        root.findViewById<View>(R.id.rssh_hostkey_reset).setOnClickListener { confirmResetRsshHostKey() }
+        val port = root.findViewById<EditText>(R.id.edit_rssh_port)
+        port.addTextChangedListener(simpleWatcher { updateRsshHostKeyUi() })
+        val kp = root.findViewById<EditText>(R.id.edit_rssh_keypass)
+        kp.addTextChangedListener(simpleWatcher { updatePassPhraseSummaries() })
+        InfoTipUi.attach(this, ProfileTips.RSSH)
+        fillRssh()
+        for (f in listOf(
+            port, root.findViewById<EditText>(R.id.edit_rssh_user), kp,
+            root.findViewById<EditText>(R.id.edit_rssh_pass)
+        )) f.addTextChangedListener(simpleWatcher { markDirty() })
+    }
+
+    private fun bindAdvanced(root: View) {
+        setupSpoiler(
+            root.findViewById(R.id.advanced_header), null,
+            root.findViewById(R.id.advanced_body), root.findViewById(R.id.advanced_arrow)
+        )
+        fillAdvanced()
+        for (f in listOf(
+            root.findViewById<EditText>(R.id.edit_ssh_root), root.findViewById<EditText>(R.id.edit_rssh_root),
+            root.findViewById<EditText>(R.id.edit_rsync_remote_path)
+        )) f.addTextChangedListener(simpleWatcher { markDirty() })
     }
 
     /** Ключ слота, который сейчас выбран в полях направления и сети. */
@@ -1660,33 +1819,19 @@ class EditProfileActivity : ThemedActivity() {
     private fun switchSlot() {
         if (loading) return
         val newKey = slotKeyNow()
-        if (newKey == curKey) {
+        if (newKey == state.curKey) {
             updateAccessUi()
             return
         }
         val old = captureSlot()
-        sessionSlots[curKey] = old
-        if (old != baseSlot) touchedSlots.add(curKey)
+        state.sessionSlots[state.curKey] = old
+        if (old != state.baseSlot) state.touchedSlots.add(state.curKey)
 
-        val saved = sessionSlots[newKey] ?: profile.slots[newKey]
-        val target: ProfileSlot = when {
-            saved != null -> saved
-            newKey == Profile.SLOT_LOCAL -> ProfileSlot()
-            else -> {
-                val sameNet = oldKeyNetwork(curKey) == oldKeyNetwork(newKey) && curKey != Profile.SLOT_LOCAL
-                if (sameNet) {
-                    // Смена только направления при той же сети: подключение то же, пути — пустые.
-                    old.copy(sources = emptyList(), destination = "")
-                } else {
-                    val dir = newKey.substringBefore('/')
-                    val net = newKey.substringAfter('/', Network.LAN)
-                    Profile.defaultSlot(dir, net)
-                }
-            }
-        }
-        curKey = newKey
-        sessionSlots[newKey] = target
-        baseSlot = target
+        val saved = state.sessionSlots[newKey] ?: profile.slots[newKey]
+        val target: ProfileSlot = ProfileSlots.targetFor(newKey, state.curKey, old, saved)
+        state.curKey = newKey
+        state.sessionSlots[newKey] = target
+        state.baseSlot = target
         loading = true
         applySlot(target)
         loading = false
@@ -1697,100 +1842,80 @@ class EditProfileActivity : ThemedActivity() {
         updateHostKeyUi()
         updateRsshHostKeyUi()
         updatePassPhraseSummaries()
+        markDirty()
     }
 
-    private fun oldKeyNetwork(key: String): String =
-        if (key == Profile.SLOT_LOCAL) Profile.SLOT_LOCAL else key.substringAfter('/', Network.LAN)
 
     /** Поля формы → текущий слот + сохранение всех затронутых слотов в профиль. */
     private fun persist() {
         if (!stillStored()) return
         val cur = captureSlot()
-        // Пароли и парольные фразы (общие для профиля), открытый текст сразу затирается.
-        if (selectedSshKeyId.isNotEmpty()) {
-            val keyShown = sshKeyPass.text.toString()
-            if (keyShown.isNotEmpty() && !(keyShown == PASS_MASK && Secrets.hasKeyPassphrase(this, selectedSshKeyId))) {
-                val c = keyShown.toCharArray()
-                Secrets.setKeyPassphrase(this, selectedSshKeyId, c)
-                KeystoreSecret.wipe(c)
+        // Пароли и парольные фразы (общие для профиля): маска остаётся, новое значение сохраняется.
+        // Поля нераздутых блоков не читаем: геттер раздул бы блок, а раздувание заново
+        // расставляет маски и затёрло бы введённое в полях других блоков.
+        if (vSsh != null) {
+            if (state.selectedSshKeyId.isNotEmpty()) {
+                SecretFieldUi.sync(
+                    sshKeyPass,
+                    has = { Secrets.hasKeyPassphrase(this, state.selectedSshKeyId) },
+                    set = { Secrets.setKeyPassphrase(this, state.selectedSshKeyId, it) }
+                )
             }
-            sshKeyPass.setText(if (Secrets.hasKeyPassphrase(this, selectedSshKeyId)) PASS_MASK else "")
+            SecretFieldUi.sync(
+                sshPass,
+                has = { Secrets.hasSshPassword(this, profile.id) },
+                set = { Secrets.setSshPassword(this, profile.id, it) }
+            )
         }
-        val sshShown = sshPass.text.toString()
-        if (sshShown.isNotEmpty() && !(sshShown == PASS_MASK && Secrets.hasSshPassword(this, profile.id))) {
-            val c = sshShown.toCharArray()
-            Secrets.setSshPassword(this, profile.id, c)
-            KeystoreSecret.wipe(c)
-        }
-        sshPass.setText(if (Secrets.hasSshPassword(this, profile.id)) PASS_MASK else "")
-        if (selectedRsshKeyId.isNotEmpty()) {
-            val rKeyShown = rsshKeyPass.text.toString()
-            if (rKeyShown.isNotEmpty() && !(rKeyShown == PASS_MASK && Secrets.hasKeyPassphrase(this, selectedRsshKeyId))) {
-                val c = rKeyShown.toCharArray()
-                Secrets.setKeyPassphrase(this, selectedRsshKeyId, c)
-                KeystoreSecret.wipe(c)
+        if (vRssh != null) {
+            if (state.selectedRsshKeyId.isNotEmpty()) {
+                SecretFieldUi.sync(
+                    rsshKeyPass,
+                    has = { Secrets.hasKeyPassphrase(this, state.selectedRsshKeyId) },
+                    set = { Secrets.setKeyPassphrase(this, state.selectedRsshKeyId, it) }
+                )
             }
-            rsshKeyPass.setText(if (Secrets.hasKeyPassphrase(this, selectedRsshKeyId)) PASS_MASK else "")
+            SecretFieldUi.sync(
+                rsshPass,
+                has = { Secrets.hasRsyncSshPassword(this, profile.id) },
+                set = { Secrets.setRsyncSshPassword(this, profile.id, it) }
+            )
         }
-        val rsshShown = rsshPass.text.toString()
-        if (rsshShown.isNotEmpty() && !(rsshShown == PASS_MASK && Secrets.hasRsyncSshPassword(this, profile.id))) {
-            val c = rsshShown.toCharArray()
-            Secrets.setRsyncSshPassword(this, profile.id, c)
-            KeystoreSecret.wipe(c)
+        if (vRsyncAuth != null) {
+            SecretFieldUi.sync(
+                rsyncPass,
+                has = { Secrets.hasRsyncPassword(this, profile.id) },
+                set = { Secrets.setRsyncPassword(this, profile.id, it) }
+            )
         }
-        rsshPass.setText(if (Secrets.hasRsyncSshPassword(this, profile.id)) PASS_MASK else "")
-        val rsyncShown = rsyncPass.text.toString()
-        if (rsyncShown.isNotEmpty() && !(rsyncShown == PASS_MASK && Secrets.hasRsyncPassword(this, profile.id))) {
-            val newRsyncPass = rsyncShown.toCharArray()
-            Secrets.setRsyncPassword(this, profile.id, newRsyncPass)
-            KeystoreSecret.wipe(newRsyncPass)
+        if (vFtpAuth != null) {
+            SecretFieldUi.sync(
+                ftpPass,
+                has = { Secrets.hasFtpPassword(this, profile.id) },
+                set = { Secrets.setFtpPassword(this, profile.id, it) }
+            )
         }
-        rsyncPass.setText(if (Secrets.hasRsyncPassword(this, profile.id)) PASS_MASK else "")
-        val ftpShown = ftpPass.text.toString()
-        if (ftpShown.isNotEmpty() && !(ftpShown == PASS_MASK && Secrets.hasFtpPassword(this, profile.id))) {
-            val newFtpPass = ftpShown.toCharArray()
-            Secrets.setFtpPassword(this, profile.id, newFtpPass)
-            KeystoreSecret.wipe(newFtpPass)
-        }
-        ftpPass.setText(if (Secrets.hasFtpPassword(this, profile.id)) PASS_MASK else "")
 
         // Другой адрес или порт — другой сервер: сохранённый отпечаток FTP больше не подходит.
-        val fp = if (cur.host != baseSlot.host || cur.port != baseSlot.port ||
-            cur.ftpPort != baseSlot.ftpPort || cur.ftpsPort != baseSlot.ftpsPort
-        ) "" else currentFtpFingerprint
+        val fp = ProfileForm.ftpFingerprint(state.baseSlot, cur, state.currentFtpFingerprint)
         cur.ftpFingerprint = fp
-        currentFtpFingerprint = fp
+        state.currentFtpFingerprint = fp
 
-        sessionSlots[curKey] = cur
-        if (cur != baseSlot) touchedSlots.add(curKey)
-        val savedSlots = LinkedHashMap<String, ProfileSlot>()
-        for ((k, v) in sessionSlots) {
-            if (k == curKey || k in existingKeys || k in touchedSlots) savedSlots[k] = v
-        }
-        savedSlots[curKey] = cur
-        baseSlot = cur
-        profile.slots = savedSlots
+        state.sessionSlots[state.curKey] = cur
+        if (cur != state.baseSlot) state.touchedSlots.add(state.curKey)
+        val savedSlots = ProfileCommit.savedSlots(
+            state.sessionSlots, state.curKey, cur, state.existingKeys, state.touchedSlots
+        )
+        state.baseSlot = cur
 
-        profile.name = name.text.toString().trim()
-        profile.direction = selectedDir()
-        if (isFollower()) profile.sources = emptyList()
-        profile.network = if (netInternet.isChecked) Network.INTERNET else Network.LAN
-        cur.applyTo(profile)
-        profile.sshRsyncPath = cur.sshRsyncPath.ifEmpty { "rsync" }
-        profile.options = optionsView.text.toString().split(" ").filter { it.isNotBlank() }
-        profile.optionsSet = true
         // Шифрование архива: галка, пароль (звёздочки — оставить прежний) и ключ данных.
         val encOn = encryptAllowed() && encryptCheck.isChecked
-        profile.encrypt = encOn
-        profile.deletePlain = encOn && deletePlain.isChecked
         if (encOn) {
-            val encShown = encPass.text.toString()
-            if (encShown.isNotEmpty() && !(encShown == PASS_MASK && Secrets.hasEncPassword(this, profile.id))) {
-                val c = encShown.toCharArray()
-                Secrets.setEncPassword(this, profile.id, c)
-                KeystoreSecret.wipe(c)
-            }
-            if (Secrets.hasEncPassword(this, profile.id)) encPass.setText(PASS_MASK)
+            SecretFieldUi.sync(
+                encPass,
+                has = { Secrets.hasEncPassword(this, profile.id) },
+                set = { Secrets.setEncPassword(this, profile.id, it) }
+            )
             if (!Secrets.hasEncKey(this, profile.id)) {
                 val key = TransitCrypto.newDataKey()
                 Secrets.setEncKey(this, profile.id, key)
@@ -1799,131 +1924,40 @@ class EditProfileActivity : ThemedActivity() {
         } else {
             encPass.setText(if (Secrets.hasEncPassword(this, profile.id)) PASS_MASK else "")
         }
-        profile.schedEnabled = schedEnabledCheck.isChecked
-        profile.runAfterLeader = schedAfterLeader.isChecked
-        profile.schedOwn = schedModeOwn.isChecked
-        profile.schedRows = Schedule.format(schedRows)
+        ProfileCommit.apply(
+            profile,
+            ProfileCommit.Form(
+                slots = savedSlots,
+                cur = cur,
+                name = name.text.toString().trim(),
+                direction = selectedDir(),
+                network = if (netInternet.isChecked) Network.INTERNET else Network.LAN,
+                follower = isFollower(),
+                options = ProfileForm.options(optionsView.text.toString()),
+                encrypt = encOn,
+                deletePlain = encOn && deletePlain.isChecked,
+                schedEnabled = schedEnabledCheck.isChecked,
+                runAfterLeader = schedAfterLeader.isChecked,
+                schedOwn = schedModeOwn.isChecked,
+                schedRows = Schedule.format(state.schedRows)
+            )
+        )
         ProfileStore.save(profile)
         ScheduleAlarm.reload(this)
-        savedSnapshot = snapshot()
+        state.dirty = false
     }
-
-    /** Куда ведёт путь для этой стороны: на устройство или на сервер. */
-    private fun sideLocal(isSource: Boolean): Boolean = when (selectedDir()) {
-        Direction.LOCAL -> true
-        Direction.FROM_SERVER -> !isSource
-        else -> isSource
-    }
-
-    private fun localStart(): String =
-        Environment.getExternalStorageDirectory()?.absolutePath ?: "/"
-
-    /** Кнопка-папка: диалог выбора локальной папки или папки на FTP/FTPS. */
-    private fun openBrowser(isSource: Boolean) {
-        persist()
-        val local = sideLocal(isSource)
-        if (local && !hasStorage()) {
-            pendingBrowseSource = isSource
-            ActivityCompat.requestPermissions(
-                this,
-                arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE),
-                REQ_STORAGE
-            )
-            return
-        }
-        val remoteDefault = if (profile.access == Access.SFTP) "" else "/"
-        val start = if (isSource) {
-            source.firstOrNullLine() ?: (if (local) localStart() else remoteDefault)
-        } else {
-            destination.text.toString().trim().ifEmpty { if (local) localStart() else remoteDefault }
-        }
-        showBrowser(isSource, start)
-    }
-
-    private fun showBrowser(isSource: Boolean, start: String) {
-        val local = sideLocal(isSource)
-        val localMode = selectedDir() == Direction.LOCAL
-        val otherLocal = sideLocal(!isSource)
-        val switchLabel = when {
-            localMode -> if (isSource) "Папка назначения" else "Папка источника"
-            otherLocal -> "Устройство"
-            else -> "Сервер"
-        }
-        val otherPath = if (isSource) {
-            destination.text.toString().trim().ifEmpty { null }
-        } else {
-            source.firstOrNullLine()
-        }
-        val missing = if (isSource) {
-            "Сначала выберите папку назначения в настройках профиля"
-        } else {
-            "Сначала выберите папку источника в настройках профиля"
-        }
-        val title = when {
-            local || localMode -> "Выбор папки"
-            profile.access == Access.SFTP -> "Папка на сервере (SFTP)"
-            profile.ftpSecure -> "Папка на сервере (FTPS)"
-            else -> "Папка на сервере (FTP)"
-        }
-        BrowserDialog.show(
-            activity = this,
-            profile = profile,
-            local = local,
-            title = title,
-            startPath = start,
-            switchLabel = switchLabel,
-            otherPath = otherPath,
-            otherMissingMessage = missing,
-            onPick = { path -> applyPick(isSource, path) },
-            onSwitch = { path -> showBrowser(!isSource, path) },
-            serverRoot = SshPaths.normalize(profile.sshRoot),
-            onClosed = { refreshTrustUi() },
-            onFingerprint = { fp ->
-                // Доверие подтверждено в обзоре: запоминаем и в форме, иначе следующее
-                // сохранение профиля затёрло бы отпечаток (доверие спрашивалось бы заново).
-                currentFtpFingerprint = fp
-                updateFtpCertUi()
-            }
-        )
-    }
-
-    private fun applyPick(isSource: Boolean, path: String) {
-        if (isSource) {
-            val lines = source.text.toString().lines().map { it.trim() }
-                .filter { it.isNotEmpty() }.toMutableList()
-            if (!lines.contains(path)) lines.add(path)
-            source.setText(lines.joinToString("\n"))
-        } else {
-            destination.setText(path)
-        }
-    }
-
-    private fun hasStorage(): Boolean =
-        ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) ==
-            PackageManager.PERMISSION_GRANTED
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode != REQ_STORAGE) return
-        val want = pendingBrowseSource
-        pendingBrowseSource = null
-        if (want == null) return
-        if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            openBrowser(want)
-        } else {
-            Toast.makeText(this, Tr.t("Без разрешения на память папки не показать"), Toast.LENGTH_LONG).show()
-        }
+        browser.onRequestPermissionsResult(requestCode, grantResults)
     }
 
-    private fun EditText.firstOrNullLine(): String? =
-        text.toString().lines().map { it.trim() }.firstOrNull { it.isNotEmpty() }
+    /** Число для поля ввода: только цифры, без разделителей группы и местных цифр. */
+    private fun num(v: Int): String = String.format(java.util.Locale.ROOT, "%d", v)
 
     companion object {
         const val EXTRA_ID = "profile_id"
         /** Звёздочки-метка в поле пароля: пароль сохранён, поле не менять. */
-        private const val PASS_MASK = "********"
-        private const val REQ_STORAGE = 2
-        private const val REQ_KEY_IMPORT = 3
-        private const val MAX_KEY_FILE = 64 * 1024
+        private const val PASS_MASK = SecretFieldUi.MASK
     }
 }

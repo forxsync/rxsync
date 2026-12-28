@@ -14,6 +14,9 @@ import javax.crypto.spec.SecretKeySpec
  * Пароль нигде не хранится и не пишется на диск.
  * Формат файла: "RXSB" | версия (1 байт) | соль (16) | IV (12) | шифртекст с тегом.
  * Заголовок входит в аутентифицируемые данные.
+ *
+ * Шифрование симметричное, асимметричных алгоритмов в формате нет, поэтому
+ * постквантовая расшифровка (алгоритм Шора) к файлу неприменима.
  */
 object BackupCrypto {
 
@@ -30,9 +33,18 @@ object BackupCrypto {
     private const val ITERATIONS = 3
     private const val PARALLELISM = 1
 
-    class BadPassword : Exception("Неверный пароль или файл повреждён")
+    class BadPassword : Exception(org.rxsync.ui.Str.get(org.rxsync.app.R.string.backup_bad_password))
 
+    /** Пароль [password] затирается после вызова в любом случае, в том числе при ошибке. */
     fun encrypt(plain: ByteArray, password: CharArray): ByteArray {
+        try {
+            return encryptInner(plain, password)
+        } finally {
+            KeystoreSecret.wipe(password)
+        }
+    }
+
+    private fun encryptInner(plain: ByteArray, password: CharArray): ByteArray {
         val rnd = SecureRandom()
         val salt = ByteArray(SALT_LEN).also { rnd.nextBytes(it) }
         val iv = ByteArray(IV_LEN).also { rnd.nextBytes(it) }
@@ -53,13 +65,22 @@ object BackupCrypto {
         }
     }
 
+    /** Пароль [password] затирается после вызова в любом случае, в том числе при раннем выходе. */
     fun decrypt(data: ByteArray, password: CharArray): ByteArray {
+        try {
+            return decryptInner(data, password)
+        } finally {
+            KeystoreSecret.wipe(password)
+        }
+    }
+
+    private fun decryptInner(data: ByteArray, password: CharArray): ByteArray {
         if (data.size <= HEADER_LEN) throw BadPassword()
         val buf = ByteBuffer.wrap(data)
         val magic = ByteArray(4).also { buf.get(it) }
         if (!magic.contentEquals(MAGIC)) throw BadPassword()
         val version = buf.get()
-        if (version != VERSION) throw Exception("Неподдерживаемая версия файла: $version")
+        if (version != VERSION) throw Exception(org.rxsync.ui.Str.get(org.rxsync.app.R.string.backup_bad_version, version))
         val salt = ByteArray(SALT_LEN).also { buf.get(it) }
         val iv = ByteArray(IV_LEN).also { buf.get(it) }
         val keyBytes = deriveKey(password, salt)
@@ -77,10 +98,7 @@ object BackupCrypto {
         }
     }
 
-    /**
-     * Выводит ключ из пароля (Argon2id). Внимание: массив [password] после вызова
-     * затирается нулями — вызывающий код не должен использовать его повторно.
-     */
+    /** Выводит ключ из пароля (Argon2id). Массив [password] затирает вызывающий ([encrypt], [decrypt]). */
     private fun deriveKey(password: CharArray, salt: ByteArray): ByteArray {
         val params = Argon2Parameters.Builder(Argon2Parameters.ARGON2_id)
             .withVersion(Argon2Parameters.ARGON2_VERSION_13)
@@ -93,7 +111,6 @@ object BackupCrypto {
         gen.init(params)
         val key = ByteArray(KEY_LEN)
         gen.generateBytes(password, key)
-        Arrays.fill(password, '\u0000')
         return key
     }
 }

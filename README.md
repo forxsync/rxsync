@@ -4,17 +4,18 @@
 
 Языки интерфейса и руководства: русский, English, 简体中文. [English version of this page](README.en.md) · [中文版说明](README.zh.md)
 
-**Текущая версия: 0.8.78-beta (versionCode 108).** Это бета: публикуется как предварительный выпуск GitHub Releases.
+**Текущая версия: 0.9.0-beta (versionCode 197).** Это бета: публикуется как предварительный выпуск GitHub Releases.
 
 ## Возможности
 
-- Профили: приём и передача по rsync, FTP/FTPS, анонимный FTP, обзор папок на сервере.
-- rsync через SSH: применяется `rxssh` и SSH-клиент sshj; ключи SSH — импорт OpenSSH/PEM/PuTTY и создание Ed25519; проверка ключа сервера (TOFU) с ведением доверенных ключей.
+- Профили: синхронизация по rsync (демон или через SSH); обзор папок на сервере по FTP/FTPS (в том числе анонимно) или SFTP.
+- rsync через SSH: используются `rxssh` и SSH-клиент sshj; ключи SSH — импорт OpenSSH/PEM/PuTTY и создание Ed25519; проверка ключа сервера (TOFU) с ведением доверенных ключей.
 - Расписание: общее время в настройках и своё расписание у профиля; расписание пересчитывается после перезагрузки, обновления приложения, смены часового пояса и времени.
 - Связанный (транзитный) профиль: синхронизация «устройство → локальная папка → сервер» двумя профилями.
 - Шифрование архива: формат RXSE1 (Argon2id, AES-256-GCM), описание в [docs/Формат-архива.md](docs/Формат-архива.md), скрипт расшифровки [tools/rxsync-decrypt.py](tools/rxsync-decrypt.py).
-- Экспорт и импорт настроек профилей: файл `.rxsb` (JSON), можно зашифровать паролем.
+- Экспорт и импорт настроек приложения и профилей: файл `.json` без шифрования или `.rxsb` (JSON) с шифрованием паролем.
 - Восстановление зашифрованных данных из архива, в том числе из меню профиля.
+- Стойкость: архивы и резервные копии — Argon2id + AES-256-GCM, обмен ключами SSH гибридный (ML-KEM-768 или NTRU Prime); подробности — в [NOTICE](NOTICE).
 - Внешний вид: светлая и тёмная тема, «как в системе», набор готовых тем, простой вид и «Терминал».
 - Уведомления о ходе и итоге синхронизации, работа в фоне.
 
@@ -25,20 +26,21 @@
 
 ## Установка
 
-- Готовые сборки — на странице Releases: `rxsync-0.8.78-beta.apk`.
+- Готовые сборки — на странице Releases: `rxsync-0.9.0-beta.apk`.
 - Подпись: сертификат CN=Rxsync, SHA-256 `5f29cf0a6ae861ec67fc2bba739b6326451f314c08c665fc759ba71d75ead65b`.
-- После выпуска новой версии обновление ставится поверх старой; у новой версии должен быть тот же отпечаток сертификата, что указан выше.
+- Новая версия ставится поверх старой; отпечаток сертификата должен совпадать с указанным выше.
 
 ## Сборка из исходного кода
 
 Полный исходный код приложения — в этом репозитории: `app/src/main/java` (Kotlin),
-`app/src/main/cpp` (rxssh), `app/src/main/assets` (готовые исполняемые файлы rsync и
-rxssh, тексты руководств), `vendor/rsync` (исходный код rsync 3.1.1, коммит
-`d0e3b12049e91c8502e1abb7b9adc90343e1a7ab` репозитория
-`https://github.com/fengshaun/android_external_rsync`).
+`app/src/main/cpp` (rxssh), `app/src/main/jniLibs/arm64-v8a` (собранные исполняемые файлы
+`librsync.so` и `librxssh.so` — их кладёт в APK сборка), `app/src/main/assets` (тексты
+руководств и лицензии), `vendor/rsync` (исходный код rsync 3.5.2 с https://download.samba.org/pub/rsync/src/rsync-3.5.2.tar.gz).
 
-Для сборки приложения нужны JDK 11 и Android SDK (platform 28); build-tools Gradle
-скачает сам. NDK для сборки приложения не нужен — исполняемые файлы уже лежат в assets.
+Для сборки приложения нужны JDK 17 (целевая версия байткода — 11) и Android SDK
+(platform 37 и build-tools 36.0.0). NDK для сборки приложения не нужен — исполняемые файлы уже лежат в
+`jniLibs`. NDK нужен только чтобы пересобрать их скриптами `tools/build_rsync.sh` и
+`tools/build_helper.sh`.
 
 1. Подпись (необязательно, но без неё APK получится без подписи, и его нельзя поставить
    поверх установленного приложения). Создайте файл `keystore.properties` в корне проекта
@@ -53,7 +55,7 @@ export RXSYNC_KEYSTORE_PROPS=/путь/к/keystore.properties
 2. Сборка приложения (в Windows — `gradlew.bat` вместо `./gradlew`):
 
 ```
-export JAVA_HOME=/путь/к/jdk-11
+export JAVA_HOME=/путь/к/jdk-17
 export ANDROID_HOME=/путь/к/android-sdk
 ./gradlew :app:assembleRelease
 ```
@@ -74,18 +76,20 @@ NDK=/путь/к/android-ndk-r23b tools/build_helper.sh arm64-v8a
 
 Исходный код rsync берётся из `vendor/rsync`, список файлов — `tools/rsync_files.txt`,
 `rxssh` — из `app/src/main/cpp/rxssh.c`; результат скрипты копируют в
-`app/src/main/assets/arm64-v8a/`. На x86_64-хосте инструменты NDK запускаются напрямую;
+`app/src/main/jniLibs/arm64-v8a/` (файлы `librsync.so` и `librxssh.so`: так их извлекает
+система и оттуда их можно запускать на Android 10 и новее; таблица символов из них снята
+`strip` — файлы меньше, запуску это не мешает). На x86_64-хосте инструменты NDK запускаются напрямую;
 на другом хосте (например, arm64) нужен qemu-user и переменная `QEMU`.
 
 ## Сторонние компоненты и лицензии
 
 Полный перечень — в файле [NOTICE](NOTICE). Кратко:
 
-- rsync 3.1.1 — GNU GPL v3; собран из исходного кода репозитория `github.com/fengshaun/android_external_rsync` (порт для Android: Dylan Simon, затем владелец репозитория).
+- rsync 3.5.2 — GNU GPL v3 или новее (GPL-3.0-or-later); собран из исходного кода rsync 3.5.2 (https://download.samba.org/pub/rsync/src/rsync-3.5.2.tar.gz).
 - sshj 0.50.0 (slf4j, asn-one) — Apache License 2.0 / MIT.
-- AndroidX и Material Components — Apache License 2.0.
+- AndroidX — Apache License 2.0.
 - Kotlin standard library, kotlinx.coroutines — Apache License 2.0.
-- Bouncy Castle 1.77 — Bouncy Castle Licence.
+- Bouncy Castle 1.87 — Bouncy Castle Licence; в том числе TLS для FTPS (BCJSSE).
 
 Текст лицензии проекта — [LICENSE](LICENSE) (GPL-3.0-only), он же открывается в приложении: «О приложении» → «Открыть текст лицензии».
 
@@ -101,7 +105,9 @@ NDK=/путь/к/android-ndk-r23b tools/build_helper.sh arm64-v8a
 
 Автор — forxsync. Замечания и сообщения об ошибках — в раздел Discussions этого репозитория; укажите версию приложения (она видна в «О приложении») и, по возможности, шаги, после которых появилась ошибка.
 
-Исходный код Rxsync создан с помощью ИИ-ассистентов под руководством автора. Автор определяет требования и сопровождает проект. Автор — forxsync.
+Как собрать проект, какие проверки пройти и каких правил придерживаться в коде — в [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Исходный код Rxsync создан с помощью ИИ-ассистентов под руководством автора. Автор определяет требования и сопровождает проект.
 
 ## Конфиденциальность
 

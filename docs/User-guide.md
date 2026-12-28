@@ -2,7 +2,7 @@
 
 Rxsync syncs folders on your phone with each other and with a server: over an rsync daemon
 (port 873) or rsync over SSH, with folder browsing on the server over FTP/FTPS or SFTP (SSH).
-Version at the time of writing: 0.8.72-beta (versionCode 102).
+Version at the time of writing: 0.9.0-beta (versionCode 197).
 
 Contents
 
@@ -14,6 +14,7 @@ Contents
 6. [Running, stopping and batch](#6-running-stopping-and-batch)
 7. [Profile card: tags and badges](#7-profile-card-tags-and-badges)
 8. [Log, cloning, deleting](#8-log-cloning-deleting)
+    - [Restoring from an archive](#restoring-from-an-archive)
 9. [About the app and license](#9-about-the-app-and-license)
 10. [Limitations of this version](#10-limitations-of-this-version)
 11. [Troubleshooting](#11-troubleshooting)
@@ -29,12 +30,16 @@ Contents
 ## 1. What you need
 
 - Android 8.0 or newer, arm64-v8a processor (builds are arm64-v8a only for now).
-- Storage permission — the app asks for it on first launch.
+- Access to folders in shared storage. On Android 8–10 the app asks for the storage
+  permission; on Android 11 and later it opens the system screen «All files access» (turn the
+  switch on). Until access is granted only the app folder `Android/data/org.rxsync.app/files`
+  is available.
+- On Android 13 and later the app asks for the notification permission on first launch:
+  without it syncing works, but progress and result are not shown in the shade.
 - For a server: address, rsync daemon login and password (port 873) or SSH access with rsync
   on the server (port 22, key or password). For folder browsing — FTP/FTPS (port 21) or SFTP.
-- rsync 3.1.1 is built in, nothing to install separately.
-- Allow background work (Settings → Background work, section 12), otherwise scheduled sync
-  may not run. On first launch Rxsync offers this itself.
+- rsync 3.5.2 is built in, nothing to install separately.
+- Allow background work (section 12, "Background work"), otherwise scheduled sync may not run.
 
 ## 2. Main screen
 
@@ -82,7 +87,8 @@ and rsync options are shared.
 
 **Server address** — IP or domain name. On a local network the magnifier often finds it:
 the search uses mDNS and SSDP (IPv4 only, the port is not filled in). The address is shared
-by the folder browser and sync.
+by the folder browser and sync. An IPv6 address can be entered as is or in square brackets:
+Rxsync adds the brackets where rsync requires them.
 
 **Access type (folder browser)** — how Rxsync browses the server:
 
@@ -91,8 +97,19 @@ by the folder browser and sync.
 - "FTPS" — FTP with encryption (AUTH TLS); on first connect the SHA-256 fingerprint of the
   server certificate is shown and trust is remembered (TOFU); if the certificate changes,
   browsing stops. The fingerprint is shown and can be reset in the spoiler "Server
-  certificate (FTPS)" → "Reset trust"; changing the address or port resets trust itself;
-- "SFTP" — browsing over SSH, recommended for the Internet.
+  certificate (FTPS)" → "Reset trust"; changing the address or port resets trust itself.
+  Under the access type selector the TLS version of the last connection to this server is
+  shown: "Connection over TLS 1.3.", and for the outdated TLS 1.0/1.1 a warning
+  "Connection over the outdated protocol TLS 1.0 — update the server."; modern versions are
+  shown in green: "Connection over TLS 1.2." or "Connection over TLS 1.3. X25519MLKEM768 —
+  if the server supports it.". There is also
+  the FTPS checkbox "Compatibility mode (outdated TLS 1.1/1.0 only)" for old servers
+  (off by default; see the "FTPS: TLS and compatibility mode" subsection and the "i"
+  tip at the checkbox);
+- "SFTP" — browsing over SSH, recommended for the Internet. The SSH connection and SFTP
+  channel stay open while the folder picking window is open: moving between folders does not
+  reconnect or create the channel again (on a slow connection that takes seconds); if the
+  server has closed the connection, browsing reconnects once.
 
 Browsing is only for picking folders; sync uses the protocol from the settings below.
 
@@ -233,6 +250,41 @@ activates it); deleting the leader asks "Unlink the follower" or "Delete both"; 
 asks "Clone both profiles" or "Main profile only" (the linked profile has no "Clone profile"
 item).
 
+### FTPS: TLS and compatibility mode
+
+FTPS is encrypted by Bouncy Castle (BCJSSE), not by the Android
+stack, so it works on any Android version and with old servers. By default only TLS 1.3
+and TLS 1.2 are offered. If the server is old and does not understand them (a
+`protocol_version` or `handshake_failure` reply), browsing stops with the message "The
+server does not support TLS 1.2/1.3. Enable «Compatibility mode…»" — after ticking
+"Compatibility mode (outdated TLS 1.1/1.0 only)" in the FTPS profile only outdated TLS 1.1
+and TLS 1.0 are offered (TLS 1.3/1.2 are not offered).
+If the server rejects them too (a TLS internal error reply), the message is "The
+server did not accept the outdated TLS 1.0/1.1. Turn off «Compatibility mode…» — it is
+only for old servers."
+
+The «Compatibility mode» checkbox takes effect right after the profile is saved: no need
+to restart the app, even if a normal FTPS connection has already been made in the same
+run. Connections of profiles without this checkbox still offer only TLS 1.3 and TLS 1.2.
+
+On TLS 1.3 BCJSSE offers the hybrid `X25519MLKEM768` (X25519 + ML-KEM-768) when the server
+supports it; on TLS 1.2 and older the exchange is classical. The data channel resumes the
+control channel TLS session — this is required by servers with `require_ssl_reuse=YES`
+(for example, vsftpd). The session is also resumed on old servers with TLS 1.0/1.1 without
+the Extended Master Secret extension: the full key-exchange handshake runs once, on
+connecting, not before every folder. The passive-mode address and port (PASV/EPSV) are
+assigned by the server.
+
+The connection to the FTP/FTPS server stays open while the folder picking window is open:
+moving between folders does not open a new connection or repeat the TLS handshake (on a slow
+server that takes seconds). If the server has closed the connection, Rxsync reconnects once.
+
+A folder listing is requested with the path in the command (MLSD with a path, RFC 3659) —
+without a separate CWD, saving one round trip per folder; if the server does not accept a
+path in MLSD, CWD and a listing without a path are used. The TLS version line shows the
+previous connection; after toggling the «Compatibility mode» checkbox it is hidden until
+the next successful connection.
+
 ### SSH: keys and server key
 
 SSH is used for SFTP browsing and for "Rsync (SSH)" sync. They share the server address and
@@ -245,8 +297,8 @@ and its own "Server key (host key)" spoiler) — for example for a dedicated rsy
 Keys are stored in the app (`ssh_keys.json`), the private part only encrypted with an Android
 Keystore key. The round key button at "SSH key" opens the list:
 
-- pick a key from the list — tap a row (if the key has a passphrase, the "Key passphrase"
-  spoiler expands);
+- pick a key from the list — tap a row (if the key passphrase is already saved, the
+  "Key passphrase" spoiler expands and the field shows asterisks);
 - **Import key from file…** — up to 64 KB, formats OpenSSH (`ssh-ed25519`, `ssh-rsa`,
   `ecdsa-…`), PEM/PKCS#8 and PuTTY (`.ppk`); a protected key asks for its passphrase, on error
   "Wrong passphrase or corrupted key"; re-importing the same key makes no duplicate;
@@ -265,6 +317,19 @@ selected.
 
 With SSH password login and the "Internet" network, a hint under the password field says a
 key is safer.
+
+**Key exchange.** SSH key exchange is hybrid: `mlkem768x25519-sha256`
+(ML-KEM-768 + X25519) when the device and the server support it, otherwise
+`sntrup761x25519-sha512` (NTRU Prime + X25519) when the server supports it,
+otherwise X25519. Under the sign-in method in the SSH block a line shows the result
+of the last connection: "Post-quantum key exchange: mlkem768x25519-sha256
+(ML-KEM-768 + X25519).", "Post-quantum key exchange: sntrup761x25519-sha512
+(NTRU Prime + X25519)." or "The server does not support post-quantum key exchange —
+using X25519.". Before the first connection the line is neutral: a hybrid is chosen
+if the server supports it. The same line goes to the run log: "SSH: key exchange ...".
+`mlkem768x25519-sha256` is in OpenSSH 9.9 and newer, `sntrup761x25519-sha512` —
+in OpenSSH 8.5 and newer (also under the name `sntrup761x25519-sha512@openssh.com`);
+older servers work over X25519 without setup.
 
 ### SSH: path roots and rsync over SSH
 
@@ -288,7 +353,7 @@ The "Advanced settings" spoiler holds "Path root (SFTP browser)", "Path root (rs
 "Path to rsync on the server" (default `rsync`; set `/usr/bin/rsync` if rsync is not in PATH on a
 non-interactive login).
 
-How rsync over SSH works: the app starts its rsync 3.1.1 and passes it the helper `rxssh`
+How rsync over SSH works: the app starts its rsync 3.5.2 and passes it the helper `rxssh`
 (via `-e`). The helper connects to a Unix socket inside the app (random name and token, no
 TCP port), the app opens an SSH exec channel `rsync --server …` and passes the data through.
 Remote command arguments are escaped, so spaces, quotes and non-ASCII names work; `rrsync`
@@ -308,6 +373,9 @@ path and "Folders: N, files: M".
 - Checkboxes above the list: "Show files" and "Hide hidden items" (both on, remembered app-wide).
 - At the bottom left — the side switch "Device" / "Server" (or "Destination folder" /
   "Source folder" for "On device only"), "Cancel" and "Choose".
+- Browsing does not go above the root of shared storage (for example, `/storage/emulated/0`).
+  Without access to shared storage, browsing shows only the app folder
+  `Android/data/org.rxsync.app/files` — the system does not allow reading other folders.
 
 ## 5. rsync options
 
@@ -327,9 +395,11 @@ apply.
 - **▶** on a card runs the profile (while running it becomes **■** and stops it). **▶** and
   **■** in the main header are the batch: all configured profiles in card order.
 - While running, the card shows a line like "Syncing… 2% • 5.20MB/s • ~10.3 GB •
-  ~0:28:19" and a green "Running" badge.
+  ~0:28:19" and a green "Running" badge. The same is shown for a scheduled sync while the
+  main screen is open; in the background the card is not updated and the result comes as a
+  notification.
 - The notification shade shows progress and, at the end, the result ("No errors: …",
-  "Error: …" or "Stopped"). Tapping the notification opens the log. Notifications can be
+  "Error: …" or "Stopped"); with `--delete` the result adds "· N files deleted". Tapping the notification opens the log. Notifications can be
   turned off or made silent (section 12). A pair shows two notifications but plays one sound —
   when both tasks finish.
 - An incomplete profile (no source, destination or server) does not start: badge "Error", the
@@ -337,9 +407,9 @@ apply.
 - If "Sync over Wi-Fi only" (or "Only listed SSIDs") is on and the conditions are not met,
   nothing starts: a manual run or batch shows a message with the reason, a scheduled run adds
   "Skipped. …" to the log.
-- Scheduled sync runs in the background, the app may be closed. All profiles work, including
-  rsync over SSH with key or password. Confirm the server key once by hand: in the background
-  there is no way to ask. Profiles run one by one like a batch; while running, the shade
+- Scheduled sync runs in the background (section 12), the app may be closed. All profiles
+  work, including rsync over SSH with key or password. Profiles run one by one like a batch;
+  while running, the shade
   shows the service notification "Scheduled sync" — Android requires it even if Rxsync
   notifications are off.
 - Each source folder is synced by a separate rsync run into its own destination subfolder —
@@ -366,7 +436,13 @@ Top right — folder icons "source → destination" (device, LAN or globe); with
 the source icon is doubled. A tap opens that folder in the browser. If a device folder is
 already gone, the nearest existing parent opens. A long name scrolls slowly.
 
-Under the name — "Last update: <date>" or "Never".
+Under the name — "Last update: Sunday" (the weekday in the application language), and below it
+"27.12.2026 10:47". A profile that has never run — one line "Last update: Never".
+
+The result badge spans the full width of the card: the round run button sits in the
+top-right corner and does not get in the way of long text. The badge font size is fixed.
+If a line does not fit even across the full width of the card, it scrolls slowly like
+the name.
 
 | Badge | Meaning |
 |---|---|
@@ -374,7 +450,7 @@ Under the name — "Last update: <date>" or "Never".
 | "No errors · No changes" | run succeeded, files unchanged |
 | "No errors · 475 MB" | run succeeded, volume transferred |
 | "Transferred 1 file" / "Transferred 2 files" | run succeeded, volume unknown |
-| "1 file deleted / Transferred 2 files" | same with `--delete` |
+| "No errors · Transferred 2 files · 1 file deleted" | same with `--delete`: deleted files are appended to the result; if files were only deleted — "No errors · 2 files deleted", not "No changes"; with no deletions — the usual result |
 | "Error" (red) | failed; with unencrypted data left, a red "Warning: data is not encrypted" on the right |
 | "No errors · 1 file deleted" (on the leader) | the linked profile deleted unencrypted files from the device |
 | "No errors · 2 files encrypted" | encrypting profile: files encrypted and sent |
@@ -421,13 +497,17 @@ left by earlier runs).
 4. **"Skip already restored (do not overwrite existing)"** (on): files with the same size and time are not overwritten;
    when restoring to a server, files already there are not overwritten.
 5. **"Restore"** — progress, "Stop" button, and a final summary: restored, skipped, not found
-   in the archive, failed.
+   in the archive, failed. If you press Back while restoring, a question "Restore is in
+   progress" appears: "Stop" ends the work (the log says "Stopped by the user."),
+   "Continue" keeps the screen open. Closing the screen in another way (from the recent
+   apps list) also stops the restore.
 
 Details: objects from the server are downloaded one by one into a temporary folder and
 deleted after decryption; every file is verified by SHA-256 and written via `.part`. The
 archive is only read. When restoring to a server the files are decrypted into a temporary
 folder, sent via rsync and wiped; profile options (including `--delete`) do not apply and
-nothing is deleted on the server; free space equal to the archive size is needed. The restore
+nothing is deleted on the server; free space equal to the archive size plus a small reserve
+(1% or 1 MiB, whichever is larger) for temporary files is needed. The restore
 log is `restore_<id>.txt` in the app's service folder.
 
 In the archive root there is a note named and written in the app language at the time the
@@ -441,11 +521,18 @@ the new language on the next run (the previous one stays in the archive).
 **⋮** → "About": name and version in one copyable line, GPL-3.0-only license, the "Open
 license text" button (local copy) and a link to the official text
 https://www.gnu.org/licenses/gpl-3.0.html, the "User guide" button (this document in the
-selected language) and the list of components: rsync 3.1.1 (GPL v3), AndroidX and Material
-(Apache 2.0), Kotlin and kotlinx.coroutines (Apache 2.0), sshj 0.50.0 with slf4j (Apache 2.0
-/ MIT), Bouncy Castle 1.77 (Bouncy Castle Licence). The helper program `rxssh` is part of the
+selected language). Right below it is the "SSH: post-quantum key exchange" block: the list
+of exchanges available on the device. The line "Available: mlkem768x25519-sha256" with
+the grey explanation "(ML-KEM-768 + X25519)" on the next line — when the device supports
+ML-KEM-768; then "Available: sntrup761x25519-sha512" and "(NTRU Prime + X25519)".
+If neither is available — one line "Not available on this device: using X25519".
+Then the list of components: rsync 3.5.2
+(GPL-3.0-or-later), AndroidX (Apache 2.0), Kotlin and kotlinx.coroutines (Apache 2.0),
+sshj 0.50.0 with slf4j and asn-one (Apache 2.0 / MIT), Bouncy Castle 1.87 (Bouncy Castle Licence;
+SSH cryptography, ML-KEM-768, sntrup761/NTRU Prime, TLS for FTPS — BCJSSE). The helper program `rxssh` is part of the
 Rxsync source code (GPL-3.0-only, see NOTICE). The icon is original work for the Rxsync
-project, GPL-3.0-only. Full texts are the `LICENSE` and `NOTICE` files in the repository.
+project, GPL-3.0-only. Full texts are the `LICENSE` and `NOTICE` files in the repository (`NOTICE.en.md` is the English
+  translation of `NOTICE`).
 Below the card with the name and version there is a line: “The source code was created with the
 help of AI assistants under the author's direction. Author: forxsync.”
 
@@ -456,9 +543,7 @@ network named next to the address.
 
 ## 10. Limitations of this version
 
-- The schedule works while the phone is on; the time may shift because of battery saving. If
-  the SSH server key is not confirmed yet, a scheduled run is rejected with "Server key is
-  not confirmed…" — run the profile once by hand.
+- The schedule works while the phone is on; the time may shift because of battery saving.
 - Network search covers the local network and IPv4 only, the port is not filled in.
 - rsync over SSH needs rsync on the server (protocol 30 or newer); with
   `ForceCommand internal-sftp` it will not run — use a dedicated rsync user.
@@ -468,17 +553,17 @@ network named next to the address.
   keys; schedules are included, logs are not.
 - An encrypted archive cannot be read by plain rsync: `…-Encrypted` holds objects in `data/`
   and an encrypted index. Decrypt it with the app (section 8, section 12) or with the
-  `rxsync-decrypt.py` script (Python 3); the format is described in `docs/Формат-архива.md`.
-- In an encrypted run `-n` and `-c` do not apply: comparison uses size and time from the index
+  `rxsync-decrypt.py` script (Python 3); the format is described in `docs/Archive-format.md`.
+- In an encrypted run `-n` does not apply: comparison uses size and time from the index
   and SHA-256 for changed files.
 - Builds are arm64-v8a only.
 
 ## 11. Troubleshooting
 
-- **The schedule did not run** — allow background work (Settings → Background work → "Allow",
-  status "Allowed"; some phones also have "Auto-start"). Check the profile is active and
-  configured, the global schedule is on (or the profile has its own). If the log says "Server
-  key is not confirmed…" — run the profile once by hand.
+- **The schedule did not run** — check that background work is allowed (section 12,
+  "Background work"), the profile is active and configured, the global schedule is on (or
+  the profile has its own). If the log says "Server key is not confirmed…" — run the profile
+  once by hand.
 - **"Sync is not possible — configure the profile first: …"** — fill in the source, destination
   or server as stated.
 - **"rsync password not set"** — "Login" mode with an empty password: enter it or pick
@@ -505,34 +590,34 @@ network named next to the address.
   fix the root in "Advanced settings".
 - **"rsync over SSH error (code 12)" / "ssh: rsync: command not found"** — set the full path
   in "Path to rsync on the server" (e.g. `/usr/bin/rsync`).
-- **"rrsync … error: SSH_ORIGINAL_COMMAND does not run rsync"** — leave `rsync` in "Remote
-  rsync path" (rrsync is set only in `authorized_keys` on the server) and set "Path root
+- **"rrsync … error: SSH_ORIGINAL_COMMAND does not run rsync"** — leave `rsync` in "Path to
+  rsync on the server" (rrsync is set only in `authorized_keys` on the server) and set "Path root
   (rsync)" to the rrsync folder.
 - **"SSH: the server forbids running commands (exec)"** — a normal SSH login with rsync is
   needed (not available with `ForceCommand internal-sftp`).
-- **"SSH login not specified" / "SSH key is not selected or not found" / "SSH password not specified"** — fill in the SSH
+- **"SSH login not specified" / "SSH key not selected" / "SSH password not specified"** — fill in the SSH
   fields for rsync or turn on "Use SFTP browse SSH… for rsync".
 - **"helper rxssh not found"** — reinstall the app.
-- **No access to device folders** — check the storage permission.
+- **No access to device folders** — on Android 8–10 check the storage permission, on
+  Android 11 and later — «All files access» (section 1).
 - **No log** — open "Open log"; for an incomplete profile it shows the reason at once.
 - **Network search found nothing** — the phone must be on the same Wi-Fi, multicast must be
   on in the router; otherwise enter the address by hand.
-- **Deleted a file on the server but it is still in the archive** — it is removed on the next
-  successful run of a pair whose leader is "From server to device"; with a single profile or a
-  pair with a local leader the entry stays.
+- **Deleted a file on the server but it is still in the archive** — see "Delete unencrypted
+  transit data on the device" in section 3.
 
 ## 12. Settings
 
-Opened from **⋮** → "Settings"; the top has the title and a round **✕** button. The export
-password is erased when leaving the screen or rotating the phone. Every item has an **i**
-icon with an explanation — the same things, briefly.
+Opened from **⋮** → "Settings"; the top has the title and a round **✕** button.
+Every item has an **i** icon with an explanation — the same things, briefly.
 
 ### Language
 
 The topmost block: under the title "Language" the drop-down list comes right away (there is
 no separate "Language" row). Items: "As in system" (default; an unknown language means
 English), "Русский/Russian", "中文/Chinese", "English". After a change the screen is rebuilt at
-once and the choice is remembered.
+once and the choice is remembered. System elements inside the app — dates and buttons in
+system dialogs ("Cancel"/"OK") — also follow the chosen language.
 
 Translated: screens, settings, the "i" explanations, dialogs, messages, toasts, the log, this
 guide, and also the note in an archive and the copy name on import ("Copy" / "Дубль" / "副本").
@@ -549,7 +634,7 @@ the light and dark sides keep their own choice.
 becomes utilitarian: no shadows, stripes, noise, gradients or outlines, opaque cards with
 sharp corners and a 1 dp border, folder icons and tags without a backing, buttons as
 underlined accent links, fields and checkboxes in theme colours. A **"Terminal"** checkbox
-appears on the right (off): off — the "Utilitarian" theme (black, white, grey), on —
+appears next to it (off): off — the "Utilitarian" theme (black, white, grey), on —
 "Terminal": on the dark side a black background and green text #33FF33, on the light side a
 white background and dark green #007A00, coloured status badges. The light or dark side comes
 from the "Theme" row.
@@ -569,15 +654,24 @@ field to the theme value. The accent checkbox works with "Monochrome" too. The b
 is always light on a dark system theme: colours come from the app theme, so dialogs, lists
 and buttons stay readable.
 
+With a large system font (from about 130 %), rows where a label sits next to a field or
+button stack into two lines, and buttons and captions wrap by width — the right edge is
+not cut off.
+
 ### Notifications
 
 - **"Enable notifications"** (on) — show sync progress and result in the shade. If off, there
   are no notifications at all and "Silent" becomes inactive.
 - **"Silent"** (on) — notifications without sound or vibration. If off, the result comes with
   sound; progress is always silent (two separate Android channels). A pair plays one sound —
-  when both tasks finish.
+  when both tasks finish. Each result arrives as a new notification even when its text is the
+  same as last time ("No errors · No changes"); the previous result of the profile is replaced.
 - If notifications are off in the system, a link appears under the switches: "App
   notifications are off in the system — open settings".
+- On Android 13 and later notifications need a system permission: Rxsync asks for it on
+  first launch. If you decline, there will be no notifications; you can turn them on via the
+  link under the switches or in Android settings → «Apps» → Rxsync → «Notifications» (may
+  differ).
 
 ### Sync settings
 
@@ -589,6 +683,15 @@ off.
 "Daily, 08:00"). The global time is single. If profiles depend on it, a dialog lists them
 before the change or turning off: their time is kept as "Own schedule". After a reboot, an app
 update, a time or time zone change the schedule is recalculated.
+
+**"Exact alarms"** (Android 12 and later; appears when the schedule is used) — the system
+"Alarms & reminders" permission. With it the schedule runs at the exact time. The "Allow"
+button opens the system screen, on the right the status "Allowed" or "Not allowed", under
+the button a short note "Without this permission the schedule still works, but runs may be
+delayed." Details are behind the "i" icon next to the title: without the permission the
+system runs an inexact alarm with a delay (usually a few minutes, longer in battery saving
+mode), and what was missed Rxsync catches up (it checks the schedule for the last 12 hours);
+after the permission is granted the schedule is recalculated by itself.
 
 **"Sync over Wi-Fi only"** (off) — run (manually, in a batch and on schedule) only when
 connected to Wi-Fi; on mobile data Rxsync shows the reason, and a scheduled run adds "Skipped.
@@ -606,10 +709,12 @@ list".
 ### Background work
 
 Android limits background work (battery saving), so the schedule may not run. The **"Allow"**
-button opens the system window; on the right the status "Allowed" or "Not allowed". If Rxsync
-is not in that window — phone settings → "Battery" → "Battery saving" (may differ) →
-Rxsync → "Don't optimize" / "Unrestricted"; some phones also have "Auto-start". On first
-install Rxsync opens this window once.
+button opens the system "Battery optimization" screen with a list of apps; on the right the
+status "Allowed" or "Not allowed". Find Rxsync in the list and choose "Don't optimize" /
+"Unrestricted" (the name may differ; if there is no list, switch "Allowed" / "All apps").
+If Rxsync is not in the list or a different screen opens — phone settings → "Battery" →
+"Battery saving" (may differ) → Rxsync → "Don't optimize" / "Unrestricted"; some phones
+also have "Auto-start". On first install Rxsync offers to do this itself once.
 
 ### Export and import of app settings
 
@@ -667,9 +772,8 @@ destination folder (device or server), "Skip already restored (do not overwrite 
 a device folder without a profile there is no key — the password is needed, and it can be
 restored to the device only.
 
-**How to decrypt without the app.** The archive root has the note
-`КАК-РАСШИФРОВАТЬ-ENCRYPTED.txt` (in the app language at creation). The `rxsync-decrypt.py`
-script (Python 3, in the source code and in the release): `pip install cryptography argon2-cffi`,
+**How to decrypt without the app.** The note in the archive root is described in section 8.
+The `rxsync-decrypt.py` script (Python 3, in the source code and in the release): `pip install cryptography argon2-cffi`,
 then `python3 rxsync-decrypt.py <archive folder> <where to put files>`; the script asks for
 the password itself. On Android run it in Termux or a similar app with Python. The format is
-described in `docs/Формат-архива.md`.
+described in `docs/Archive-format.md`.

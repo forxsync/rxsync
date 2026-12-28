@@ -61,10 +61,11 @@ object Links {
 
     /** Название для показа: у ведущего 🔗 в конце, у связанного — 🔗 + имя ведущего + « — » + своё. */
     fun title(profile: Profile): String {
-        val own = profile.name.ifBlank { "(без имени)" }
+        val own = profile.name.ifBlank { org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_no_name) }
         if (!isFollower(profile)) return if (hasFollower(profile)) "$own 🔗" else own
         val leader = leaderOf(profile)
-        val leaderName = leader?.name?.ifBlank { "(без имени)" } ?: "(связанный профиль удалён)"
+        val leaderName = leader?.name?.ifBlank { org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_no_name) }
+            ?: org.rxsync.ui.Str.get(org.rxsync.app.R.string.link_deleted)
         return "🔗 $leaderName — $own"
     }
 }

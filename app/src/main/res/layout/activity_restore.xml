@@ -9,7 +9,7 @@
         android:id="@+id/restore_title"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Восстановление архива"
+        android:text="@string/restore_title"
         android:textColor="@color/accent"
         android:textSize="22sp"
         android:textStyle="bold" />
@@ -52,7 +52,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
-                android:text="Или выберите путь к другому архиву вручную"
+                android:text="@string/restore_pick_other"
                 android:textColor="@color/lab_text_secondary"
                 android:textSize="14sp"
                 android:visibility="gone" />
@@ -62,7 +62,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
-                android:text="Откуда восстановить"
+                android:text="@string/restore_source_title"
                 android:textColor="@color/lab_text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold"
@@ -84,15 +84,16 @@
                 android:layout_height="38dp"
                 android:layout_marginTop="8dp"
                 android:tag="themebg:theme_btn_bg"
-                android:text="Выбрать папку…"
+                android:text="@string/restore_pick_folder"
                 android:visibility="gone" />
 
             <TextView
                 android:id="@+id/restore_pass_label"
+                android:labelFor="@+id/restore_password"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
-                android:text="Пароль архива"
+                android:text="@string/restore_password_label"
                 android:textColor="@color/lab_text_primary"
                 android:textSize="15sp" />
 
@@ -102,7 +103,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:inputType="textPassword"
-                android:singleLine="true" />
+                android:singleLine="true"
+                android:importantForAutofill="no" />
 
             <Button
                 android:id="@+id/restore_open"
@@ -110,7 +112,7 @@
                 android:layout_height="38dp"
                 android:layout_marginTop="8dp"
                 android:tag="themebg:theme_btn_bg"
-                android:text="Открыть архив" />
+                android:text="@string/restore_open" />
 
             <TextView
                 android:id="@+id/restore_summary"
@@ -124,7 +126,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
-                android:text="Куда восстановить"
+                android:text="@string/restore_dest_title"
                 android:textColor="@color/lab_text_primary"
                 android:textSize="15sp" />
 
@@ -143,7 +145,7 @@
                 android:layout_height="38dp"
                 android:layout_marginTop="6dp"
                 android:tag="themebg:theme_btn_bg"
-                android:text="Выбрать папку…" />
+                android:text="@string/restore_pick_folder" />
 
             <CheckBox
                 android:id="@+id/restore_skip"
@@ -151,7 +153,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
                 android:checked="true"
-                android:text="Пропускать уже восстановленные (не перезаписывать имеющиеся)"
+                android:text="@string/restore_skip_existing"
                 android:textSize="14sp" />
 
             <TextView
@@ -205,7 +207,7 @@
                 android:layout_marginTop="10dp"
                 android:enabled="false"
                 android:tag="themebg:theme_btn_bg"
-                android:text="Восстановить" />
+                android:text="@string/restore_start" />
 
             <Button
                 android:id="@+id/restore_stop"
@@ -213,7 +215,7 @@
                 android:layout_height="38dp"
                 android:layout_marginTop="8dp"
                 android:tag="themebg:theme_btn_bg"
-                android:text="Остановить"
+                android:text="@string/restore_stop"
                 android:visibility="gone" />
         </LinearLayout>
     </ScrollView>
@@ -224,5 +226,5 @@
         android:layout_height="38dp"
         android:layout_marginTop="10dp"
         android:tag="themebg:theme_btn_bg"
-        android:text="Закрыть" />
+        android:text="@string/common_close" />
 </LinearLayout>

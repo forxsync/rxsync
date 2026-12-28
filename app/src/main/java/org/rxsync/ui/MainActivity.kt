@@ -1,25 +1,23 @@
 package org.rxsync.ui
 
 import android.Manifest
-import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
-import android.os.Environment
 import android.view.View
-import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import org.rxsync.app.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.rxsync.app.databinding.ActivityMainBinding
 import org.rxsync.crypto.KeystoreSecret
-import org.rxsync.data.Access
 import org.rxsync.data.AppSettings
-import org.rxsync.data.Direction
 import org.rxsync.data.Links
 import org.rxsync.data.Profile
 import org.rxsync.data.ProfileStore
@@ -29,25 +27,35 @@ import org.rxsync.sync.NetRule
 import org.rxsync.sync.ProfileData
 import org.rxsync.sync.RestoreRunner
 import org.rxsync.sync.RsyncRunner
+import org.rxsync.sync.RunBus
 import org.rxsync.sync.ScheduleAlarm
 import org.rxsync.sync.SyncOutcome
 import org.rxsync.sync.recordOutcome
+import org.rxsync.util.Storage
+import org.rxsync.util.appScope
 import java.util.concurrent.ConcurrentHashMap
+import org.rxsync.app.R
 
 class MainActivity : ThemedActivity() {
 
+    private lateinit var binding: ActivityMainBinding
     private lateinit var adapter: ProfileAdapter
-    private lateinit var empty: TextView
     /** Профили, которые сейчас идут из этого экрана (для карточки и кнопки «Стоп»). */
     private val running: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
-    /** Профиль и сторона, ожидающие разрешения на память для обзора папок. */
+    /** Профиль и сторона, ожидающие доступа к памяти для обзора папок. */
     private var pendingFolder: Pair<String, Boolean>? = null
+    /** Профиль, ожидающий доступа к памяти для запуска. */
+    private var pendingStart: String? = null
+    /** Батч, ожидающий доступа к памяти. */
+    private var pendingBatch = false
 
     /** Режим правки порядка карточек (⋮ → «Изменить порядок карточек»). */
     private var editMode = false
     /** Порядок карточек на момент входа в правку — для «Отмена». */
     private var orderBeforeEdit: List<String> = emptyList()
+    /** Аниматор списка до входа в правку порядка: в правке он выключен, чтобы карточки не мерцали. */
+    private var savedAnimator: RecyclerView.ItemAnimator? = null
 
     /** Батч: профили запускаются по очереди в одном потоке. */
     private var batchActive = false
@@ -58,13 +66,13 @@ class MainActivity : ThemedActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
         ProfileStore.init(this)
         Secrets.migrateLegacy(this)
         ScheduleAlarm.reload(this)
 
-        empty = findViewById(R.id.empty)
-        val list = findViewById<RecyclerView>(R.id.profiles)
+        val list = binding.profiles
         list.layoutManager = LinearLayoutManager(this)
         adapter = ProfileAdapter(
             onClick = { p ->
@@ -76,7 +84,7 @@ class MainActivity : ThemedActivity() {
             onRun = { p -> startSync(p) },
             onStop = { p ->
                 RsyncRunner.stop(p.id)
-                adapter.setProgress(p.id, "Остановка…")
+                adapter.setProgress(p.id, getString(R.string.status_stopping))
             },
             onFolders = { p, isSource -> openFolder(p, isSource, null) },
             onLong = { p -> showProfileMenu(p) }
@@ -84,25 +92,95 @@ class MainActivity : ThemedActivity() {
         list.adapter = adapter
         attachReorder(list)
 
-        findViewById<View>(R.id.header_cancel).setOnClickListener { exitEditMode(false) }
-        findViewById<View>(R.id.header_done).setOnClickListener { exitEditMode(true) }
-        findViewById<View>(R.id.batch_start).setOnClickListener { startBatch() }
-        findViewById<View>(R.id.batch_stop).setOnClickListener { stopBatch() }
-        findViewById<TextView>(R.id.main_menu).setOnClickListener { showMainMenu() }
-        findViewById<View>(R.id.add_profile).setOnClickListener {
+        val header = binding.viewMainHeader
+        header.headerCancel.setOnClickListener { exitEditMode(false) }
+        header.headerDone.setOnClickListener { exitEditMode(true) }
+        header.batchStart.setOnClickListener { startBatch() }
+        header.batchStop.setOnClickListener { stopBatch() }
+        header.mainMenu.setOnClickListener { showMainMenu() }
+        header.addProfile.setOnClickListener {
             // Первый свободный номер: после удаления профилей имена не повторяются.
             val used = ProfileStore.all().map { it.name }.toHashSet()
-            var n = 1
-            while (used.contains("Профиль $n")) n++
-            ProfileStore.save(Profile(id = ProfileStore.newId(), name = "Профиль $n"))
+            val n = ProfileCards.nextFreeNumber(used) { getString(R.string.main_profile_name, it) }
+            ProfileStore.save(Profile(id = ProfileStore.newId(), name = getString(R.string.main_profile_name, n)))
             refresh()
         }
+
+        // «Назад»: в правке порядка карточек — отмена правки, иначе обычный выход.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (editMode) {
+                    exitEditMode(false)
+                    return
+                }
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+            }
+        })
     }
 
     override fun onResume() {
         super.onResume()
         refresh()
-        maybePromptBackground()
+        // Пока экран открыт, карточка показывает и фоновую синхронизацию (расписание, служба).
+        RunBus.addListener(runBusListener)
+        for ((id, line) in RunBus.snapshot()) adapter.setProgress(id, line)
+        resumePending()
+        // При первом запуске — один вопрос за раз: сначала уведомления (Android 13+), затем фон.
+        if (!promptNotifications()) maybePromptBackground()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        // В фоне карточки не обновляются: экран не на виду.
+        RunBus.removeListener(runBusListener)
+    }
+
+    /**
+     * Ход фонового запуска: строка прогресса на карточке; когда запуск закончился —
+     * карточка возвращается к итогу (он уже записан в профиль).
+     */
+    private val runBusListener = object : RunBus.Listener {
+        override fun onRunProgress(profileId: String, line: String?) {
+            uiScope.launch {
+                if (line != null) {
+                    adapter.setProgress(profileId, line)
+                } else {
+                    adapter.setRunning(profileId, false)
+                    refresh()
+                }
+            }
+        }
+    }
+
+    /** Спрашивали ли уже разрешение на уведомления в этом запуске экрана. */
+    private var notifPromptChecked = false
+
+    /**
+     * Android 13 и новее: при первом запуске просим разрешение на уведомления — без него
+     * не будет ни хода синхронизации, ни её итога в шторке. true — окно показано.
+     */
+    private fun promptNotifications(): Boolean {
+        if (notifPromptChecked) return false
+        notifPromptChecked = true
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return false
+        if (AppSettings.notifPromptShown(this)) return false
+        AppSettings.setNotifPromptShown(this, true)
+        ThemedDialog.Builder(this)
+            .setTitle(R.string.notif_perm_title)
+            .setMessage(R.string.notif_perm_msg)
+            .setPositiveButton(R.string.notif_perm_allow) { _, _ ->
+                ActivityCompat.requestPermissions(
+                    this,
+                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                    REQ_NOTIFICATIONS
+                )
+                maybePromptBackground()
+            }
+            .setNegativeButton(R.string.notif_perm_later) { _, _ -> maybePromptBackground() }
+            .show()
+        return true
     }
 
     /**
@@ -122,18 +200,10 @@ class MainActivity : ThemedActivity() {
         }
         AppSettings.setBgPromptShown(this, true)
         ThemedDialog.Builder(this)
-            .setTitle("Работа в фоне")
-            .setMessage(
-                "Android по умолчанию не даёт приложениям работать в фоне: останавливает их, " +
-                    "чтобы сэкономить батарею. Из-за этого синхронизация по расписанию может " +
-                    "не сработать.\n\n" +
-                    "Нажмите «Разрешить» — откроется системное окно. В нём выберите «Разрешить» " +
-                    "(или «Не оптимизировать»), а если название пункта другое — найдите Rxsync " +
-                    "и разрешите ему работу в фоне.\n\n" +
-                    "Это можно сделать и позже: «Настройки» → «Работа в фоне»."
-            )
-            .setPositiveButton("Разрешить") { _, _ -> BackgroundWork.openAllowScreen(this) }
-            .setNegativeButton("Позже", null)
+            .setTitle(R.string.settings_bg_title)
+            .setMessage(R.string.main_bg_message)
+            .setPositiveButton(R.string.settings_bg_allow) { _, _ -> BackgroundWork.openAllowScreen(this) }
+            .setNegativeButton(R.string.main_bg_later, null)
             .show()
     }
 
@@ -142,21 +212,24 @@ class MainActivity : ThemedActivity() {
         val fixed = adapter.submit(items)
         // Порядок в хранилище с прежних версий мог нарушать правило «ведомый сразу под ведущим».
         if (fixed) ProfileStore.reorder(adapter.orderIds())
-        empty.visibility = if (items.isEmpty()) TextView.VISIBLE else TextView.GONE
+        binding.empty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
     }
 
     private fun showMainMenu() {
-        val items = ArrayList<String>()
-        if (ProfileStore.all().size > 1) items.add("Изменить порядок карточек")
-        items.add("Настройки")
-        items.add("О приложении")
+        val ids = MainRules.mainMenu(ProfileStore.all().size).map {
+            when (it) {
+                MainRules.Menu.REORDER -> R.string.main_menu_reorder
+                MainRules.Menu.SETTINGS -> R.string.main_menu_settings
+                MainRules.Menu.ABOUT -> R.string.main_menu_about
+            }
+        }
+        val items = ids.map { getString(it) }
         ThemedDialog.Builder(this)
             .setItems(items.toTypedArray()) { _, which ->
-                when (items[which]) {
-                    "Изменить порядок карточек" -> enterEditMode()
-                    "Настройки" -> startActivity(Intent(this, SettingsActivity::class.java))
-                    "О приложении" -> startActivity(Intent(this, AboutActivity::class.java))
-                }
+                val id = ids[which]
+                if (id == R.string.main_menu_reorder) enterEditMode()
+                else if (id == R.string.main_menu_settings) startActivity(Intent(this, SettingsActivity::class.java))
+                else startActivity(Intent(this, AboutActivity::class.java))
             }
             .show()
     }
@@ -182,20 +255,26 @@ class MainActivity : ThemedActivity() {
     }
 
     private fun enterEditMode() {
-        if (batchActive || running.isNotEmpty()) {
-            Toast.makeText(this, Tr.t("Дождитесь окончания синхронизации"), Toast.LENGTH_SHORT).show()
-            return
-        }
         val all = ProfileStore.all()
-        if (all.size < 2) {
-            Toast.makeText(this, Tr.t("Для изменения порядка нужно хотя бы два профиля"), Toast.LENGTH_SHORT).show()
-            return
+        when (MainRules.editCheck(batchActive, running.size, all.size)) {
+            MainRules.EditCheck.WAIT -> {
+                Toast.makeText(this, R.string.main_edit_wait, Toast.LENGTH_SHORT).show()
+                return
+            }
+            MainRules.EditCheck.NEED_TWO -> {
+                Toast.makeText(this, R.string.main_edit_need_two, Toast.LENGTH_SHORT).show()
+                return
+            }
+            MainRules.EditCheck.OK -> Unit
         }
         orderBeforeEdit = all.map { it.id }
         editMode = true
+        // В правке порядка карточки только перетаскиваются: анимации смены мест не нужны.
+        savedAnimator = binding.profiles.itemAnimator
+        binding.profiles.itemAnimator = null
         adapter.editMode = true
         applyEditUi()
-        Toast.makeText(this, Tr.t("Держите карточку и перетаскивайте"), Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, R.string.main_edit_hint, Toast.LENGTH_SHORT).show()
     }
 
     /** Выход из правки: [save] true — оставить новый порядок, false — вернуть прежний. */
@@ -203,6 +282,8 @@ class MainActivity : ThemedActivity() {
         if (!editMode) return
         if (!save) ProfileStore.reorder(orderBeforeEdit)
         editMode = false
+        binding.profiles.itemAnimator = savedAnimator
+        savedAnimator = null
         adapter.editMode = false
         applyEditUi()
         refresh()
@@ -211,38 +292,47 @@ class MainActivity : ThemedActivity() {
     private fun applyEditUi() {
         val editVis = if (editMode) View.VISIBLE else View.GONE
         val normVis = if (editMode) View.GONE else View.VISIBLE
-        findViewById<View>(R.id.batch_start).visibility = normVis
-        findViewById<View>(R.id.batch_stop).visibility = normVis
-        findViewById<View>(R.id.main_menu).visibility = normVis
-        findViewById<View>(R.id.add_profile).visibility = normVis
-        findViewById<View>(R.id.header_cancel).visibility = editVis
-        findViewById<View>(R.id.header_done).visibility = editVis
-    }
-
-    @Suppress("DEPRECATION")
-    override fun onBackPressed() {
-        if (editMode) {
-            exitEditMode(false)
-            return
-        }
-        super.onBackPressed()
+        val header = binding.viewMainHeader
+        header.batchStart.visibility = normVis
+        header.batchStop.visibility = normVis
+        header.mainMenu.visibility = normVis
+        header.addProfile.visibility = normVis
+        header.headerCancel.visibility = editVis
+        header.headerDone.visibility = editVis
     }
 
     // ---------- запуск синхронизации ----------
 
-    private fun listenerFor(profile: Profile) = object : RsyncRunner.Listener {
+    /**
+     * Слушатель хода. [notifyProfile] и [notifyTitle] — для уведомления в шторке:
+     * у пары ход ведомого обновляет одно уведомление с заголовком «ведущий → ведомый».
+     */
+    private fun listenerFor(
+        profile: Profile,
+        notifyProfile: Profile = profile,
+        notifyTitle: String = profile.name
+    ) = object : RsyncRunner.Listener {
         override fun onProgress(percent: Int, speed: String, eta: String, bytes: Long) {
             val parts = ArrayList<String>()
             parts.add("$percent%")
             if (speed.isNotEmpty()) parts.add(speed)
-            if (bytes >= 0) parts.add("~" + Fmt.bytes(bytes))
+            if (bytes >= 0) parts.add("~" + Fmt.bytes(this@MainActivity, bytes))
             if (eta.isNotEmpty()) parts.add("~$eta")
-            val line = "Синхронизация… " + parts.joinToString(" • ")
-            runOnUiThread {
-                adapter.setProgress(profile.id, line)
-                Notifier.progress(this@MainActivity, profile, line)
+            val line = getString(R.string.main_syncing, parts.joinToString(" • "))
+            // progress сообщает фоновый поток синхронизации — переносим в главный.
+            appScope.launch(Dispatchers.Main) {
+                onUi { adapter.setProgress(profile.id, line) }
+                Notifier.progress(this@MainActivity, notifyProfile, line, notifyTitle)
             }
         }
+    }
+
+    /**
+     * Обновление экрана из фоновой задачи. Область экрана отменяется в [onDestroy],
+     * поэтому в закрытый экран обновление не попадёт.
+     */
+    private fun onUi(block: () -> Unit) {
+        uiScope.launch { block() }
     }
 
     private fun applyOutcome(profile: Profile, outcome: SyncOutcome) {
@@ -252,170 +342,173 @@ class MainActivity : ThemedActivity() {
 
     private fun startSync(profile: Profile) {
         if (!profile.active) {
-            Toast.makeText(this, Tr.t("Сначала активируйте профиль в настройках"), Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.main_activate_first, Toast.LENGTH_SHORT).show()
             return
         }
         NetRule.denyReason(this)?.let { reason ->
-            Toast.makeText(this, Tr.t(reason), Toast.LENGTH_LONG).show()
+            Toast.makeText(this, reason, Toast.LENGTH_LONG).show()
             return
         }
         if (!hasStorage()) {
-            ActivityCompat.requestPermissions(
-                this,
-                arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE),
-                REQ_STORAGE
-            )
+            pendingStart = profile.id
+            requestStorage()
             return
         }
         if (!running.add(profile.id)) return
         // Профиль мог уже идти по расписанию или в батче — второй запуск не начинаем.
         if (!RsyncRunner.claim(profile.id)) {
             running.remove(profile.id)
-            Toast.makeText(this, Tr.t("Синхронизация уже идёт"), Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.main_running, Toast.LENGTH_SHORT).show()
             return
         }
         adapter.setRunning(profile.id, true)
-        adapter.setProgress(profile.id, "Запуск…")
-        Thread {
+        adapter.setProgress(profile.id, getString(R.string.main_starting))
+        appScope.launch {
             try {
-                val prompt = HostKeyPromptUi.create(this)
-                val outcome = RsyncRunner.run(this, profile, listenerFor(profile), prompt)
+                val prompt = HostKeyPromptUi.create(this@MainActivity)
+                val outcome = RsyncRunner.run(this@MainActivity, profile, listenerFor(profile), prompt)
                 applyOutcome(profile, outcome)
                 // После успешного ведущего — связанный профиль.
                 val follower = Links.followerOf(profile.id)
-                val runFollower = follower != null && LinkedRun.shouldRunAfter(this, outcome, follower) &&
-                    RsyncRunner.validate(this, follower) == null && RsyncRunner.claim(follower.id)
+                val runFollower = follower != null && LinkedRun.shouldRunAfter(this@MainActivity, outcome, follower) &&
+                    RsyncRunner.validate(this@MainActivity, follower) == null && RsyncRunner.claim(follower.id)
                 RsyncRunner.release(profile.id)
-                runOnUiThread {
+                onUi {
                     running.remove(profile.id)
                     adapter.setRunning(profile.id, false)
-                    // У пары звук один: итог ведущего показывается молча, звучит итог ведомого.
-                    Notifier.result(this, profile, outcome, quiet = runFollower)
                     refresh()
                 }
                 if (runFollower && follower != null) {
+                    // Пара показывает в шторке одно уведомление: ход ведущего в нём остаётся,
+                    // а итог выводится один раз — общий, после ведомого.
+                    val pairTitle = Notifier.pairTitle(this@MainActivity, profile, follower)
                     running.add(follower.id)
+                    onUi {
+                        adapter.setRunning(follower.id, true)
+                        adapter.setProgress(follower.id, getString(R.string.main_starting))
+                    }
                     try {
-                        runOnUiThread {
-                            adapter.setRunning(follower.id, true)
-                            adapter.setProgress(follower.id, "Запуск…")
-                        }
-                        val fOutcome = RsyncRunner.run(this, follower, listenerFor(follower), prompt)
+                        val fOutcome = RsyncRunner.run(
+                            this@MainActivity, follower, listenerFor(follower, profile, pairTitle), prompt
+                        )
                         applyOutcome(follower, fOutcome)
-                        runOnUiThread {
-                            Notifier.result(this, follower, fOutcome)
-                            refresh()
+                        withContext(Dispatchers.Main) {
+                            Notifier.pairResult(this@MainActivity, profile, follower, outcome, fOutcome)
                         }
+                        onUi { refresh() }
                     } finally {
                         RsyncRunner.release(follower.id)
-                        runOnUiThread {
+                        onUi {
                             running.remove(follower.id)
                             adapter.setRunning(follower.id, false)
                         }
+                    }
+                } else {
+                    withContext(Dispatchers.Main) {
+                        Notifier.result(this@MainActivity, profile, outcome)
                     }
                 }
             } catch (e: Exception) {
                 RsyncRunner.release(profile.id)
                 running.remove(profile.id)
-                runOnUiThread {
+                onUi {
                     adapter.setRunning(profile.id, false)
                     refresh()
                 }
             }
-        }.start()
+        }
     }
 
     /** Батч: по очереди запускает все настроенные профили. */
     private fun startBatch() {
         if (!hasStorage()) {
-            ActivityCompat.requestPermissions(
-                this,
-                arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE),
-                REQ_STORAGE
-            )
+            pendingBatch = true
+            requestStorage()
             return
         }
         if (batchActive || running.isNotEmpty()) {
-            Toast.makeText(this, Tr.t("Синхронизация уже идёт"), Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.main_running, Toast.LENGTH_SHORT).show()
             return
         }
         NetRule.denyReason(this)?.let { reason ->
-            Toast.makeText(this, Tr.t(reason), Toast.LENGTH_LONG).show()
+            Toast.makeText(this, reason, Toast.LENGTH_LONG).show()
             return
         }
         // Связанные профили в батче отдельно не участвуют: пара запускается как целое.
-        val items = ProfileStore.all().filter {
-            it.active && RsyncRunner.validate(this, it) == null && it.linkLeaderId.isEmpty()
-        }
+        val items = ProfileCards.batchItems(ProfileStore.all()) { RsyncRunner.validate(this, it) == null }
         if (items.isEmpty()) {
-            Toast.makeText(this, Tr.t("Нет настроенных профилей"), Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.main_no_profiles, Toast.LENGTH_SHORT).show()
             return
         }
         batchActive = true
         batchCancelled = false
-        Thread {
+        appScope.launch {
             for (p in items) {
                 if (batchCancelled) break
                 val current = ProfileStore.get(p.id) ?: continue
-                if (!current.active || RsyncRunner.validate(this, current) != null) continue
+                if (!current.active || RsyncRunner.validate(this@MainActivity, current) != null) continue
                 // Профиль уже идёт (например, по расписанию) — пропускаем.
                 if (!RsyncRunner.claim(current.id)) continue
                 batchCurrentId = current.id
-                runOnUiThread {
-                    running.add(current.id)
+                running.add(current.id)
+                onUi {
                     adapter.setRunning(current.id, true)
-                    adapter.setProgress(current.id, "Запуск…")
+                    adapter.setProgress(current.id, getString(R.string.main_starting))
                 }
                 try {
-                    val prompt = HostKeyPromptUi.create(this)
-                    val outcome = RsyncRunner.run(this, current, listenerFor(current), prompt)
+                    val prompt = HostKeyPromptUi.create(this@MainActivity)
+                    val outcome = RsyncRunner.run(this@MainActivity, current, listenerFor(current), prompt)
                     applyOutcome(current, outcome)
                     val follower = if (!batchCancelled) Links.followerOf(current.id) else null
-                    val runFollower = follower != null && LinkedRun.shouldRunAfter(this, outcome, follower) &&
-                        follower.active && RsyncRunner.validate(this, follower) == null &&
+                    val runFollower = follower != null && LinkedRun.shouldRunAfter(this@MainActivity, outcome, follower) &&
+                        follower.active && RsyncRunner.validate(this@MainActivity, follower) == null &&
                         RsyncRunner.claim(follower.id)
                     RsyncRunner.release(current.id)
-                    runOnUiThread {
+                    onUi {
                         running.remove(current.id)
                         adapter.setRunning(current.id, false)
-                        // У пары звук один: итог ведущего показывается молча, звучит итог ведомого.
-                        Notifier.result(this, current, outcome, quiet = runFollower)
                         refresh()
                     }
                     if (runFollower && follower != null) {
+                        // У пары одно уведомление на всю пару: итог выводится после ведомого.
+                        val pairTitle = Notifier.pairTitle(this@MainActivity, current, follower)
                         batchCurrentId = follower.id
                         running.add(follower.id)
+                        onUi {
+                            adapter.setRunning(follower.id, true)
+                            adapter.setProgress(follower.id, getString(R.string.main_starting))
+                        }
                         try {
-                            runOnUiThread {
-                                adapter.setRunning(follower.id, true)
-                                adapter.setProgress(follower.id, "Запуск…")
-                            }
-                            val fOutcome = RsyncRunner.run(this, follower, listenerFor(follower), prompt)
+                            val fOutcome = RsyncRunner.run(
+                                this@MainActivity, follower, listenerFor(follower, current, pairTitle), prompt
+                            )
                             applyOutcome(follower, fOutcome)
-                            runOnUiThread {
-                                Notifier.result(this, follower, fOutcome)
-                                refresh()
+                            withContext(Dispatchers.Main) {
+                                Notifier.pairResult(this@MainActivity, current, follower, outcome, fOutcome)
                             }
+                            onUi { refresh() }
                         } finally {
                             RsyncRunner.release(follower.id)
-                            runOnUiThread {
+                            onUi {
                                 running.remove(follower.id)
                                 adapter.setRunning(follower.id, false)
                             }
                         }
                         batchCurrentId = null
+                    } else {
+                        withContext(Dispatchers.Main) {
+                            Notifier.result(this@MainActivity, current, outcome)
+                        }
                     }
                 } finally {
                     RsyncRunner.release(current.id)
                     batchCurrentId = null
                 }
             }
-            runOnUiThread {
-                batchActive = false
-                batchCancelled = false
-                batchCurrentId = null
-            }
-        }.start()
+            batchActive = false
+            batchCancelled = false
+            batchCurrentId = null
+        }
     }
 
     private fun stopBatch() {
@@ -427,23 +520,31 @@ class MainActivity : ThemedActivity() {
     // ---------- меню профиля (долгий тап) ----------
 
     private fun showProfileMenu(p: Profile) {
-        val items = ArrayList<String>()
         // У связанного профиля клонирования нет: он всегда идёт парой с ведущим.
-        if (p.linkLeaderId.isEmpty()) items.add("Клонировать профиль")
-        if (RestoreRunner.candidates(p).isNotEmpty()) items.add("Восстановить из архива…")
-        items.add(if (p.active) "Деактивировать профиль" else "Активировать профиль")
-        items.add("Удалить профиль")
-        items.add("Открыть лог")
+        val ids = MainRules.profileMenu(
+            cloneAllowed = p.linkLeaderId.isEmpty(),
+            hasRestore = RestoreRunner.candidates(p).isNotEmpty(),
+            active = p.active
+        ).map {
+            when (it) {
+                MainRules.Item.CLONE -> R.string.menu_clone
+                MainRules.Item.RESTORE -> R.string.menu_restore
+                MainRules.Item.ACTIVATE -> R.string.menu_activate
+                MainRules.Item.DEACTIVATE -> R.string.menu_deactivate
+                MainRules.Item.DELETE -> R.string.menu_delete
+                MainRules.Item.LOG -> R.string.menu_log
+            }
+        }
+        val items = ids.map { getString(it) }
         ThemedDialog.Builder(this)
             .setTitle(Links.title(p))
             .setItems(items.toTypedArray()) { _, which ->
-                when (items[which]) {
-                    "Клонировать профиль" -> cloneProfile(p)
-                    "Восстановить из архива…" -> openRestore(p)
-                    "Деактивировать профиль", "Активировать профиль" -> toggleActive(p)
-                    "Удалить профиль" -> confirmDelete(p)
-                    "Открыть лог" -> openLog(p)
-                }
+                val id = ids[which]
+                if (id == R.string.menu_clone) cloneProfile(p)
+                else if (id == R.string.menu_restore) openRestore(p)
+                else if (id == R.string.menu_activate || id == R.string.menu_deactivate) toggleActive(p)
+                else if (id == R.string.menu_delete) confirmDelete(p)
+                else openLog(p)
             }
             .show()
     }
@@ -455,7 +556,7 @@ class MainActivity : ThemedActivity() {
         refresh()
         Toast.makeText(
             this,
-            Tr.t(if (p.active) "Профиль активирован" else "Профиль деактивирован"),
+            getString(if (p.active) R.string.main_profile_on else R.string.main_profile_off),
             Toast.LENGTH_SHORT
         ).show()
     }
@@ -464,11 +565,11 @@ class MainActivity : ThemedActivity() {
         val follower = Links.followerOf(p.id)
         if (follower != null) {
             ThemedDialog.Builder(this)
-                .setTitle("Клонировать профиль")
-                .setItems(arrayOf("Клонировать оба профиля", "Только основной профиль")) { _, which ->
+                .setTitle(R.string.menu_clone)
+                .setItems(arrayOf(getString(R.string.main_clone_both), getString(R.string.main_clone_main))) { _, which ->
                     doClone(p, follower, which == 0)
                 }
-                .setNegativeButton("Отмена", null)
+                .setNegativeButton(R.string.common_cancel, null)
                 .show()
             return
         }
@@ -477,7 +578,7 @@ class MainActivity : ThemedActivity() {
 
     /** Копия профиля (без итогов прошлых запусков); при [withFollower] — и связанный с ним. */
     private fun doClone(p: Profile, follower: Profile?, withFollower: Boolean) {
-        val base = p.name.ifBlank { "Профиль" }
+        val base = p.name.ifBlank { getString(R.string.main_profile_base) }
         val names = ProfileStore.all().map { it.name }.toHashSet()
         var n = 1
         while (names.contains("$base - copy $n")) n++
@@ -499,7 +600,7 @@ class MainActivity : ThemedActivity() {
         ProfileStore.save(copy)
         copySecrets(p.id, newId)
         if (follower != null && withFollower) {
-            val fBase = follower.name.ifBlank { "Транзит" }
+            val fBase = follower.name.ifBlank { getString(R.string.main_transit_base) }
             var k = 1
             while (names.contains("$fBase - copy $k")) k++
             val fId = ProfileStore.newId()
@@ -523,7 +624,7 @@ class MainActivity : ThemedActivity() {
         }
         ScheduleAlarm.reload(this)
         refresh()
-        Toast.makeText(this, Tr.t("Профиль клонирован"), Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, R.string.main_cloned, Toast.LENGTH_SHORT).show()
     }
 
     /** Пароли профиля расшифровываются во временный массив и сразу шифруются для нового профиля. */
@@ -553,18 +654,18 @@ class MainActivity : ThemedActivity() {
         val follower = Links.followerOf(p.id)
         if (follower != null) {
             ThemedDialog.Builder(this)
-                .setTitle("Удалить профиль?")
-                .setMessage("У профиля «${Links.title(p)}» есть связанный профиль. Можно удалить только основной — связанный останется и станет обычным, — или удалить оба.")
-                .setNegativeButton("Отмена", null)
-                .setNeutralButton("Отвязать связанный") { _, _ -> deleteProfile(p, follower, deleteFollower = false) }
-                .setPositiveButton("Удалить оба") { _, _ -> deleteProfile(p, follower, deleteFollower = true) }
+                .setTitle(R.string.main_delete_title)
+                .setMessage(getString(R.string.main_delete_linked_msg, Links.title(p)))
+                .setNegativeButton(R.string.common_cancel, null)
+                .setNeutralButton(R.string.main_delete_unlink) { _, _ -> deleteProfile(p, follower, deleteFollower = false) }
+                .setPositiveButton(R.string.main_delete_both) { _, _ -> deleteProfile(p, follower, deleteFollower = true) }
                 .show()
             return
         }
         ThemedDialog.Builder(this)
-            .setMessage("Удалить профиль «${p.name}»? Пароли тоже будут удалены.")
-            .setNegativeButton("Отмена", null)
-            .setPositiveButton("Удалить") { _, _ -> deleteProfile(p, null, false) }
+            .setMessage(getString(R.string.main_delete_msg, p.name))
+            .setNegativeButton(R.string.common_cancel, null)
+            .setPositiveButton(R.string.main_delete) { _, _ -> deleteProfile(p, null, false) }
             .show()
     }
 
@@ -607,64 +708,50 @@ class MainActivity : ThemedActivity() {
 
     // ---------- обзор папок с карточки ----------
 
-    private fun sideLocal(direction: String, isSource: Boolean): Boolean = when (direction) {
-        Direction.LOCAL -> true
-        Direction.FROM_SERVER -> !isSource
-        else -> isSource
-    }
+    private fun sideLocal(direction: String, isSource: Boolean): Boolean =
+        ProfileCards.sideLocal(direction, isSource)
 
-    private fun localStart(): String =
-        Environment.getExternalStorageDirectory()?.absolutePath ?: "/"
+    private fun localStart(): String = Storage.startDir(this)
 
     private fun openFolder(profile: Profile, isSource: Boolean, startOverride: String?) {
         val local = sideLocal(profile.direction, isSource)
         if (local && !hasStorage()) {
             pendingFolder = profile.id to isSource
-            ActivityCompat.requestPermissions(
-                this,
-                arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE),
-                REQ_STORAGE
-            )
+            requestStorage()
             return
         }
-        val remoteDefault = if (profile.access == Access.SFTP) "" else "/"
-        val start = startOverride ?: if (isSource) {
-            profile.sources.firstOrNull { it.isNotBlank() } ?: (if (local) localStart() else remoteDefault)
-        } else {
-            profile.destination.ifBlank { if (local) localStart() else remoteDefault }
-        }
+        val start = MainRules.folderStart(
+            local = local, isSource = isSource, access = profile.access,
+            sources = profile.sources, destination = profile.destination,
+            localStart = localStart(), startOverride = startOverride
+        )
         showFolderDialog(profile, isSource, start)
     }
 
     private fun showFolderDialog(profile: Profile, isSource: Boolean, start: String) {
         val local = sideLocal(profile.direction, isSource)
         if (!local && profile.host.isBlank()) {
-            Toast.makeText(this, Tr.t("Сначала укажи адрес сервера в профиле"), Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, R.string.main_no_server, Toast.LENGTH_SHORT).show()
             return
         }
-        val localMode = profile.direction == Direction.LOCAL
         val otherLocal = sideLocal(profile.direction, !isSource)
-        val switchLabel = when {
-            localMode -> if (isSource) "Папка назначения" else "Папка источника"
-            otherLocal -> "Устройство"
-            else -> "Сервер"
+        val switchLabel = when (MainRules.switchKind(profile.direction, otherLocal)) {
+            MainRules.SwitchKind.OTHER_ITEM -> getString(if (isSource) R.string.item_dest else R.string.item_source)
+            MainRules.SwitchKind.DEVICE -> getString(R.string.main_switch_device)
+            MainRules.SwitchKind.SERVER -> getString(R.string.main_switch_server)
         }
-        val otherPath = if (isSource) {
-            profile.destination.ifBlank { null }
-        } else {
-            profile.sources.firstOrNull { it.isNotBlank() }
-        }
-        val missing = if (isSource) {
-            "Сначала выберите папку назначения в настройках профиля"
-        } else {
-            "Сначала выберите папку источника в настройках профиля"
-        }
-        val title = when {
-            local || localMode -> "Выбор папки"
-            profile.access == Access.SFTP -> "Папка на сервере (SFTP)"
-            profile.ftpSecure -> "Папка на сервере (FTPS)"
-            else -> "Папка на сервере (FTP)"
-        }
+        val otherPath = MainRules.otherPath(isSource, profile.destination, profile.sources)
+        val missing = getString(
+            if (isSource) R.string.main_dest_first else R.string.main_source_first
+        )
+        val title = getString(
+            when (MainRules.pickTitle(local, profile.direction, profile.access, profile.ftpSecure)) {
+                MainRules.PickTitle.DEVICE -> R.string.main_pick_title
+                MainRules.PickTitle.SFTP -> R.string.main_pick_sftp
+                MainRules.PickTitle.FTPS -> R.string.main_pick_ftps
+                MainRules.PickTitle.FTP -> R.string.main_pick_ftp
+            }
+        )
         BrowserDialog.show(
             activity = this,
             profile = profile,
@@ -690,28 +777,57 @@ class MainActivity : ThemedActivity() {
         )
     }
 
-    private fun hasStorage(): Boolean =
-        ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) ==
-            PackageManager.PERMISSION_GRANTED
+    private fun hasStorage(): Boolean = Storage.hasAccess(this)
+
+    /**
+     * Запрос доступа к папкам в общей памяти: на Android 11 и новее — системный экран
+     * «Доступ ко всем файлам», на Android 10 и ниже — обычный запрос разрешения на память.
+     */
+    private fun requestStorage() {
+        if (Storage.needsAllFiles()) {
+            StoragePrompt.open(this) { clearPendingStorage(R.string.main_no_storage) }
+        } else {
+            Storage.requestLegacy(this, REQ_STORAGE)
+        }
+    }
+
+    /** Отложенное действие отменено (нет доступа): сбрасываем его и показываем сообщение. */
+    private fun clearPendingStorage(message: Int) {
+        pendingFolder = null
+        pendingStart = null
+        pendingBatch = false
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
+    /** Возврат с экрана разрешений: доступ появился — продолжаем отложенное действие. */
+    private fun resumePending() {
+        if (!hasStorage()) return
+        val folder = pendingFolder
+        val start = pendingStart
+        val batch = pendingBatch
+        pendingFolder = null
+        pendingStart = null
+        pendingBatch = false
+        when (val action = MainRules.pending(folder, start, batch)) {
+            is MainRules.Pending.Folder -> ProfileStore.get(action.profileId)?.let { openFolder(it, action.isSource, null) }
+            is MainRules.Pending.Start -> ProfileStore.get(action.profileId)?.let { startSync(it) }
+            MainRules.Pending.Batch -> startBatch()
+            MainRules.Pending.None -> Unit
+        }
+    }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != REQ_STORAGE) return
-        val pending = pendingFolder
-        pendingFolder = null
-        if (pending == null) {
-            refresh()
-            return
-        }
         if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            val p = ProfileStore.get(pending.first)
-            if (p != null) openFolder(p, pending.second, null)
+            resumePending()
         } else {
-            Toast.makeText(this, Tr.t("Без разрешения на память папки не показать"), Toast.LENGTH_LONG).show()
+            clearPendingStorage(R.string.main_no_storage)
         }
     }
 
     companion object {
         private const val REQ_STORAGE = 1
+        private const val REQ_NOTIFICATIONS = 3
     }
 }

@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+        android:id="@+id/block_advanced"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+    <!-- Спойлер «Дополнительно»: корни путей и путь к rsync. -->
+
+        <LinearLayout
+            android:id="@+id/advanced_header"
+            style="@style/SpoilerHeader">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/profile_advanced_title"
+                android:textColor="@color/lab_text_secondary"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/advanced_arrow"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginLeft="8dp"
+                android:text="@string/glyph_expand"
+                android:textColor="@color/lab_text_secondary"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/advanced_body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/label_ssh_root"
+                style="@style/FieldLabel"
+                android:text="@string/profile_root_sftp_label" />
+
+            <EditText
+                android:id="@+id/edit_ssh_root"
+                style="@style/FieldInput"
+                android:inputType="textUri"
+                android:hint="@string/path_root"
+                android:importantForAutofill="no" />
+
+            <TextView
+                android:id="@+id/ssh_root_note"
+                style="@style/SettingNote"
+                android:layout_marginLeft="0dp"
+                android:text="@string/profile_root_sftp_note" />
+
+            <TextView
+                android:id="@+id/label_rssh_root"
+                style="@style/FieldLabel"
+                android:text="@string/profile_root_rsync_label" />
+
+            <EditText
+                android:id="@+id/edit_rssh_root"
+                style="@style/FieldInput"
+                android:inputType="textUri"
+                android:hint="@string/path_root"
+                android:importantForAutofill="no" />
+
+            <TextView
+                android:id="@+id/rssh_root_note"
+                style="@style/SettingNote"
+                android:layout_marginLeft="0dp"
+                android:text="@string/profile_root_rsync_note" />
+
+            <TextView
+                android:id="@+id/label_remote_rsync"
+                style="@style/FieldLabel"
+                android:text="@string/profile_rsync_path_label" />
+
+            <EditText
+                android:id="@+id/edit_rsync_remote_path"
+                style="@style/FieldInput"
+                android:inputType="text"
+                android:hint="@string/default_rsync_path"
+                android:importantForAutofill="no" />
+
+            <TextView
+                android:id="@+id/rsync_path_preview"
+                style="@style/SettingNote"
+                android:layout_marginLeft="0dp"
+                android:text="@string/profile_rsync_path_note" />
+        </LinearLayout>
+    </LinearLayout>

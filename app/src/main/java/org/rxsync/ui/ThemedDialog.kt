@@ -2,7 +2,6 @@ package org.rxsync.ui
 
 import android.content.Context
 import android.view.View
-import org.rxsync.data.Diag
 
 /**
  * Всплывающие окна, которые после показа получают тень текста из темы приложения
@@ -28,9 +27,9 @@ class ThemedDialog {
         fun applyTo(dialog: android.app.AlertDialog) {
             try {
                 val density = dialog.context.resources.displayMetrics.density
-                dialog.window?.setBackgroundDrawable(AppTheme.dialogBackground(density))
+                dialog.window?.setBackgroundDrawable(ThemePaint.dialogBackground(density))
                 val decor = dialog.window?.decorView ?: return
-                AppTheme.applyShadows(decor, density, true)
+                ThemePaint.applyShadows(decor, density, true)
                 // Строки списков в окне (обзор папок, поиск устройств) создаются после показа —
                 // красим каждую новую строку по палитре.
                 fixLists(decor, density)
@@ -44,12 +43,12 @@ class ThemedDialog {
             if (v is android.widget.ListView) {
                 v.setOnHierarchyChangeListener(object : android.view.ViewGroup.OnHierarchyChangeListener {
                     override fun onChildViewAdded(parent: View?, child: View?) {
-                        if (child != null) AppTheme.applyShadows(child, density, true)
+                        if (child != null) ThemePaint.applyShadows(child, density, true)
                     }
                     override fun onChildViewRemoved(parent: View?, child: View?) {}
                 })
                 for (i in 0 until v.childCount) {
-                    AppTheme.applyShadows(v.getChildAt(i), density, true)
+                    ThemePaint.applyShadows(v.getChildAt(i), density, true)
                 }
             }
             if (v is android.view.ViewGroup) {
@@ -61,7 +60,7 @@ class ThemedDialog {
         fun applyTo(view: View?, allowed: Boolean = true) {
             if (view == null) return
             try {
-                AppTheme.applyShadows(view, view.resources.displayMetrics.density, allowed)
+                ThemePaint.applyShadows(view, view.resources.displayMetrics.density, allowed)
             } catch (ignored: Exception) {
                 // Оформление вида: сбой окраски работе не мешает.
             }

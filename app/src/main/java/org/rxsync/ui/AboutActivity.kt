@@ -11,45 +11,52 @@ import android.content.ClipboardManager
 import android.graphics.Typeface
 import android.content.Context
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.isEmpty
 import org.rxsync.app.R
+import org.rxsync.app.databinding.ActivityAboutBinding
+import org.rxsync.app.databinding.ItemComponentBinding
+import org.rxsync.net.Sntrup761X25519Sha512
+import org.rxsync.net.SshKex
 
 /** Окно «О приложении»: название, версия, лицензия и сторонние компоненты. */
 class AboutActivity : ThemedActivity() {
+
+    private lateinit var binding: ActivityAboutBinding
 
     private class Component(val icon: Int, val name: String, val info: String)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_about)
+        binding = ActivityAboutBinding.inflate(layoutInflater)
+        setContentView(binding.root)
 
-        findViewById<TextView>(R.id.about_back).setOnClickListener { finish() }
-        findViewById<TextView>(R.id.about_license_text)?.text = Tr.t(getString(R.string.about_license_text))
-        val link = findViewById<TextView>(R.id.about_license_link)
-        link.text = Tr.t("Официальная страница лицензии: https://www.gnu.org/licenses/gpl-3.0.html")
+        binding.aboutBack.setOnClickListener { finish() }
+        binding.aboutLicenseText.text = getString(R.string.about_license_text)
+        val link = binding.aboutLicenseLink
+        link.text = getString(R.string.about_license_url)
         link.movementMethod = LinkMovementMethod.getInstance()
         // Ссылка — цветом акцента темы (в цветных темах он свой).
         link.setLinkTextColor(AppTheme.palette().accent)
-        findViewById<View>(R.id.about_license_open).setOnClickListener {
+        binding.aboutLicenseOpen.setOnClickListener {
             TextPageActivity.open(this, "gpl-3.0.txt", "GNU General Public License v3")
         }
-        findViewById<View>(R.id.about_guide_open).setOnClickListener {
-            TextPageActivity.open(this, guideAsset(this), Tr.t("Руководство пользователя"))
+        binding.aboutGuideOpen.setOnClickListener {
+            TextPageActivity.open(this, guideAsset(this), getString(R.string.about_manual_title))
         }
 
         // Название и версия — одна выделяемая строка: копируются вместе.
         val version = try {
             val info = packageManager.getPackageInfo(packageName, 0)
-            Tr.t("Версия") + " ${info.versionName} (${info.versionCode})"
+            getString(R.string.about_version) + " ${info.versionName} (${info.versionCode})"
         } catch (e: Exception) {
-            Tr.t("Версия неизвестна")
+            getString(R.string.about_version_unknown)
         }
         val name = getString(R.string.app_name)
         val title = SpannableStringBuilder()
@@ -65,37 +72,85 @@ class AboutActivity : ThemedActivity() {
         val pal = AppTheme.palette()
         val grey = pal.cardTextSecondary
         title.setSpan(ForegroundColorSpan(grey), start, title.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        val titleView = findViewById<TextView>(R.id.about_title)
-        titleView.setTextColor(pal.cardTextPrimary)
-        titleView.text = title
-        findViewById<TextView>(R.id.about_subtitle)?.setTextColor(pal.cardTextSecondary)
+        binding.aboutTitle.setTextColor(pal.cardTextPrimary)
+        binding.aboutTitle.text = title
+        binding.aboutSubtitle.setTextColor(pal.cardTextSecondary)
         // Карточка с версией — по всем настройкам карточек: скругление, прозрачность,
         // матовость, градиент, обводка, тень и второй слой.
-        val card = findViewById<View>(R.id.about_card)
-        card.setBackgroundResource(R.drawable.card_bg)
+        binding.aboutCard.setBackgroundResource(R.drawable.card_bg)
 
         // Строки списка компонентов собираются до общего прохода темы по экрану:
         // цвета в разметке статические и без палитры давали тёмно-серый текст на тёмном фоне.
-        val box = findViewById<LinearLayout>(R.id.about_components)
+        val box = binding.aboutComponents
         val inflater = LayoutInflater.from(this)
-        for (c in COMPONENTS) {
-            val row = inflater.inflate(R.layout.item_component, box, false)
-            val icon = row.findViewById<ImageView>(R.id.component_icon)
-            icon.setImageResource(c.icon)
-            icon.setColorFilter(pal.textSecondary)
-            val nameView = row.findViewById<TextView>(R.id.component_name)
-            nameView.text = c.name
-            nameView.setTextColor(pal.textPrimary)
-            val infoView = row.findViewById<TextView>(R.id.component_info)
-            infoView.text = c.info
-            infoView.setTextColor(pal.textSecondary)
-            box.addView(row)
+        for (c in components()) addComponent(box, inflater, c, pal)
+        // Постквантовый обмен ключами: в блоке под руководством список доступных
+        // алгоритмов. Обмен sntrup761x25519-sha512 работает на любом устройстве
+        // (облегчённые классы Bouncy Castle), mlkem768x25519-sha256 — по итогу пробы,
+        // которая идёт в фоне и поднимает провайдер Bouncy Castle.
+        SshKex.probe { ok ->
+            if (!isFinishing && !isDestroyed) showPq(ok)
         }
         // Раздел «Пожертвование» — только в английском и китайском интерфейсе:
         // в русском его нет (способ для РФ ещё не выбран).
         if (Lang.active(this) != Lang.RU) buildDonate(pal)
-        AppTheme.applyShadows(findViewById(android.R.id.content), resources.displayMetrics.density, true)
+        ThemePaint.applyShadows(findViewById(android.R.id.content), resources.displayMetrics.density, true)
     }
+
+    /**
+     * Список постквантовых обменов ключами: название основным цветом, расшифровка
+     * в скобках — серым строкой ниже. Если недоступен ни один — одна строка об этом.
+     */
+    private fun showPq(mlkem: Boolean) {
+        val box = binding.aboutPqBox
+        box.removeAllViews()
+        val pal = AppTheme.palette()
+        if (mlkem) addPqAlgorithm(box, pal, SshKex.HYBRID, R.string.about_pq_mlkem_desc)
+        if (Sntrup761X25519Sha512.isSupported()) {
+            addPqAlgorithm(box, pal, SshKex.SNTRUP, R.string.about_pq_sntrup_desc)
+        }
+        if (box.isEmpty()) addPqLine(box, pal.textPrimary, 14f, getString(R.string.about_pq_no))
+    }
+
+    private fun addPqAlgorithm(box: LinearLayout, pal: Palette, name: String, desc: Int) {
+        addPqLine(box, pal.textPrimary, 14f, getString(R.string.about_pq_yes, name))
+        addPqLine(box, pal.textSecondary, 12f, getString(desc))
+    }
+
+    private fun addPqLine(box: LinearLayout, color: Int, size: Float, text: CharSequence) {
+        val line = TextView(this)
+        line.text = text
+        line.setTextColor(color)
+        line.setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
+        box.addView(line)
+    }
+
+    /** Добавляет строку в список компонентов; возвращает её для поздней правки текста. */
+    private fun addComponent(
+        box: LinearLayout,
+        inflater: LayoutInflater,
+        c: Component,
+        pal: Palette
+    ): ItemComponentBinding {
+        val row = ItemComponentBinding.inflate(inflater, box, false)
+        row.componentIcon.setImageResource(c.icon)
+        row.componentIcon.setColorFilter(pal.textSecondary)
+        row.componentName.text = c.name
+        row.componentName.setTextColor(pal.textPrimary)
+        row.componentInfo.text = c.info
+        row.componentInfo.setTextColor(pal.textSecondary)
+        box.addView(row.root)
+        return row
+    }
+
+    /** Список используемых компонентов и лицензий. */
+    private fun components(): List<Component> = listOf(
+        Component(R.drawable.ic_comp_rsync, "rsync 3.5.2", getString(R.string.about_license_rsync_desc)),
+        Component(R.drawable.ic_comp_androidx, getString(R.string.about_comp_androidx), "Apache License 2.0"),
+        Component(R.drawable.ic_comp_kotlin, "Kotlin stdlib, kotlinx.coroutines", "Apache License 2.0"),
+        Component(R.drawable.ic_comp_ssh, "sshj 0.50.0 (slf4j)", getString(R.string.about_license_ssh_desc)),
+        Component(R.drawable.ic_comp_bouncy, "Bouncy Castle 1.87", getString(R.string.about_license_bc_desc))
+    )
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt().coerceAtLeast(1)
 
@@ -105,25 +160,23 @@ class AboutActivity : ThemedActivity() {
      */
     private fun buildDonate(pal: Palette) {
         val rows = listOf(
-            "USDT (TRC-20) / TRX — сеть TRON:" to ADDR_TRON,
-            "SOL — сеть Solana:" to ADDR_SOL,
-            "LTC — сеть Litecoin:" to ADDR_LTC
+            R.string.about_coin_tron to ADDR_TRON,
+            R.string.about_coin_sol to ADDR_SOL,
+            R.string.about_coin_ltc to ADDR_LTC
         ).filter { it.second.isNotBlank() }
         if (rows.isEmpty()) return
-        val box = findViewById<LinearLayout>(R.id.about_donate) ?: return
+        val box = binding.aboutDonate
         box.visibility = View.VISIBLE
 
         val label = TextView(this)
-        label.text = Tr.t("Пожертвование")
+        label.text = getString(R.string.about_donate)
         label.textSize = 13f
         label.setTextColor(pal.textSecondary)
         label.setPadding(0, dp(16), 0, 0)
         box.addView(label)
 
         val intro = TextView(this)
-        intro.text = Tr.t(
-            "Проект бесплатный и открытый. Если он вам полезен, можно сделать добровольное " +
-                "безвозмездное пожертвование.")
+        intro.text = getString(R.string.about_donate_intro)
         intro.textSize = 13f
         intro.setTextColor(pal.textPrimary)
         intro.setLineSpacing(dp(2).toFloat(), 1f)
@@ -136,10 +189,9 @@ class AboutActivity : ThemedActivity() {
         head.gravity = Gravity.CENTER_VERTICAL
         head.setPadding(0, dp(10), 0, dp(6))
         // В списке валют — только те, чей адрес заполнен.
-        val ltcOn = rows.any { it.first.startsWith("LTC") }
+        val ltcOn = rows.any { it.first == R.string.about_coin_ltc }
         val headText = TextView(this)
-        headText.text = Tr.t(
-            if (ltcOn) "Криптовалюта (USDT, TRX, SOL, LTC)" else "Криптовалюта (USDT, TRX, SOL)")
+        headText.text = getString(if (ltcOn) R.string.about_crypto_full else R.string.about_crypto)
         headText.textSize = 14f
         headText.setTypeface(headText.typeface, Typeface.BOLD)
         headText.setTextColor(pal.textPrimary)
@@ -156,13 +208,7 @@ class AboutActivity : ThemedActivity() {
         content.visibility = View.GONE
 
         val note = TextView(this)
-        note.text = Tr.t(
-            if (ltcOn)
-                "Принимаются: USDT (TRC-20) и TRX (Tron), SOL (Solana), LTC (Litecoin). " +
-                    "Отправляйте только в сети, указанной рядом с адресом, — в другой сети средства потеряются."
-            else
-                "Принимаются: USDT (TRC-20) и TRX (Tron), SOL (Solana). " +
-                    "Отправляйте только в сети, указанной рядом с адресом, — в другой сети средства потеряются.")
+        note.text = getString(if (ltcOn) R.string.about_donate_note_full else R.string.about_donate_note)
         note.textSize = 12f
         note.setTextColor(pal.textSecondary)
         note.setLineSpacing(dp(2).toFloat(), 1f)
@@ -171,7 +217,7 @@ class AboutActivity : ThemedActivity() {
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         for ((caption, address) in rows) {
             val cap = TextView(this)
-            cap.text = Tr.t(caption)
+            cap.text = getString(caption)
             cap.textSize = 12f
             cap.setTextColor(pal.textSecondary)
             cap.setPadding(0, dp(8), 0, 0)
@@ -188,9 +234,9 @@ class AboutActivity : ThemedActivity() {
             addr.isLongClickable = false
             addr.setOnClickListener { v ->
                 cm.setPrimaryClip(ClipData.newPlainText("address", address))
-                Toast.makeText(this, Tr.t("Адрес скопирован"), Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.about_address_copied), Toast.LENGTH_SHORT).show()
             }
-            addr.contentDescription = Tr.t("Нажмите, чтобы скопировать адрес")
+            addr.contentDescription = getString(R.string.about_address_tap)
             content.addView(addr)
         }
 
@@ -202,17 +248,6 @@ class AboutActivity : ThemedActivity() {
 
         box.addView(head)
         box.addView(content)
-    }
-
-    private fun attrColor(attr: Int, fallback: Int): Int {
-        val tv = android.util.TypedValue()
-        if (!theme.resolveAttribute(attr, tv, true)) return fallback
-        return when {
-            tv.type >= android.util.TypedValue.TYPE_FIRST_COLOR_INT &&
-                tv.type <= android.util.TypedValue.TYPE_LAST_COLOR_INT -> tv.data
-            tv.resourceId != 0 -> getColor(tv.resourceId)
-            else -> fallback
-        }
     }
 
     companion object {
@@ -231,12 +266,5 @@ class AboutActivity : ThemedActivity() {
             else -> "guide-ru.txt"
         }
 
-        private val COMPONENTS = listOf(
-            Component(R.drawable.ic_comp_rsync, "rsync 3.1.1", "GNU GPL v3"),
-            Component(R.drawable.ic_comp_androidx, "AndroidX и Material Components", "Apache License 2.0"),
-            Component(R.drawable.ic_comp_kotlin, "Kotlin stdlib, kotlinx.coroutines", "Apache License 2.0"),
-            Component(R.drawable.ic_comp_ssh, "sshj 0.50.0 (slf4j)", "Apache License 2.0 / MIT · SSH, SFTP, rsync через SSH"),
-            Component(R.drawable.ic_comp_bouncy, "Bouncy Castle 1.77", "Bouncy Castle Licence · Argon2id, Ed25519/X25519")
-        )
     }
 }

@@ -1,14 +1,19 @@
 package org.rxsync.ui
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Context
 import android.content.ContextWrapper
+import org.rxsync.app.R
 import org.rxsync.net.Ssh
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/** Диалог подтверждения ключа нового SSH-сервера (первое подключение к host:port). */
+/**
+ * Диалог подтверждения ключа нового SSH-сервера (первое подключение к host:port).
+ *
+ * Вызывается из сетевого потока и ждёт ответа, поэтому здесь не корутина: диалог
+ * показывается в главном потоке, а вызывающий поток ждёт на защёлке.
+ */
 object HostKeyPromptUi {
 
     fun create(activity: Activity): Ssh.HostKeyPrompt = object : Ssh.HostKeyPrompt {
@@ -19,17 +24,13 @@ object HostKeyPromptUi {
             activity.runOnUiThread {
                 try {
                     ThemedDialog.Builder(activity)
-                        .setTitle("Новый сервер SSH")
-                        .setMessage(
-                            "Сервер $host:$port предъявил ключ:\n\n$keyType\n$fingerprint\n\n" +
-                                "Доверять этому серверу и запомнить ключ? При следующих подключениях " +
-                                "он будет сверяться с сохранённым отпечатком."
-                        )
-                        .setPositiveButton("Доверять") { _, _ ->
+                        .setTitle(R.string.ssh_new_server_title)
+                        .setMessage(activity.getString(R.string.ssh_new_msg, host, port, keyType, fingerprint))
+                        .setPositiveButton(R.string.prompt_trust) { _, _ ->
                             accepted = true
                             latch.countDown()
                         }
-                        .setNegativeButton("Отмена") { _, _ -> latch.countDown() }
+                        .setNegativeButton(R.string.common_cancel) { _, _ -> latch.countDown() }
                         .setOnCancelListener { latch.countDown() }
                         // Диалог закрылся без ответа (экран выключили, активность ушла) —
                         // не держим подключение до таймаута: отказ безопасен.

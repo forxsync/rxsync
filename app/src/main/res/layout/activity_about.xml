@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
@@ -24,7 +25,7 @@
                 android:layout_height="44dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:gravity="center"
-                android:text="←"
+                android:text="@string/glyph_back"
                 android:textColor="@color/accent"
                 android:textSize="24sp" />
 
@@ -72,7 +73,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:gravity="center"
-                android:text="Клиент синхронизации файлов для Android."
+                android:text="@string/about_tagline"
                 android:textColor="@color/lab_text_secondary"
                 android:textSize="13sp" />
         </LinearLayout>
@@ -83,13 +84,13 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:lineSpacingExtra="2dp"
-            android:text="Исходный код создан с помощью ИИ-ассистентов под руководством автора. Автор — forxsync."
+            android:text="@string/about_ai_note"
             android:textColor="@color/lab_text_secondary"
             android:textSize="12sp" />
 
         <TextView
             style="@style/FieldLabel"
-            android:text="Лицензия" />
+            android:text="@string/about_license_title" />
 
         <TextView
             android:id="@+id/about_license_text"
@@ -107,7 +108,7 @@
             android:layout_width="match_parent"
             android:layout_height="38dp"
             android:layout_marginTop="6dp"
-            android:text="Открыть текст лицензии"
+            android:text="@string/about_license_open"
             android:textAllCaps="false"
             android:textSize="13sp" />
 
@@ -117,7 +118,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:autoLink="web"
-            android:text="Официальная страница лицензии: https://www.gnu.org/licenses/gpl-3.0.html"
+            android:text="@string/about_license_url"
             android:textColor="@color/lab_text_secondary"
             android:textColorLink="@color/accent"
             android:textSize="12sp" />
@@ -128,13 +129,34 @@
             android:layout_width="match_parent"
             android:layout_height="38dp"
             android:layout_marginTop="10dp"
-            android:text="Руководство пользователя"
+            android:text="@string/about_manual_title"
             android:textAllCaps="false"
             android:textSize="13sp" />
 
+        <!-- Постквантовый обмен ключами: заголовок и список доступных алгоритмов. -->
         <TextView
             style="@style/FieldLabel"
-            android:text="Сторонние компоненты" />
+            android:text="@string/about_pq_title" />
+
+        <LinearLayout
+            android:id="@+id/about_pq_box"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/about_pq_state"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/about_pq_checking"
+                android:textColor="@color/lab_text_primary"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <TextView
+            style="@style/FieldLabel"
+            android:text="@string/about_components_title" />
 
         <LinearLayout
             android:id="@+id/about_components"
@@ -145,30 +167,19 @@
 
         <TextView
             style="@style/FieldLabel"
-            android:text="Иконка приложения" />
+            android:text="@string/about_icon_title" />
 
-        <LinearLayout
+        <!-- Значок приложения прямо в строке текста, без отдельного ImageView. -->
+        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
+            app:drawableStartCompat="@mipmap/ic_launcher"
+            android:drawablePadding="12dp"
             android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <ImageView
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:contentDescription="@null"
-                android:src="@mipmap/ic_launcher" />
-
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginLeft="12dp"
-                android:layout_weight="1"
-                android:text="Оригинальная работа для проекта Rxsync\nGPL-3.0-only"
-                android:textColor="@color/lab_text_secondary"
-                android:textSize="12sp" />
-        </LinearLayout>
+            android:text="@string/about_icon_credit"
+            android:textColor="@color/lab_text_secondary"
+            android:textSize="12sp" />
 
         <!-- Раздел «Пожертвование»: заполняется в AboutActivity, только для EN и ZH. -->
         <LinearLayout

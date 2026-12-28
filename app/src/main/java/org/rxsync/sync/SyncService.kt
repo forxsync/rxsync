@@ -11,9 +11,9 @@ import org.rxsync.data.Diag
 import org.rxsync.data.Links
 import org.rxsync.data.Profile
 import org.rxsync.data.ProfileStore
-import org.rxsync.data.Secrets
 import org.rxsync.net.Ssh
 import org.rxsync.ui.Notifier
+import org.rxsync.app.R
 
 /**
  * Фоновая синхронизация по расписанию: запускает профили по очереди без открытого
@@ -27,25 +27,41 @@ class SyncService : Service() {
     @Volatile
     private var working = false
 
+    /** Профиль, который сейчас выполняется в очереди (для остановки по [onTimeout]). */
+    @Volatile
+    private var currentId: String? = null
+
+    /** Номер последнего запуска службы: stopSelf с ним не остановит службу, если пришёл новый. */
+    private var lastStartId = 0
+
+    /** Ведущий пары, чей ведомый сейчас в очереди, и его итог — для общего уведомления. */
+    private var pairLeader: Profile? = null
+    private var pairLeaderOutcome: SyncOutcome? = null
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val ids = intent?.getStringArrayListExtra(EXTRA_IDS).orEmpty()
-        if (ids.isNotEmpty()) queue.addAll(ids)
+        // Добавление в очередь, проверка пустоты и запуск потока — под одной блокировкой
+        // с workLoop: иначе профиль, добавленный в момент остановки, мог потеряться.
+        val startWorker = synchronized(this) {
+            lastStartId = startId
+            if (ids.isNotEmpty()) queue.addAll(ids)
+            if (!working && queue.isNotEmpty()) {
+                working = true
+                true
+            } else false
+        }
         try {
-            startForeground(FG_ID, Notifier.foreground(this, "Синхронизация по расписанию"))
+            startForeground(FG_ID, Notifier.foreground(this, getString(R.string.profile_schedule_title)))
         } catch (e: Exception) {
             Diag.warn("SyncService", e)
         }
-        if (queue.isEmpty()) {
-            stopSelf()
+        if (startWorker) {
+            Thread { work() }.start()
+        } else if (queue.isEmpty()) {
+            stopSelf(startId)
             return START_NOT_STICKY
-        }
-        synchronized(this) {
-            if (!working) {
-                working = true
-                Thread { work() }.start()
-            }
         }
         return START_NOT_STICKY
     }
@@ -83,11 +99,13 @@ class SyncService : Service() {
                     if (queue.isEmpty()) {
                         working = false
                         try {
-                            stopForeground(true)
+                            stopForeground(STOP_FOREGROUND_REMOVE)
                         } catch (ignored: Exception) {
                             // Служба уже остановлена системой.
                         }
-                        stopSelf()
+                        // stopSelf с номером последнего запуска: если в это время пришёл новый
+                        // onStartCommand, служба не останавливается и новый профиль не теряется.
+                        stopSelf(lastStartId)
                         return
                     }
                 }
@@ -96,13 +114,62 @@ class SyncService : Service() {
             ProfileStore.init(this)
             val profile = ProfileStore.get(id) ?: continue
             // Профиль мог уже идти вручную или в батче — тогда пропускаем.
-            if (!RsyncRunner.claim(id)) continue
+            if (!RsyncRunner.claim(id)) {
+                // Пропущенный ведомый: пара осталась без общего итога — возвращаем итог ведущего.
+                if (profile.linkLeaderId.isNotEmpty() && profile.linkLeaderId == pairLeader?.id) {
+                    val leader = pairLeader
+                    val leaderOutcome = pairLeaderOutcome
+                    pairLeader = null
+                    pairLeaderOutcome = null
+                    if (leader != null && leaderOutcome != null) Notifier.result(this, leader, leaderOutcome)
+                }
+                continue
+            }
             try {
+                currentId = id
                 runOne(profile)
             } finally {
+                currentId = null
                 RsyncRunner.release(id)
+                RunBus.clear(id)
             }
         }
+    }
+
+    /**
+     * Android 15 и новее: у службы типа dataSync есть предел — 6 часов работы за 24 часа.
+     * Когда предел исчерпан, система даёт несколько секунд, чтобы остановить службу, иначе
+     * приложение завершается системой с ошибкой. Останавливаем очередь и текущий запуск:
+     * итог профиля придёт обычным уведомлением, как при нажатии «Остановить».
+     */
+    override fun onTimeout(startId: Int) {
+        stopOnDataSyncTimeout()
+    }
+
+    /**
+     * Android 15 (API 35) и новее: для службы с типом dataSync система вызывает эту
+     * перегрузку (startId, fgsType); перегрузка с одним startId относится к коротким
+     * службам и здесь не срабатывает. Обработчик общий.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        stopOnDataSyncTimeout()
+    }
+
+    private fun stopOnDataSyncTimeout() {
+        Diag.warn("SyncService", IllegalStateException("onTimeout: предел времени службы dataSync"))
+        queue.clear()
+        val id = currentId
+        if (id != null) {
+            RsyncRunner.appendNote(this, id, getString(R.string.sync_timeout_note))
+            RsyncRunner.stop(id)
+            return
+        }
+        try {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } catch (ignored: Exception) {
+            // Служба уже остановлена системой.
+        }
+        stopSelf()
     }
 
     private fun runOne(profile: Profile) {
@@ -110,31 +177,49 @@ class SyncService : Service() {
         if (RsyncRunner.validate(this, profile) != null) return
         // Ограничение по сети из общих настроек: не по Wi-Fi или сеть не в списке — пропускаем.
         NetRule.denyReason(this)?.let { reason ->
-            RsyncRunner.appendNote(this, profile.id, "Пропущено. $reason")
+            RsyncRunner.appendNote(this, profile.id, getString(R.string.sync_skipped, reason))
             return
         }
+        // Ведомый пары продолжает уведомление ведущего: одно уведомление на всю пару.
+        val leader = pairLeader?.takeIf { profile.linkLeaderId == it.id }
+        val leaderOutcome = if (leader != null) pairLeaderOutcome else null
+        val notifyProfile = leader ?: profile
+        val notifyTitle = if (leader != null) Notifier.pairTitle(this, leader, profile) else profile.name
         val listener = object : RsyncRunner.Listener {
             override fun onProgress(percent: Int, speed: String, eta: String, bytes: Long) {
                 val parts = ArrayList<String>()
                 parts.add("$percent%")
                 if (speed.isNotEmpty()) parts.add(speed)
-                if (bytes >= 0) parts.add("~" + org.rxsync.ui.Fmt.bytes(bytes))
+                if (bytes >= 0) parts.add("~" + org.rxsync.ui.Fmt.bytes(this@SyncService, bytes))
                 if (eta.isNotEmpty()) parts.add("~$eta")
-                val line = "Синхронизация… " + parts.joinToString(" • ")
-                Notifier.progress(this@SyncService, profile, line)
+                val line = getString(R.string.main_syncing, parts.joinToString(" • "))
+                // Карточка на главном экране, пока он открыт, показывает ту же строку.
+                RunBus.update(profile.id, line)
+                Notifier.progress(this@SyncService, notifyProfile, line, notifyTitle)
             }
         }
+        RunBus.update(profile.id, getString(R.string.main_starting))
         val outcome = RsyncRunner.run(this, profile, listener, NoPrompt)
         recordOutcome(profile.id, outcome)
+        if (leader != null && leaderOutcome != null) {
+            pairLeader = null
+            pairLeaderOutcome = null
+            Notifier.pairResult(this, leader, profile, leaderOutcome, outcome)
+            return
+        }
         // Связанный профиль запускается после успешного ведущего.
         val follower = Links.followerOf(profile.id)
         val runFollower = follower != null && LinkedRun.shouldRunAfter(this, outcome, follower) &&
             follower.active && RsyncRunner.validate(this, follower) == null &&
             !RsyncRunner.isBusy(follower.id)
-        // У пары звук один: итог ведущего показывается молча, звучит итог ведомого.
-        Notifier.result(this, ProfileStore.get(profile.id) ?: profile, outcome, quiet = runFollower)
-        if (!runFollower || follower == null) return
-        queue.add(follower.id)
+        if (runFollower && follower != null) {
+            // Итог пары выводится один раз — после ведомого; уведомление ведущего остаётся ходом.
+            pairLeader = profile
+            pairLeaderOutcome = outcome
+            queue.add(follower.id)
+            return
+        }
+        Notifier.result(this, ProfileStore.get(profile.id) ?: profile, outcome)
         // Очередь обработается в этом же потоке: следующий poll() возьмёт ведомого.
     }
 
@@ -150,18 +235,22 @@ class SyncService : Service() {
         /** Предел удержания: страховка на случай, если служба завершится не штатно. */
         private const val WAKE_TIMEOUT_MS = 6L * 60 * 60 * 1000
 
-        /** Запускает службу; false — система не дала запустить (тогда запуск не состоялся). */
-        fun start(context: Context, profileIds: List<String>): Boolean {
-            if (profileIds.isEmpty()) return false
+        /** Запускает службу. [SyncStart.Result.BLOCKED] — система не разрешила фоновую службу. */
+        fun start(context: Context, profileIds: List<String>): SyncStart.Result {
+            if (profileIds.isEmpty()) return SyncStart.Result.EMPTY
             val i = Intent(context.applicationContext, SyncService::class.java)
                 .putStringArrayListExtra(EXTRA_IDS, ArrayList(profileIds))
             try {
                 ContextCompat.startForegroundService(context.applicationContext, i)
             } catch (e: Exception) {
                 Diag.warn("SyncService", e)
-                return false
+                return if (SyncStart.reasonOf(e) == SyncStart.Reason.BACKGROUND_NOT_ALLOWED) {
+                    SyncStart.Result.BLOCKED
+                } else {
+                    SyncStart.Result.FAILED
+                }
             }
-            return true
+            return SyncStart.Result.STARTED
         }
     }
 }
