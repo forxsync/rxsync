@@ -12,10 +12,11 @@ import java.security.SecureRandom
 import java.util.Collections
 import net.schmizz.sshj.SSHClient
 import net.schmizz.sshj.connection.channel.direct.Session
-import org.rxsync.data.Diag
+import org.rxsync.data.HostSpec
 import org.rxsync.data.Profile
 import org.rxsync.data.SshConfig
 import org.rxsync.net.Ssh
+import org.rxsync.net.SshKex
 import org.rxsync.util.Io
 
 /**
@@ -64,11 +65,12 @@ class SshTransport(
     fun start() {
         val conn = SshConfig.rsync(profile)
         ssh = Ssh.connect(context, profile, conn, prompt)
+        SshKex.logLine(context, profile.id, conn.host, conn.port)?.let(log)
         server = try {
             LocalServerSocket(sockName)
         } catch (e: Exception) {
             close()
-            throw Ssh.SshException("Не удалось открыть локальный сокет: " + Ssh.trimMsg(e.message ?: ""))
+            throw Ssh.SshException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err_socket_prefix) + Ssh.trimMsg(e.message ?: ""))
         }
         val t = Thread({ acceptLoop() }, "rxsync-ssh-accept")
         t.isDaemon = true
@@ -99,7 +101,9 @@ class SshTransport(
                 return
             }
             val args = readArgs(input) ?: return
-            val host = profile.host.trim()
+            // rsync передаёт в командной строке помощника адрес без квадратных скобок
+            // (даже если в назначении IPv6 был в скобках), поэтому сравниваем без них.
+            val host = HostSpec.bare(profile.host)
             var idx = 0
             if (args.size >= 2 && args[0] == "-l") idx = 2
             if (idx < args.size && args[idx] == host) {
@@ -114,10 +118,12 @@ class SshTransport(
                         break
                     }
                 }
-                if (hi >= 0) idx = hi + 1
+                idx = hi + 1
             }
-            if (idx >= args.size) {
-                fail("не удалось разобрать команду rsync")
+            // Адреса среди аргументов нет — команду собрать нельзя: без этой проверки
+            // на сервер ушла бы строка с обрезанным адресом вместо имени rsync.
+            if (idx <= 0 || idx >= args.size) {
+                fail(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err_parse_cmd))
                 return
             }
             val cmdArgs = args.subList(idx, args.size)
@@ -125,7 +131,7 @@ class SshTransport(
             // экранирование обратным слэшем перевод строки не спасает — в оболочке это
             // продолжение строки, и аргументы склеятся.
             if (cmdArgs.any { a -> a.any { it < ' ' || it == '\u007F' } }) {
-                fail("недопустимый символ в пути или параметрах")
+                fail(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err_bad_char))
                 return
             }
             // Имя программы не экранируем: rrsync проверяет, что SSH_ORIGINAL_COMMAND
@@ -138,7 +144,7 @@ class SshTransport(
             val session = try {
                 client.startSession()
             } catch (e: Exception) {
-                fail(Ssh.trimMsg(e.message ?: "Ошибка SSH"))
+                fail(Ssh.trimMsg(e.message ?: org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err)))
                 return
             }
             sessions.add(session)
@@ -223,9 +229,7 @@ class SshTransport(
                 if (t.isEmpty()) continue
                 log("ssh: " + t)
                 if (t.contains("does not run rsync")) {
-                    log("SSH: rrsync требует, чтобы удалённая команда начиналась с «rsync --server» — " +
-                        "убери путь к rrsync из поля «Путь к rsync на сервере» в настройках для опытных " +
-                        "пользователей (rrsync указывается в authorized_keys на сервере).")
+                    log(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err_rrsync))
                 }
             }
         } catch (ignored: Exception) {
@@ -274,12 +278,12 @@ class SshTransport(
     private fun describeExec(e: Exception): String {
         val m = (e.message ?: "").trim()
         if (m.contains("Administratively prohibited", ignoreCase = true)) {
-            return "сервер запрещает запуск команд (exec)"
+            return org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err_no_exec)
         }
         if (m.contains("channel", ignoreCase = true)) {
-            return "не удалось открыть канал SSH: " + Ssh.trimMsg(m)
+            return org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err_channel_prefix) + Ssh.trimMsg(m)
         }
-        return Ssh.trimMsg(m.ifEmpty { "ошибка SSH" })
+        return Ssh.trimMsg(m.ifEmpty { org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err) })
     }
 
     /** Завершает транспорт: закрывает сокет, каналы и SSH-подключение. */
@@ -287,7 +291,9 @@ class SshTransport(
         closed = true
         val srv = server
         server = null
-        Io.close(srv)
+        // LocalServerSocket стал Closeable только с API 28, поэтому закрываем сам сокет,
+        // а не через Io.close(Closeable): на Android 8.0/8.1 приведение к Closeable падало.
+        Io.close { srv?.close() }
         val cmds = ArrayList<String>()
         synchronized(commands) {
             for (c in commands) {

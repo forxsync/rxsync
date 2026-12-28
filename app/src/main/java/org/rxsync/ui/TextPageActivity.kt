@@ -9,11 +9,9 @@ import android.text.TextPaint
 import android.text.method.LinkMovementMethod
 import android.text.style.ClickableSpan
 import android.view.View
-import android.widget.ScrollView
-import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import org.rxsync.app.R
+import org.rxsync.app.databinding.ActivityTextPageBinding
 
 /**
  * Текстовая страница из assets: текст лицензии или руководство пользователя.
@@ -25,28 +23,26 @@ class TextPageActivity : ThemedActivity() {
     /** Текст лицензии и руководства — без тени: он для чтения. */
     override fun textShadowAllowed(): Boolean = false
 
-    private lateinit var scroll: ScrollView
-    private lateinit var page: TextView
+    private lateinit var binding: ActivityTextPageBinding
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_text_page)
+        binding = ActivityTextPageBinding.inflate(layoutInflater)
+        setContentView(binding.root)
 
-        findViewById<View>(R.id.page_back).setOnClickListener { finish() }
+        binding.pageBack.setOnClickListener { finish() }
 
         val asset = intent.getStringExtra(EXTRA_ASSET) ?: run { finish(); return }
         val title = intent.getStringExtra(EXTRA_TITLE) ?: ""
-        findViewById<TextView>(R.id.page_title).text = title
-        scroll = findViewById(R.id.page_scroll)
-        page = findViewById(R.id.page_text)
+        binding.pageTitle.text = title
 
         val text = try {
             assets.open(asset).bufferedReader(Charsets.UTF_8).use { it.readText() }
         } catch (e: Exception) {
-            page.text = Tr.t("Не удалось открыть «$title».")
+            binding.pageText.text = getString(R.string.page_open_failed, title)
             return
         }
-        if (asset.startsWith(GUIDE_PREFIX)) showGuide(text) else page.text = text
+        if (asset.startsWith(GUIDE_PREFIX)) showGuide(text) else binding.pageText.text = text
     }
 
     /** Руководство: обычный текст, но строки оглавления и перекрёстные ссылки — нажимаемые. */
@@ -77,9 +73,9 @@ class TextPageActivity : ThemedActivity() {
             if (offset < 0 || from < 0 || to <= from) return
             span.setSpan(object : ClickableSpan() {
                 override fun onClick(widget: View) {
-                    val layout = page.layout ?: return
+                    val layout = binding.pageText.layout ?: return
                     val line = layout.getLineForOffset(offset)
-                    scroll.smoothScrollTo(0, layout.getLineTop(line))
+                    binding.pageScroll.smoothScrollTo(0, layout.getLineTop(line))
                 }
 
                 override fun updateDrawState(ds: TextPaint) {
@@ -121,9 +117,9 @@ class TextPageActivity : ThemedActivity() {
             link(m.range.first, m.range.last + 1, h.start)
         }
 
-        page.text = span
-        page.movementMethod = LinkMovementMethod.getInstance()
-        page.setTextIsSelectable(false)
+        binding.pageText.text = span
+        binding.pageText.movementMethod = LinkMovementMethod.getInstance()
+        binding.pageText.setTextIsSelectable(false)
     }
 
     companion object {

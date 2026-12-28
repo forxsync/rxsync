@@ -68,6 +68,12 @@ class FtpParsersTest {
         assertNull(FtpParsers.parseListLine(""))
     }
 
+    /** Пустая строка в UNIX-разборе: раньше падала на `t[0]`. */
+    @Test
+    fun emptyUnixLineReturnsNull() {
+        assertNull(FtpParsers.parseUnixLine(""))
+    }
+
     @Test
     fun dosLineParsesDirAndFile() {
         val dir = FtpParsers.parseListLine("01-02-24  10:30AM       <DIR>          Docs")

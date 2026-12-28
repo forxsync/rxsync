@@ -1,12 +1,11 @@
 package org.rxsync.sync
 
 import android.content.Context
-import java.io.BufferedReader
 import java.io.File
-import java.io.InputStreamReader
 import java.util.concurrent.ConcurrentHashMap
 import org.rxsync.data.Diag
 import org.rxsync.data.Direction
+import org.rxsync.data.HostSpec
 import org.rxsync.data.Links
 import org.rxsync.data.Profile
 import org.rxsync.data.ProfileStore
@@ -18,7 +17,7 @@ import org.rxsync.data.SshConfig
 import org.rxsync.data.SshKeys
 import org.rxsync.data.SshPaths
 import org.rxsync.net.Ssh
-import org.rxsync.ui.Tr
+import org.rxsync.app.R
 
 /** Итог одного запуска синхронизации. */
 data class SyncOutcome(
@@ -107,33 +106,14 @@ object RsyncRunner {
         }
     }
 
-    /** Собирает команду rsync для одного источника. */
+    /** Собирает команду rsync для одного источника (расчёт — в [RsyncArgs]). */
     fun buildArgs(
         rsyncPath: String,
         profile: Profile,
         source: String,
         target: String,
         extra: List<String> = emptyList()
-    ): List<String> {
-        val args = ArrayList<String>()
-        args.add(rsyncPath)
-        // Служебные опции: прогресс, итоги и 8-битные имена файлов в журнале.
-        args.add("--stats")
-        args.add("--info=progress2")
-        args.add("-8")
-        val opts = if (profile.optionsSet) profile.options else Profile.DEFAULT_OPTIONS
-        for (opt in opts) {
-            val t = opt.trim()
-            if (t.isNotEmpty() && t != "-8") args.add(t)
-        }
-        if (profile.direction != Direction.LOCAL && profile.protocol != Protocol.SSH) {
-            args.add("--port=${profile.port}")
-        }
-        args.addAll(extra)
-        args.add(source)
-        args.add(target)
-        return args
-    }
+    ): List<String> = RsyncArgs.buildArgs(rsyncPath, profile, source, target, extra)
 
     /** Разбивает профиль на отдельные запуски: по одному на каждую папку источника. */
     fun jobs(profile: Profile): List<Job> {
@@ -141,15 +121,15 @@ object RsyncRunner {
         val fromServer = profile.direction == Direction.FROM_SERVER
         val ssh = remote && profile.protocol == Protocol.SSH
         val root = if (ssh) SshConfig.rsync(profile).root else "/"
-        val prefix = hostPrefix(profile)
+        val prefix = RsyncArgs.hostPrefix(profile)
         val out = ArrayList<Job>()
         for (s in Links.sources(profile)) {
-            val name = if (ssh) SshPaths.name(s) else baseName(s)
+            val name = if (ssh) SshPaths.name(s) else ArchivePaths.baseName(s)
             val src = if (fromServer) {
                 if (ssh) {
                     remoteSpec(profile, root, s, true) ?: return emptyList()
                 } else {
-                    prefix + modulePath(s).trimEnd('/') + "/"
+                    prefix + RsyncArgs.modulePath(s).trimEnd('/') + "/"
                 }
             } else {
                 s.trimEnd('/') + "/"
@@ -159,7 +139,7 @@ object RsyncRunner {
                 if (ssh) {
                     remoteSpec(profile, root, dstPath, true) ?: return emptyList()
                 } else {
-                    prefix + modulePath(dstPath) + "/"
+                    prefix + RsyncArgs.modulePath(dstPath) + "/"
                 }
             } else {
                 dstPath + "/"
@@ -169,10 +149,13 @@ object RsyncRunner {
         return out
     }
 
-    /** Спецификация удалённого пути для rsync через SSH: «host:/путь» от корня rsync-подключения. */
+    /**
+     * Спецификация удалённого пути для rsync через SSH: «host:/путь» от корня rsync-подключения.
+     * IPv6-адрес — в квадратных скобках, иначе rsync обрежет его на первом двоеточии.
+     */
     internal fun remoteSpec(profile: Profile, root: String, canonical: String, trailing: Boolean): String? {
         val rel = SshPaths.canonicalToRsync(root, canonical) ?: return null
-        val spec = profile.host.trim() + ":" + rel
+        val spec = HostSpec.rsync(profile.host) + ":" + rel
         return if (trailing && rel != "/") "$spec/" else spec
     }
 
@@ -191,55 +174,31 @@ object RsyncRunner {
 
     /** Проверка заполненности профиля: null — всё готово, иначе причина, почему запуск невозможен. */
     fun validate(context: Context, profile: Profile): String? {
-        val srcs = Links.sources(profile)
-        if (srcs.isEmpty()) {
-            if (Links.isFollower(profile)) return "у связанной задачи не указано назначение (источник берётся из неё)"
-            return "не указан источник"
+        val avail = RsyncRules.Availability(
+            hasRsyncPassword = Secrets.hasRsyncPassword(context, profile.id),
+            hasEncKey = Secrets.hasEncKey(context, profile.id),
+            hasEncPassword = Secrets.hasEncPassword(context, profile.id),
+            hasSshPassword = SshConfig.hasPassword(context, profile, SshConfig.rsync(profile)),
+            hasSshKey = SshConfig.rsync(profile).keyId.let { it.isNotEmpty() && SshKeys.get(context, it) != null }
+        )
+        val problem = RsyncRules.firstProblem(profile, avail) ?: return null
+        return when (problem.error) {
+            RsyncRules.Error.FOLLOWER_DEST -> context.getString(R.string.rs_err_follower_dest)
+            RsyncRules.Error.NO_SOURCE -> context.getString(R.string.rs_err_no_source)
+            RsyncRules.Error.NO_DEST -> context.getString(R.string.rs_err_no_dest)
+            RsyncRules.Error.NO_HOST -> context.getString(R.string.rs_err_no_host)
+            RsyncRules.Error.NO_RSYNC_PASS -> context.getString(R.string.rs_err_no_rsync_pass)
+            RsyncRules.Error.SOURCE_SLASH -> context.getString(R.string.rs_err_source_slash)
+            RsyncRules.Error.DEST_SLASH -> context.getString(R.string.rs_err_dest_slash)
+            RsyncRules.Error.SOURCE_NAME -> context.getString(R.string.rs_err_source_name)
+            RsyncRules.Error.ENCRYPT_DIRECTION -> context.getString(R.string.rs_err_encrypt_direction)
+            RsyncRules.Error.NO_ENC_PASS -> context.getString(R.string.rs_err_no_enc_pass)
+            RsyncRules.Error.NO_SSH_USER -> context.getString(R.string.rs_err_no_ssh_user)
+            RsyncRules.Error.NO_SSH_PASS -> context.getString(R.string.rs_err_no_ssh_pass)
+            RsyncRules.Error.NO_KEY -> context.getString(R.string.rs_err_no_key)
+            RsyncRules.Error.KEY_MISSING -> context.getString(R.string.rs_err_key_missing)
+            RsyncRules.Error.PATH_OUTSIDE -> context.getString(R.string.rs_err_path_outside, problem.arg)
         }
-        if (profile.destination.isBlank()) return "не указано назначение"
-        if (profile.direction != Direction.LOCAL && profile.host.isBlank()) return "не указан сервер"
-        if (profile.direction != Direction.LOCAL && profile.protocol == Protocol.DAEMON &&
-            profile.rsyncAuth == RsyncAuth.LOGIN && !Secrets.hasRsyncPassword(context, profile.id)
-        ) return "не указан пароль rsync"
-        // Локальные пути должны быть полными: rsync запускается из папки приложения,
-        // и относительный путь вроде "Download/APK" там не найдётся.
-        if (profile.direction != Direction.FROM_SERVER) {
-            val bad = srcs.firstOrNull { !it.startsWith("/") }
-            if (bad != null) return "путь источника должен начинаться с /"
-        }
-        if (profile.direction != Direction.TO_SERVER) {
-            if (!profile.destination.startsWith("/")) return "путь назначения должен начинаться с /"
-        }
-        if (srcs.any { baseName(it).isEmpty() }) {
-            return "не удалось определить имя папки источника"
-        }
-        if (profile.encrypt) {
-            if (profile.direction == Direction.FROM_SERVER) {
-                return "шифрование недоступно для направления «С сервера на устройство»"
-            }
-            if (!Secrets.hasEncKey(context, profile.id) || !Secrets.hasEncPassword(context, profile.id)) {
-                return "не задан пароль шифрования"
-            }
-        }
-        if (profile.direction != Direction.LOCAL && profile.protocol == Protocol.SSH) {
-            val conn = SshConfig.rsync(profile)
-            if (conn.user.isEmpty()) return "не указан логин SSH"
-            if (conn.auth == SshAuth.PASSWORD) {
-                if (!SshConfig.hasPassword(context, profile, conn)) return "не указан пароль SSH"
-            } else {
-                if (conn.keyId.isEmpty()) return "не выбран ключ SSH"
-                if (SshKeys.get(context, conn.keyId) == null) return "ключ SSH не найден"
-            }
-            val remotePaths = ArrayList<String>()
-            if (profile.direction == Direction.FROM_SERVER) remotePaths.addAll(srcs)
-            else remotePaths.add(profile.destination)
-            for (p in remotePaths) {
-                if (SshPaths.canonicalToRsync(conn.root, p) == null) {
-                    return "Путь вне корня rsync-пользователя: $p"
-                }
-            }
-        }
-        return null
     }
 
     fun run(
@@ -253,20 +212,20 @@ object RsyncRunner {
         stoppedIds.remove(profile.id)
         val problem = validate(context, profile)
         if (problem != null) {
-            val text = "Синхронизация невозможна — сначала настройте профиль: $problem."
+            val text = context.getString(R.string.rs_log_not_possible, problem)
             try {
                 logFile(context, profile.id).writeText(text + "\n")
             } catch (e: Exception) {
                 Diag.warn("RsyncRunner", e)
             }
-            return SyncOutcome(false, "Сначала настройте профиль: $problem")
+            return SyncOutcome(false, context.getString(R.string.rs_err_configure, problem))
         }
         // Шифрованный (транзитный) запуск идёт своим путём: данные шифруются на устройстве.
         if (profile.encrypt) {
             return EncryptRunner.run(context, profile, listener, prompt)
         }
         val rsync = Binaries.rsync(context)
-            ?: return SyncOutcome(false, "Не найден исполняемый файл rsync")
+            ?: return SyncOutcome(false, context.getString(R.string.rs_err_no_binary))
 
         // Назначение на устройстве создаём заранее, чтобы rsync положил папки внутрь него.
         if (profile.direction != Direction.TO_SERVER) {
@@ -278,7 +237,7 @@ object RsyncRunner {
         }
 
         val jobs = jobs(profile)
-        if (jobs.isEmpty()) return SyncOutcome(false, "Не указан источник")
+        if (jobs.isEmpty()) return SyncOutcome(false, context.getString(R.string.rs_err_source))
 
         val isSsh = profile.direction != Direction.LOCAL && profile.protocol == Protocol.SSH
 
@@ -301,7 +260,7 @@ object RsyncRunner {
         fun writeLog(line: String) {
             if (line.isBlank()) return
             try {
-                logWriter?.write(Tr.t(line))
+                logWriter?.write(line)
                 logWriter?.write("\n")
                 logWriter?.flush()
             } catch (e: Exception) {
@@ -312,7 +271,7 @@ object RsyncRunner {
             try {
                 writeLog(
                     when {
-                        error == null -> "Завершено успешно."
+                        error == null -> context.getString(R.string.rs_done_ok)
                         else -> error
                     }
                 )
@@ -336,17 +295,17 @@ object RsyncRunner {
         if (isSsh) {
             val p = prompt
             if (p == null) {
-                writeLog("SSH: нет доступа к окну подтверждения ключа сервера")
-                finishLog("Ошибка: SSH недоступен.")
+                writeLog(context.getString(R.string.rs_log_no_prompt))
+                finishLog(context.getString(R.string.rs_log_ssh_no))
                 org.rxsync.crypto.KeystoreSecret.wipe(pass)
-                return SyncOutcome(false, "Ошибка SSH")
+                return SyncOutcome(false, context.getString(R.string.ssh_err))
             }
             val helper = Binaries.sshHelper(context)
             if (helper == null) {
-                writeLog("SSH: не найден helper rxssh")
-                finishLog("Ошибка: не найден helper rxssh.")
+                writeLog(context.getString(R.string.rs_log_no_helper))
+                finishLog(context.getString(R.string.rs_log_helper_fail))
                 org.rxsync.crypto.KeystoreSecret.wipe(pass)
-                return SyncOutcome(false, "Не найден helper rxssh")
+                return SyncOutcome(false, context.getString(R.string.rs_err_no_helper))
             }
             try {
                 val tr = SshTransport(context, profile, p, ::writeLog)
@@ -355,11 +314,11 @@ object RsyncRunner {
                 transports[profile.id] = tr
                 helperCmd = tr.helperCommand(helper)
             } catch (e: Exception) {
-                val msg = Ssh.trimMsg(e.message ?: "Ошибка SSH")
+                val msg = Ssh.trimMsg(e.message ?: context.getString(R.string.ssh_err))
                 writeLog("SSH: $msg")
-                finishLog("Ошибка: $msg.")
+                finishLog(context.getString(R.string.rs_log_error, "$msg."))
                 org.rxsync.crypto.KeystoreSecret.wipe(pass)
-                return SyncOutcome(false, "Ошибка SSH: $msg")
+                return SyncOutcome(false, context.getString(R.string.rs_err_ssh, msg))
             }
         }
         fun closeTransport() {
@@ -375,8 +334,8 @@ object RsyncRunner {
         if (stoppedIds.remove(profile.id)) {
             closeTransport()
             org.rxsync.crypto.KeystoreSecret.wipe(pass)
-            finishLog("Остановлено пользователем.")
-            return SyncOutcome(false, "Остановлено", stopped = true)
+            finishLog(context.getString(R.string.rs_stopped))
+            return SyncOutcome(false, context.getString(R.string.card_plate_stopped), stopped = true)
         }
         // Если связанный профиль шифрует и удаляет открытую копию, назначение ведущего пусто:
         // сверяемся со списком файлов на сервере (rsync --list-only) и качаем только изменившееся.
@@ -418,7 +377,7 @@ object RsyncRunner {
                             listArgs.add("--port=${profile.port}")
                         }
                         listArgs.add(job.sourceArg)
-                        writeLog("=== Список файлов на сервере: ${job.sourceArg} ===")
+                        writeLog(context.getString(R.string.rs_log_list_server, job.sourceArg))
                         val process = RsyncProcess.start(
                             listArgs,
                             context.filesDir,
@@ -426,21 +385,14 @@ object RsyncRunner {
                         )
                         running[profile.id] = process
                         val serverFiles = HashMap<String, LeaderCache.Item>()
-                        BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
-                            while (true) {
-                                val line = try {
-                                    reader.readLine()
-                                } catch (e: java.io.IOException) {
-                                    if (stoppedIds.contains(profile.id)) null else throw e
-                                } ?: break
-                                val e = LeaderCache.parseListLine(line)
-                                if (e == null) {
-                                    writeLog(line)
-                                    continue
-                                }
-                                if (e.isDir) continue
-                                serverFiles[e.path] = LeaderCache.Item(e.size, e.mtimeSec)
+                        RsyncProcess.readLines(process, { stoppedIds.contains(profile.id) }) { line ->
+                            val e = LeaderCache.parseListLine(line)
+                            if (e == null) {
+                                writeLog(line)
+                                return@readLines
                             }
+                            if (e.isDir) return@readLines
+                            serverFiles[e.path] = LeaderCache.Item(e.size, e.mtimeSec)
                         }
                         val listCode = process.waitFor()
                         running.remove(profile.id)
@@ -449,7 +401,7 @@ object RsyncRunner {
                             break
                         }
                         if (listCode != 0) {
-                            writeLog("Не удалось получить список файлов (код $listCode) — обычная синхронизация.")
+                            writeLog(context.getString(R.string.rs_log_list_failed, listCode))
                             failed = true
                             break
                         }
@@ -467,11 +419,11 @@ object RsyncRunner {
                             if (!rel.contains('\n') && !rel.contains('\r')) newCache[key] = e
                         }
                         if (skippedNewline > 0) {
-                            writeLog("Пропущено файлов с переводом строки в имени: $skippedNewline (кэш ведущего их не качает).")
+                            writeLog(context.getString(R.string.rs_log_newline_skipped, skippedNewline))
                         }
                         if (delEnabled) {
                             val localDir = File(profile.destination, name)
-                            plannedDeleted += deleteExtraneous(localDir, "", serverFiles.keys)
+                            plannedDeleted += RsyncArgs.deleteExtraneous(localDir, "", serverFiles.keys)
                         }
                         if (toGet.isEmpty()) continue
                         val lf = File(context.filesDir, "from_${profile.id}_$jidx.txt")
@@ -511,7 +463,7 @@ object RsyncRunner {
                 } else profile
                 val args = buildArgs(rsync.absolutePath, runProfile, job.sourceArg, job.targetArg, extra)
                 writeLog("=== ${index + 1}/${planJobs.size}: ${job.sourceArg} → ${job.targetArg} ===")
-                writeLog(Tr.t("Команда: ") + args.joinToString(" ").let { if (isSsh && helperCmd != null) it.replace(helperCmd!!, "<helper>") else it })
+                writeLog(context.getString(R.string.rs_log_command, args.joinToString(" ").let { if (isSsh && helperCmd != null) it.replace(helperCmd!!, "<helper>") else it }))
 
                 val process = RsyncProcess.start(
                     args,
@@ -523,28 +475,27 @@ object RsyncRunner {
                 var files = -1
                 var deleted = 0
                 var bytes = -1L
-                BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
-                    while (true) {
-                        val line = try {
-                            reader.readLine()
-                        } catch (e: java.io.IOException) {
-                            // При остановке процесс убивается, и чтение обрывается — это нормально.
-                            if (stoppedIds.contains(profile.id)) null else throw e
-                        } ?: break
-                        val progress = progressPattern.matchEntire(line)
-                        if (progress != null) {
-                            val pct = progress.groupValues[2].toIntOrNull() ?: 0
-                            val overall = ((index * 100 + pct) / maxOf(planJobs.size, 1)).coerceIn(0, 100)
-                            val speed = progress.groupValues[3].replace(" ", "")
-                            val eta = progress.groupValues[4]
-                            val done = parseSize(progress.groupValues[1])
-                            listener?.onProgress(overall, speed, eta, done)
-                        } else {
-                            statFilesPattern.find(line)?.let { files = parseNum(it.groupValues[1]).toInt() }
-                            statDeletedPattern.find(line)?.let { deleted = parseNum(it.groupValues[1]).toInt() }
-                            statSizePattern.find(line)?.let { bytes = parseNum(it.groupValues[1]) }
-                            writeLog(line)
+                // При остановке процесс убивается, и чтение обрывается — это нормально.
+                RsyncProcess.readLines(process, { stoppedIds.contains(profile.id) }) { line ->
+                    val progress = progressPattern.matchEntire(line)
+                    if (progress != null) {
+                        val pct = progress.groupValues[2].toIntOrNull() ?: 0
+                        val overall = ((index * 100 + pct) / maxOf(planJobs.size, 1)).coerceIn(0, 100)
+                        val speed = progress.groupValues[3].replace(" ", "")
+                        val eta = progress.groupValues[4]
+                        val done = RsyncArgs.parseSize(progress.groupValues[1])
+                        listener?.onProgress(overall, speed, eta, done)
+                    } else {
+                        // Старый rsync-демон (протокол < 31) не сообщает «Number of deleted files»:
+                        // тогда считаем удалённые файлы по строкам «deleting …» (папки — со «/»).
+                        if (line.startsWith("deleting ") && !line.endsWith("/")) deleted++
+                        statFilesPattern.find(line)?.let { files = RsyncArgs.parseNum(it.groupValues[1]).toInt() }
+                        statDeletedPattern.find(line)?.let {
+                            val n = RsyncArgs.parseNum(it.groupValues[1]).toInt()
+                            if (n > deleted) deleted = n
                         }
+                        statSizePattern.find(line)?.let { bytes = RsyncArgs.parseNum(it.groupValues[1]) }
+                        writeLog(line)
                     }
                 }
                 val code = try {
@@ -577,13 +528,13 @@ object RsyncRunner {
             closeTransport()
             org.rxsync.crypto.KeystoreSecret.wipe(pass)
             if (wasStopped) {
-                finishLog("Остановлено пользователем.")
-                return SyncOutcome(false, "Остановлено", stopped = true)
+                finishLog(context.getString(R.string.rs_stopped))
+                return SyncOutcome(false, context.getString(R.string.card_plate_stopped), stopped = true)
             }
             val failure = e.message ?: e.javaClass.simpleName
-            writeLog("Сбой: $failure")
-            finishLog("Ошибка: $failure.")
-            return SyncOutcome(false, "Сбой запуска: $failure")
+            writeLog(context.getString(R.string.rs_log_failure, failure))
+            finishLog(context.getString(R.string.rs_log_error, "$failure."))
+            return SyncOutcome(false, context.getString(R.string.rs_err_start, failure))
         }
 
         val sshFailure = transport?.failure
@@ -625,18 +576,18 @@ object RsyncRunner {
         }
         return when {
             wasStopped -> {
-                finishLog("Остановлено пользователем.")
-                SyncOutcome(false, "Остановлено", stopped = true)
+                finishLog(context.getString(R.string.rs_stopped))
+                SyncOutcome(false, context.getString(R.string.card_plate_stopped), stopped = true)
             }
             isSsh && sshFailure != null -> {
-                finishLog("Ошибка SSH: $sshFailure.")
-                SyncOutcome(false, "Ошибка SSH: $sshFailure")
+                finishLog(context.getString(R.string.rs_err_ssh, "$sshFailure."))
+                SyncOutcome(false, context.getString(R.string.rs_err_ssh, sshFailure))
             }
             failedCode >= 0 -> {
-                finishLog("Ошибка, код $failedCode.")
+                finishLog(context.getString(R.string.rs_log_code, failedCode))
                 if (isSsh) {
-                    SyncOutcome(false, "Ошибка rsync через SSH (код $failedCode)")
-                } else SyncOutcome(false, "Ошибка rsync (код $failedCode)")
+                    SyncOutcome(false, context.getString(R.string.rs_err_rsync_ssh_code, failedCode))
+                } else SyncOutcome(false, context.getString(R.string.rs_err_rsync_code, failedCode))
             }
             else -> {
                 val files = if (anyStats) totalFiles else -1
@@ -644,9 +595,13 @@ object RsyncRunner {
                 SyncOutcome(
                     ok = true,
                     message = when {
-                        files < 0 -> "Готово"
-                        files == 0 -> "Нет изменений"
-                        else -> org.rxsync.ui.Fmt.transferred(files).replaceFirstChar { it.lowercase() }
+                        files < 0 -> context.getString(R.string.common_done)
+                        files == 0 && totalDeleted > 0 -> org.rxsync.ui.Fmt.deletedLower(context, totalDeleted)
+                        files == 0 -> context.getString(R.string.rs_no_changes)
+                        totalDeleted > 0 ->
+                            org.rxsync.ui.Fmt.transferred(context, files).replaceFirstChar { it.lowercase() } +
+                                " · " + org.rxsync.ui.Fmt.deletedLower(context, totalDeleted)
+                        else -> org.rxsync.ui.Fmt.transferred(context, files).replaceFirstChar { it.lowercase() }
                     },
                     files = files,
                     deleted = totalDeleted,
@@ -656,61 +611,7 @@ object RsyncRunner {
         }
     }
 
-    /** Удаляет из локальной папки файлы, которых нет в списке файлов на сервере. Возвращает число удалённых. */
-    private fun deleteExtraneous(dir: File, prefix: String, keep: Set<String>): Int {
-        val list = dir.listFiles() ?: return 0
-        var n = 0
-        for (f in list) {
-            val rel = if (prefix.isEmpty()) f.name else "$prefix/${f.name}"
-            if (f.isDirectory) {
-                n += deleteExtraneous(f, rel, keep)
-                if (f.listFiles()?.isEmpty() == true) f.delete()
-            } else if (f.isFile && !keep.contains(rel)) {
-                if (f.delete()) n++
-            }
-        }
-        return n
-    }
-
-    /** Путь модуля rsync-демона не может начинаться с «/»: сначала имя модуля (шары), затем папка. */
-    internal fun modulePath(path: String): String = path.trim().trimStart('/')
-
-    internal fun hostPrefix(profile: Profile): String {
-        val user = profile.rsyncUser.trim()
-        val prefix = if (user.isEmpty()) "" else "$user@"
-        return prefix + profile.host.trim() + "::"
-    }
-
-    private fun joinPath(base: String, name: String): String =
-        base.trim().trimEnd('/') + "/" + name
-
-    /** Имя последней папки пути: "/storage/Download" → "Download", "Backup/Test/APK" → "APK". */
-    private fun baseName(path: String): String =
-        path.trim().trimEnd('/').substringAfterLast('/').trim()
-
     private fun toCharsString(chars: CharArray): String = String(chars)
-
-    private fun parseNum(s: String): Long =
-        s.replace(",", "").replace(" ", "").trim().toLongOrNull() ?: 0L
-
-    /** "1,234,567" → байты; "10.31G" → байты (двоичные множители, как у rsync). */
-    private fun parseSize(token: String): Long {
-        val t = token.trim()
-        if (t.isEmpty()) return -1L
-        var i = 0
-        while (i < t.length && (t[i].isDigit() || t[i] == '.' || t[i] == ',')) i++
-        val num = t.substring(0, i).replace(",", "").toDoubleOrNull() ?: return -1L
-        val unit = t.substring(i).trim().trimEnd('B', 'b').trimEnd('i', 'I')
-        val mult = when (unit.firstOrNull()?.uppercaseChar()) {
-            'K' -> 1024L
-            'M' -> 1024L * 1024
-            'G' -> 1024L * 1024 * 1024
-            'T' -> 1024L * 1024 * 1024 * 1024
-            'P' -> 1024L * 1024 * 1024 * 1024 * 1024
-            else -> 1L
-        }
-        return (num * mult).toLong()
-    }
 }
 
 /** Записывает итог запуска в профиль (общее для обычного запуска из приложения и расписания). */

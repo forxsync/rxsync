@@ -28,6 +28,10 @@ import org.rxsync.data.Diag
  * шифртекст с тегом. Nonce = префикс + номер чанка(4). AAD: заголовок, номер чанка,
  * признак последнего. Открытый текст на диск не пишется: читается из источника,
  * шифруется в памяти и сразу пишется в .part, затем fsync и переименование.
+ *
+ * Стойкость: шифрование симметричное (ключ из пароля через Argon2id, данные —
+ * AES-256-GCM), асимметричных алгоритмов в формате нет, поэтому постквантовая
+ * расшифровка (алгоритм Шора) к архиву неприменима.
  */
 object TransitCrypto {
 
@@ -295,7 +299,7 @@ object TransitCrypto {
             }
             if (!part.renameTo(dst)) {
                 dst.delete()
-                if (!part.renameTo(dst)) throw CryptoException("Не удалось переименовать файл объекта")
+                if (!part.renameTo(dst)) throw CryptoException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.tc_err_rename_obj))
             }
             return hex(digest.digest())
         } catch (e: Exception) {
@@ -330,8 +334,8 @@ object TransitCrypto {
             BufferedInputStream(FileInputStream(src)).use { ins ->
                 val header = ByteArray(OBJ_HEADER_LEN)
                 readFully(ins, header)
-                if (!header.copyOfRange(0, 5).contentEquals(OBJ_MAGIC)) throw CryptoException("Не объект RXSE1")
-                if (header[5] != OBJ_VERSION) throw CryptoException("Версия объекта не поддерживается")
+                if (!header.copyOfRange(0, 5).contentEquals(OBJ_MAGIC)) throw CryptoException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.tc_err_not_object))
+                if (header[5] != OBJ_VERSION) throw CryptoException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.tc_err_version))
                 val prefix = header.copyOfRange(6 + ID_LEN, 6 + ID_LEN + PREFIX_LEN)
                 var sawLast = false
                 BufferedOutputStream(FileOutputStream(part)).use { out ->
@@ -343,9 +347,9 @@ object TransitCrypto {
                         val lenBuf = ByteArray(4)
                         val r = readUpTo(ins, lenBuf)
                         if (r <= 0) break
-                        if (r < 4) throw CryptoException("Обрыв файла объекта")
+                        if (r < 4) throw CryptoException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.tc_err_truncated))
                         val ctLen = ByteBuffer.wrap(lenBuf).int
-                        if (ctLen < 16 || ctLen > CHUNK_SIZE + 16) throw CryptoException("Повреждён объект")
+                        if (ctLen < 16 || ctLen > CHUNK_SIZE + 16) throw CryptoException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.tc_err_damaged))
                         val ct = ByteArray(ctLen)
                         readFully(ins, ct)
                         val nonce = nonceFor(prefix, index)
@@ -361,12 +365,12 @@ object TransitCrypto {
                                 last = false
                             } else {
                                 plain = gcmOpenOrNull(cipher, key, nonce, chunkAad(header, index, true), ct)
-                                    ?: throw CryptoException("Не удалось расшифровать: неверный ключ или повреждённый файл")
+                                    ?: throw CryptoException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.tc_err_decrypt))
                                 last = true
                             }
                         } else {
                             plain = gcmOpenOrNull(cipher, key, nonce, chunkAad(header, index, true), ct)
-                                ?: throw CryptoException("Не удалось расшифровать: неверный ключ или повреждённый файл")
+                                ?: throw CryptoException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.tc_err_decrypt))
                             last = true
                         }
                         out.write(plain)
@@ -381,17 +385,17 @@ object TransitCrypto {
                             break
                         }
                     }
-                    if (!sawLast) throw CryptoException("Файл объекта неполный")
-                    if (ins.read() >= 0) throw CryptoException("Лишние данные после последнего чанка")
+                    if (!sawLast) throw CryptoException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.tc_err_incomplete))
+                    if (ins.read() >= 0) throw CryptoException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.tc_err_extra))
                 }
             }
             val sha = hex(digest.digest())
             if (expectedSha256 != null && !expectedSha256.equals(sha, ignoreCase = true)) {
-                throw CryptoException("Содержимое объекта не совпадает с записью индекса (SHA-256)")
+                throw CryptoException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.tc_err_sha))
             }
             if (!part.renameTo(dst)) {
                 dst.delete()
-                if (!part.renameTo(dst)) throw CryptoException("Не удалось переименовать расшифрованный файл")
+                if (!part.renameTo(dst)) throw CryptoException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.tc_err_rename_dec))
             }
             return sha
         } catch (e: Exception) {
@@ -428,7 +432,7 @@ object TransitCrypto {
         var off = 0
         while (off < buf.size) {
             val r = ins.read(buf, off, buf.size - off)
-            if (r < 0) throw CryptoException("Обрыв файла объекта")
+            if (r < 0) throw CryptoException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.tc_err_truncated))
             off += r
         }
     }

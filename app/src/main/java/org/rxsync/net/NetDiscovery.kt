@@ -8,11 +8,10 @@ import android.os.Handler
 import android.os.Looper
 import java.net.DatagramPacket
 import java.net.DatagramSocket
-import java.net.HttpURLConnection
 import java.net.InetAddress
-import java.net.Proxy
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.net.URI
-import java.net.URL
 import java.util.ArrayDeque
 import java.util.regex.Pattern
 import org.rxsync.data.Diag
@@ -302,8 +301,10 @@ object NetDiscovery {
                         }
                         parseSsdp(pkt, seenLocation)
                     }
-                } catch (ignored: Exception) {
-                    // Поиск прерван или сокет закрыт — что успели найти, то и вернём.
+                } catch (e: Throwable) {
+                    // Поиск прерван, сокет закрыт или сбой разбора ответа — что успели найти, то и вернём.
+                    // Фоновый поток не должен ронять приложение: ошибка только записывается в журнал.
+                    if (!stopped) Diag.warn("NetDiscovery", e)
                 } finally {
                     Io.close(sock)
                 }
@@ -332,7 +333,7 @@ object NetDiscovery {
             // LOCATION приходит от любого устройства в сети: читаем описание только с
             // http-адреса в приватной сети (10/8, 172.16/12, 192.168/16), иначе запрос
             // ушёл бы по чужому URL (например, на localhost или в интернет).
-            val safeLoc = if (location.isNotEmpty()) safeLocation(location) else null
+            val safeLoc = if (location.isNotEmpty()) UpnpText.safeLocation(location) else null
             var host = from
             if (safeLoc != null) {
                 try {
@@ -342,7 +343,7 @@ object NetDiscovery {
                     // Ссылка без хоста — такой ответ пропускаем.
                 }
             }
-            val fallback = server.take(48).ifEmpty { "UPnP-устройство" }
+            val fallback = server.take(48).ifEmpty { org.rxsync.ui.Str.get(org.rxsync.app.R.string.net_upnp_device) }
             var name = fallback
             // Имя из описания устройства читаем один раз на каждый LOCATION.
             if (safeLoc != null && seenLocation.add(safeLoc) && seenLocation.size <= 8) {
@@ -353,67 +354,39 @@ object NetDiscovery {
         }
 
         /**
-         * Адрес описания UPnP, который можно запрашивать: только http и только
-         * приватный адрес IPv4 (10.x, 172.16–31.x, 192.168.x). Иначе null.
+         * Читает <friendlyName> из XML-описания UPnP обычным TCP-сокетом; при неудаче — пустая строка.
+         * Системный HttpURLConnection не используется: для http-адреса он всё равно поднимает
+         * системный стек TLS, а тот на части прошивок Android 12 падает с AssertionError.
          */
-        private fun safeLocation(location: String): String? {
-            return try {
-                val uri = URI(location.trim())
-                if (!"http".equals(uri.scheme, ignoreCase = true)) return null
-                val h = uri.host ?: return null
-                val parts = h.split(".")
-                if (parts.size != 4) return null
-                val n = IntArray(4)
-                for (i in 0 until 4) {
-                    if (parts[i].isEmpty() || parts[i].length > 3 || !parts[i].all { it.isDigit() }) return null
-                    n[i] = parts[i].toInt()
-                    if (n[i] > 255) return null
-                }
-                val private = n[0] == 10 ||
-                    (n[0] == 172 && n[1] in 16..31) ||
-                    (n[0] == 192 && n[1] == 168)
-                if (!private) return null
-                location.trim()
-            } catch (e: Exception) {
-                null
-            }
-        }
-
-        /** Читает <friendlyName> из XML-описания UPnP; при неудаче — пустая строка. */
         private fun fetchFriendlyName(location: String): String {
-            var conn: HttpURLConnection? = null
+            var socket: Socket? = null
             return try {
-                val url = URL(location)
-                if (!"http".equals(url.protocol, ignoreCase = true)) return ""
-                conn = url.openConnection(Proxy.NO_PROXY) as HttpURLConnection
-                conn.connectTimeout = 1200
-                conn.readTimeout = 1200
-                // Редиректы не идём: они увели бы запрос на адрес, который не проверяли.
-                conn.instanceFollowRedirects = false
-                conn.requestMethod = "GET"
-                val stream = conn.inputStream
+                val uri = URI(location)
+                if (!"http".equals(uri.scheme, ignoreCase = true)) return ""
+                val host = uri.host ?: return ""
+                val s = Socket()
+                socket = s
+                s.connect(InetSocketAddress(host, UpnpText.port(uri)), 1200)
+                s.soTimeout = 1200
+                s.getOutputStream().write(UpnpText.request(uri).toByteArray(Charsets.US_ASCII))
+                s.getOutputStream().flush()
                 val buf = ByteArray(8192)
                 var total = 0
-                val sb = StringBuilder()
-                stream.use { inp ->
-                    while (total < buf.size) {
-                        val n = inp.read(buf, total, buf.size - total)
-                        if (n < 0) break
-                        total += n
-                    }
-                    sb.append(String(buf, 0, total, Charsets.UTF_8))
+                val inp = s.getInputStream()
+                while (total < buf.size) {
+                    val n = inp.read(buf, total, buf.size - total)
+                    if (n < 0) break
+                    total += n
                 }
-                val m = FRIENDLY.matcher(sb.toString())
-                if (m.find()) m.group(1)?.trim().orEmpty().take(64) else ""
-            } catch (e: Exception) {
+                UpnpText.friendlyName(UpnpText.body(String(buf, 0, total, Charsets.UTF_8)))
+            } catch (e: Throwable) {
                 ""
             } finally {
-                Io.close { conn?.disconnect() }
+                Io.close(socket)
             }
         }
     }
 
-    private val FRIENDLY = Pattern.compile("<friendlyName>\\s*(.*?)\\s*</friendlyName>", Pattern.DOTALL)
     private val CIFS_SUFFIX = Pattern.compile("\\s*\\(CIFS\\)\\s*$", Pattern.CASE_INSENSITIVE)
 
     /** Для отладки и тестов: все имена служб, которые ищем. */

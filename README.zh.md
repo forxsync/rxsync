@@ -4,17 +4,18 @@ Android 文件同步客户端：配置文件中包含设备与服务器上的文
 
 界面和指南语言：русский、English、简体中文。[Русская версия](README.md) · [English version](README.en.md)
 
-**当前版本：0.8.78-beta（versionCode 108）。** 这是测试版，以 GitHub Releases 预发布形式发布。
+**当前版本：0.9.0-beta（versionCode 197）。** 这是测试版，以 GitHub Releases 预发布形式发布。
 
 ## 功能
 
-- 配置文件：通过 rsync、FTP/FTPS、匿名 FTP 上传和下载，浏览服务器文件夹。
+- 配置文件：通过 rsync（守护进程或经 SSH）同步；通过 FTP/FTPS（含匿名）或 SFTP 浏览服务器文件夹。
 - 通过 SSH 使用 rsync：使用 `rxssh` 和 SSH 客户端 sshj；SSH 密钥——导入 OpenSSH/PEM/PuTTY 以及创建 Ed25519 密钥；服务器密钥校验（TOFU）并维护受信任密钥列表。
 - 计划任务：设置中的统一时间和每个配置文件自己的计划；在重启、应用更新、时区变更和时间变更后重新安排。
 - 关联（中转）配置文件：用两个配置文件完成“设备 → 本地文件夹 → 服务器”的同步。
-- 归档加密：RXSE1 格式（Argon2id、AES-256-GCM），说明见 [docs/Формат-архива.md](docs/Формат-архива.md)；解密脚本：[tools/rxsync-decrypt.py](tools/rxsync-decrypt.py)。
-- 配置文件设置的导出和导入：`.rxsb` 文件（JSON），可用密码加密。
+- 归档加密：RXSE1 格式（Argon2id、AES-256-GCM），说明见 [docs/归档格式.md](docs/归档格式.md)；解密脚本：[tools/rxsync-decrypt.py](tools/rxsync-decrypt.py)。
+- 应用设置和配置文件设置的导出和导入：不加密的 `.json` 文件，或用密码加密的 `.rxsb`（JSON）文件。
 - 从归档恢复加密数据，包括从配置文件菜单恢复。
+- 安全性：归档和备份使用 Argon2id + AES-256-GCM，SSH 密钥交换为混合方式（ML-KEM-768 或 NTRU Prime）；详见 [NOTICE.zh.md](NOTICE.zh.md)。
 - 外观：浅色和深色主题、“跟随系统”、预设主题、简洁视图和“终端”主题。
 - 同步进度和结果的系统通知，以及后台运行。
 
@@ -25,19 +26,20 @@ Android 文件同步客户端：配置文件中包含设备与服务器上的文
 
 ## 安装
 
-- 已构建的安装包见 Releases 页面：`rxsync-0.8.78-beta.apk`。
+- 已构建的安装包见 Releases 页面：`rxsync-0.9.0-beta.apk`。
 - 签名证书：CN=Rxsync，SHA-256 `5f29cf0a6ae861ec67fc2bba739b6326451f314c08c665fc759ba71d75ead65b`。
-- 新版本可直接覆盖安装旧版本；新版本的证书指纹必须与上述一致。
+- 新版本覆盖安装旧版本；证书指纹必须与上述一致。
 
 ## 从源代码构建
 
 应用的完整源代码就在本仓库中：`app/src/main/java`（Kotlin）、`app/src/main/cpp`
-（rxssh）、`app/src/main/assets`（已构建好的 rsync 和 rxssh 可执行文件、指南文本）、
-`vendor/rsync`（rsync 3.1.1 源代码，仓库 `https://github.com/fengshaun/android_external_rsync`
-的提交 `d0e3b12049e91c8502e1abb7b9adc90343e1a7ab`）。
+（rxssh）、`app/src/main/jniLibs/arm64-v8a`（已构建好的可执行文件 `librsync.so` 和
+`librxssh.so`，构建时由它们放入 APK）、`app/src/main/assets`（指南文本和许可证）、
+`vendor/rsync`（rsync 3.5.2 源代码，来自 https://download.samba.org/pub/rsync/src/rsync-3.5.2.tar.gz）。
 
-构建应用需要 JDK 11 和 Android SDK（platform 28）；build-tools 由 Gradle 自行下载。
-构建应用不需要 NDK——可执行文件已在 assets 中。
+构建应用需要 JDK 17（目标字节码版本为 11）和 Android SDK（platform 37 和 build-tools 36.0.0）。
+构建应用不需要 NDK——可执行文件已在 `jniLibs` 中。只有用 `tools/build_rsync.sh` 和
+`tools/build_helper.sh` 重新构建它们时才需要 NDK。
 
 1. 签名（可选，但没有它生成的 APK 未签名，无法覆盖安装到已安装的应用上）。在项目根目录
    创建 `keystore.properties` 文件，或用环境变量指定其路径：
@@ -51,7 +53,7 @@ export RXSYNC_KEYSTORE_PROPS=/path/to/keystore.properties
 2. 构建应用（Windows 下用 `gradlew.bat` 代替 `./gradlew`）：
 
 ```
-export JAVA_HOME=/path/to/jdk-11
+export JAVA_HOME=/path/to/jdk-17
 export ANDROID_HOME=/path/to/android-sdk
 ./gradlew :app:assembleRelease
 ```
@@ -72,19 +74,21 @@ NDK=/path/to/android-ndk-r23b tools/build_helper.sh arm64-v8a
 ```
 
 rsync 源代码取自 `vendor/rsync`，文件列表为 `tools/rsync_files.txt`，rxssh 取自
-`app/src/main/cpp/rxssh.c`；脚本会把结果复制到 `app/src/main/assets/arm64-v8a/`。
+`app/src/main/cpp/rxssh.c`；脚本会把结果复制到 `app/src/main/jniLibs/arm64-v8a/`（文件 `librsync.so` 和 `librxssh.so`：
+系统会这样解压它们，因此可以在 Android 10 及更高版本上运行；符号表已用 `strip` 删除——
+文件更小，不影响运行）。
 在 x86_64 主机上 NDK 工具直接运行；在其他主机（例如 arm64）上需要 qemu-user 和变量
 `QEMU`。
 
 ## 第三方组件和许可证
 
-完整列表见 [NOTICE](NOTICE)。简要如下：
+完整列表见 [NOTICE.zh.md](NOTICE.zh.md)。简要如下：
 
-- rsync 3.1.1 — GNU GPL v3；由仓库 `github.com/fengshaun/android_external_rsync` 的源代码构建（Android 移植：Dylan Simon，之后为仓库所有者）。
+- rsync 3.5.2 — GNU GPL v3 或更高版本（GPL-3.0-or-later）；由 rsync 3.5.2 源代码构建（https://download.samba.org/pub/rsync/src/rsync-3.5.2.tar.gz）。
 - sshj 0.50.0（slf4j、asn-one）— Apache License 2.0 / MIT。
-- AndroidX 和 Material Components — Apache License 2.0。
+- AndroidX — Apache License 2.0。
 - Kotlin 标准库、kotlinx.coroutines — Apache License 2.0。
-- Bouncy Castle 1.77 — Bouncy Castle Licence。
+- Bouncy Castle 1.87 — Bouncy Castle Licence；包括 FTPS 所用 TLS（BCJSSE）。
 
 项目许可证文本见 [LICENSE](LICENSE)（GPL-3.0-only），也可在应用中查看：“关于” → “打开许可证文本”。
 
@@ -96,7 +100,7 @@ rsync 源代码取自 `vendor/rsync`，文件列表为 `tools/rsync_files.txt`�
 - [docs/User-guide.md](docs/User-guide.md)（英语）；
 - [docs/用户指南.md](docs/用户指南.md)（简体中文）。
 
-## 捐赠
+## 捐赠（仅在英语和中文界面显示）
 
 本项目免费开源。如果它对你有帮助，可以做一笔自愿的无偿捐赠。
 
@@ -115,7 +119,9 @@ rsync 源代码取自 `vendor/rsync`，文件列表为 `tools/rsync_files.txt`�
 
 作者：forxsync。问题和错误报告请提交到本仓库的 Discussions 区；请注明应用版本（可在“关于”中查看），并尽可能说明出现问题的操作步骤。
 
-Rxsync 的源代码是在作者的指导下借助 AI 助手编写的。作者确定需求并维护项目。作者：forxsync。
+如何构建项目、提交前运行哪些检查以及代码约定——见 [CONTRIBUTING.zh.md](CONTRIBUTING.zh.md)。
+
+Rxsync 的源代码是在作者的指导下借助 AI 助手编写的。作者确定需求并维护项目。
 
 ## 隐私
 

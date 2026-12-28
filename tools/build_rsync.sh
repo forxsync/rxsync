@@ -1,6 +1,7 @@
 #!/bin/bash
-# Сборка rsync 3.1.1 для Android из исходного кода в vendor/rsync
-# (github.com/fengshaun/android_external_rsync, коммит d0e3b12049e91c8502e1abb7b9adc90343e1a7ab).
+# Сборка rsync 3.5.2 для Android из исходного кода в vendor/rsync
+# (исходный код rsync 3.5.2 с download.samba.org, sha256
+# a10d591825251e070f74c98df3daad195def4ed81b4a2de16169026aea33f6c8).
 #
 # Пути по умолчанию — от корня проекта; их можно переопределить переменными окружения:
 #   NDK   — каталог NDK r23b (linux-x86_64), по умолчанию $HOME/android-ndk-r23b
@@ -45,18 +46,21 @@ build() {
   done < "$FILES"
   rm -f $OUT/rsync
   RT=$TC/lib64/clang/12.0.8/lib/linux/libclang_rt.builtins-$BUILTINS-android.a
-  $LLD -m $ARCH -pie --sysroot=$SYSROOT -o $OUT/rsync $LIB/crtbegin_dynamic.o $OBJS $LIB/crtend_android.o $RT -L$LIB -lc -ldl
+  $LLD -m $ARCH -pie --dynamic-linker=/system/bin/linker64 --sysroot=$SYSROOT -o $OUT/rsync $LIB/crtbegin_dynamic.o $OBJS $LIB/crtend_android.o $RT -L$LIB -lc -ldl
   ls -la $OUT/rsync
   # Без интерпретатора /system/bin/linker64 Android не запустит исполняемый файл (PT_INTERP).
   if ! grep -aq "/system/bin/linker64" $OUT/rsync; then
     echo "rsync: нет интерпретатора /system/bin/linker64" >&2
     exit 1
   fi
-  ASSET=$ROOT/app/src/main/assets/$ABI/rsync
-  mkdir -p "$(dirname "$ASSET")"
-  cp -f $OUT/rsync "$ASSET"
-  chmod 755 "$ASSET"
-  echo "rsync ($ABI) скопирован в $ASSET (sha256 $(sha256sum "$ASSET" | cut -d' ' -f1))"
+  DEST=$ROOT/app/src/main/jniLibs/$ABI/librsync.so
+  mkdir -p "$(dirname "$DEST")"
+  cp -f $OUT/rsync "$DEST"
+  chmod 755 "$DEST"
+  # Таблица символов в поставке не нужна: без неё исполняемый файл меньше на ~11 %.
+  if command -v llvm-strip >/dev/null 2>&1; then llvm-strip -s "$DEST"
+  elif command -v strip >/dev/null 2>&1; then strip -s "$DEST"; fi
+  echo "rsync ($ABI) скопирован в $DEST (sha256 $(sha256sum "$DEST" | cut -d' ' -f1))"
 }
 
 for t in "$@"; do

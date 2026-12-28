@@ -1,5 +1,8 @@
-/* config.h.  Generated from config.h.in by configure.  */
-/* config.h.in.  Generated from configure.ac by autoheader.  */
+/* config.h для сборки rsync 3.5.2 под Android (NDK r23b, bionic, API 21).
+ * Подготовлен вручную на основе config.h.in из rsync-3.5.2 и config.h
+ * предыдущей сборки Rxsync (rsync 3.1.1). Значения, зависящие от разрядности
+ * ABI, выбираются по предопределённому компилятором макросу __LP64__.
+ */
 
 /* Define if building universal (internal helper macro) */
 /* #undef AC_APPLE_UNIVERSAL_BUILD */
@@ -631,20 +634,26 @@
 /* Define to the address where bug reports for this package should be sent. */
 #define PACKAGE_BUGREPORT ""
 
+/* Короткое имя пакета. */
+#define PACKAGE "rsync"
+
 /* Define to the full name of this package. */
-#define PACKAGE_NAME ""
+#define PACKAGE_NAME "rsync"
 
 /* Define to the full name and version of this package. */
-#define PACKAGE_STRING ""
+#define PACKAGE_STRING "rsync 3.5.2"
+
+/* Каталог, в котором popt ищет свой конфигурационный файл. */
+#define POPT_SYSCONFDIR "/etc"
 
 /* Define to the one symbol short name of this package. */
-#define PACKAGE_TARNAME ""
+#define PACKAGE_TARNAME "rsync"
 
 /* Define to the home page for this package. */
 #define PACKAGE_URL ""
 
 /* Define to the version of this package. */
-#define PACKAGE_VERSION ""
+#define PACKAGE_VERSION "3.5.2"
 
 /* Define as the return type of signal handlers (`int' or `void'). */
 #define RETSIGTYPE void
@@ -662,7 +671,7 @@
 /* #undef RSYNC_USE_PROTECTED_ARGS */
 
 /* rsync release version */
-#define RSYNC_VERSION "3.1.1"
+#define RSYNC_VERSION "3.5.2"
 
 /* Define to 1 if sockets need to be shutdown */
 /* #undef SHUTDOWN_ALL_SOCKETS */
@@ -682,8 +691,16 @@
 /* The size of `int64_t', as computed by sizeof. */
 #define SIZEOF_INT64_T 8
 
-/* The size of `long', as computed by sizeof. */
+/* Размеры, зависящие от разрядности ABI (ILP32 или LP64). */
+#if defined(__LP64__)
+#define SIZEOF_CHARP 8
+#define SIZEOF_LONG 8
+#define SIZEOF_TIME_T 8
+#else
+#define SIZEOF_CHARP 4
 #define SIZEOF_LONG 4
+#define SIZEOF_TIME_T 4
+#endif
 
 /* The size of `long long', as computed by sizeof. */
 #define SIZEOF_LONG_LONG 8
@@ -696,9 +713,6 @@
 
 /* The size of `short', as computed by sizeof. */
 #define SIZEOF_SHORT 2
-
-/* The size of `time_t', as computed by sizeof. */
-#define SIZEOF_TIME_T 4
 
 /* The size of `uint16_t', as computed by sizeof. */
 #define SIZEOF_UINT16_T 2
@@ -776,3 +790,19 @@
 
 /* Define to `int' if <sys/types.h> doesn't define. */
 /* #undef uid_t */
+
+/* ---- Возможности, добавленные в config.h.in rsync 3.5.2 ---- */
+/* Наличие функций проверено по заголовкам bionic из NDK r23b (API 21). */
+#define HAVE_FALLOC_FL_PUNCH_HOLE 1
+#define HAVE_FALLOC_FL_ZERO_RANGE 1
+#define HAVE_FUTIMENS 1
+#define HAVE_GETRLIMIT 1
+#define HAVE_MKNODAT 1
+#define HAVE_SETENV 1
+#define HAVE_SETPRIORITY 1
+#define HAVE_STPCPY 1
+#define HAVE_SETRLIMIT 1
+#define HAVE_SYS_RESOURCE_H 1
+#define HAVE_SYS_SYSCALL_H 1
+#define HAVE_UNSETENV 1
+#define HAVE_USLEEP 1

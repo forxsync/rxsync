@@ -4,17 +4,18 @@ A file sync client for Android: profiles with folders on the device and on a ser
 
 Interface and guide languages: русский, English, 简体中文. [Русская версия](README.md) · [中文版说明](README.zh.md)
 
-**Current version: 0.8.78-beta (versionCode 108).** This is a beta: it is published as a GitHub Releases pre-release.
+**Current version: 0.9.0-beta (versionCode 197).** This is a beta: it is published as a GitHub Releases pre-release.
 
 ## Features
 
-- Profiles: upload and download over rsync, FTP/FTPS, anonymous FTP, browsing server folders.
+- Profiles: syncing over rsync (daemon or over SSH); browsing server folders over FTP/FTPS (including anonymous) or SFTP.
 - rsync over SSH: uses `rxssh` and the sshj SSH client; SSH keys — import of OpenSSH/PEM/PuTTY and Ed25519 key creation; server key verification (TOFU) with a trusted-key list.
 - Schedule: a common time in Settings and an individual schedule per profile; the schedule is recalculated after reboot, app update, time zone change and time change.
 - Linked (transit) profile: “device → local folder → server” sync using two profiles.
-- Archive encryption: RXSE1 format (Argon2id, AES-256-GCM), described in [docs/Формат-архива.md](docs/Формат-архива.md); decryption script: [tools/rxsync-decrypt.py](tools/rxsync-decrypt.py).
-- Export and import of profile settings: an `.rxsb` file (JSON), optionally encrypted with a password.
+- Archive encryption: RXSE1 format (Argon2id, AES-256-GCM), described in [docs/Archive-format.md](docs/Archive-format.md); decryption script: [tools/rxsync-decrypt.py](tools/rxsync-decrypt.py).
+- Export and import of application and profile settings: a `.json` file without encryption or an `.rxsb` (JSON) file encrypted with a password.
 - Restoring encrypted data from an archive, including from the profile menu.
+- Strength: archives and backups use Argon2id + AES-256-GCM, SSH key exchange is hybrid (ML-KEM-768 or NTRU Prime); details are in [NOTICE.en.md](NOTICE.en.md).
 - Appearance: light and dark themes, “as in system”, a set of ready-made themes, a simple view and the “Terminal” theme.
 - Notifications about sync progress and result, background work.
 
@@ -25,21 +26,21 @@ Interface and guide languages: русский, English, 简体中文. [Русс�
 
 ## Installation
 
-- Ready builds are on the Releases page: `rxsync-0.8.78-beta.apk`.
+- Ready builds are on the Releases page: `rxsync-0.9.0-beta.apk`.
 - Signature: certificate CN=Rxsync, SHA-256 `5f29cf0a6ae861ec67fc2bba739b6326451f314c08c665fc759ba71d75ead65b`.
-- A new version installs over the previous one; the new version must have the same certificate fingerprint as the one above.
+- A new version installs over the old one; the certificate fingerprint must match the one above.
 
 ## Building from source code
 
 The full source code of the application is in this repository: `app/src/main/java`
-(Kotlin), `app/src/main/cpp` (rxssh), `app/src/main/assets` (ready executable files of
-rsync and rxssh, guide texts), `vendor/rsync` (the rsync 3.1.1 source code, commit
-`d0e3b12049e91c8502e1abb7b9adc90343e1a7ab` of the
-`https://github.com/fengshaun/android_external_rsync` repository).
+(Kotlin), `app/src/main/cpp` (rxssh), `app/src/main/jniLibs/arm64-v8a` (the built executable
+files `librsync.so` and `librxssh.so` put into the APK by the build), `app/src/main/assets`
+(guide texts and licenses), `vendor/rsync` (the rsync 3.5.2 source code from https://download.samba.org/pub/rsync/src/rsync-3.5.2.tar.gz).
 
-To build the application you need JDK 11 and the Android SDK (platform 28); Gradle
-downloads the build-tools itself. The NDK is not needed for the application build —
-the executable files are already in assets.
+To build the application you need JDK 17 (the target bytecode version is 11) and the
+Android SDK (platform 37 and build-tools 36.0.0). The NDK is not needed for the application build — the
+executable files are already in `jniLibs`. The NDK is needed only to rebuild them with
+`tools/build_rsync.sh` and `tools/build_helper.sh`.
 
 1. Signing (optional, but without it the APK comes out unsigned, and it cannot be
    installed over the existing application). Create a `keystore.properties` file in the
@@ -54,7 +55,7 @@ export RXSYNC_KEYSTORE_PROPS=/path/to/keystore.properties
 2. Building the application (on Windows use `gradlew.bat` instead of `./gradlew`):
 
 ```
-export JAVA_HOME=/path/to/jdk-11
+export JAVA_HOME=/path/to/jdk-17
 export ANDROID_HOME=/path/to/android-sdk
 ./gradlew :app:assembleRelease
 ```
@@ -77,19 +78,21 @@ NDK=/path/to/android-ndk-r23b tools/build_helper.sh arm64-v8a
 
 The rsync source code is taken from `vendor/rsync`, the file list from
 `tools/rsync_files.txt`, rxssh from `app/src/main/cpp/rxssh.c`; the scripts copy the
-result into `app/src/main/assets/arm64-v8a/`. On an x86_64 host the NDK tools run
+result into `app/src/main/jniLibs/arm64-v8a/` (the files `librsync.so` and `librxssh.so`:
+this way the system extracts them and they can be executed on Android 10 and later; their
+symbol table is removed with `strip` — smaller files, execution is not affected). On an x86_64 host the NDK tools run
 directly; on another host (for example, arm64) qemu-user and the `QEMU` variable are
 needed.
 
 ## Third-party components and licenses
 
-The full list is in [NOTICE](NOTICE). In brief:
+The full list is in [NOTICE.en.md](NOTICE.en.md). In brief:
 
-- rsync 3.1.1 — GNU GPL v3; built from the source code of the `github.com/fengshaun/android_external_rsync` repository (Android port: Dylan Simon, then the repository owner).
+- rsync 3.5.2 — GNU GPL v3 or later (GPL-3.0-or-later); built from the rsync 3.5.2 source code (https://download.samba.org/pub/rsync/src/rsync-3.5.2.tar.gz).
 - sshj 0.50.0 (slf4j, asn-one) — Apache License 2.0 / MIT.
-- AndroidX and Material Components — Apache License 2.0.
+- AndroidX — Apache License 2.0.
 - Kotlin standard library, kotlinx.coroutines — Apache License 2.0.
-- Bouncy Castle 1.77 — Bouncy Castle Licence.
+- Bouncy Castle 1.87 — Bouncy Castle Licence; including TLS for FTPS (BCJSSE).
 
 The project license text is in [LICENSE](LICENSE) (GPL-3.0-only); it also opens in the application: “About” → “Open license text”.
 
@@ -101,7 +104,7 @@ The guide is available in the application (“About” → “User guide”) and
 - [docs/User-guide.md](docs/User-guide.md) (English);
 - [docs/用户指南.md](docs/用户指南.md) (Simplified Chinese).
 
-## Donation
+## Donation (English and Chinese interface only)
 
 This project is free and open source. If you find it useful, you can make a voluntary, gratuitous donation.
 
@@ -120,7 +123,9 @@ Accepted: USDT (TRC-20) and TRX (Tron), SOL (Solana), LTC (Litecoin). Send only 
 
 Author: forxsync. Questions and bug reports — the Discussions section of this repository; please include the application version (shown in “About”) and, if possible, the steps that led to the problem.
 
-The Rxsync source code was created with the help of AI assistants under the author's direction. The author sets the requirements and maintains the project. Author: forxsync.
+How to build the project, which checks to run and what to follow in the code — see [CONTRIBUTING.en.md](CONTRIBUTING.en.md).
+
+The Rxsync source code was created with the help of AI assistants under the author's direction. The author sets the requirements and maintains the project.
 
 ## Privacy
 

@@ -64,6 +64,10 @@ data class SshKey(
  * парольная фраза — в Secrets (если была задана).
  */
 object SshKeys {
+    /** Сообщение разбора: ключ зашифрован, нужна парольная фраза (см. KeyFiles). */
+    /** Ключ защищён парольной фразой (строка ресурсов на языке приложения). */
+    val PASSPHRASE_REQUIRED: String get() = org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_pass_title)
+
     private const val FILE_NAME = "ssh_keys.json"
     private val lock = Any()
     private var file: File? = null
@@ -176,12 +180,12 @@ object SshKeys {
     /** Разбирает приватный ключ (OpenSSH, PEM/PKCS#8, PuTTY). Бросает SshKeyException. */
     fun parse(text: String, passphrase: CharArray?): KeyPair {
         Ssh.ensureProvider()
-        if (text.isBlank()) throw SshKeyException("Файл ключа пуст")
+        if (text.isBlank()) throw SshKeyException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.key_err_empty))
         val format = try {
             net.schmizz.sshj.userauth.keyprovider.KeyProviderUtil
                 .detectKeyFileFormat(StringReader(text), true)
         } catch (e: Exception) {
-            throw SshKeyException("Не удалось разобрать ключ")
+            throw SshKeyException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.key_err_parse))
         }
         val provider: net.schmizz.sshj.userauth.keyprovider.FileKeyProvider = when (format) {
             net.schmizz.sshj.userauth.keyprovider.KeyFormat.OpenSSHv1 ->
@@ -192,7 +196,7 @@ object SshKeys {
                 net.schmizz.sshj.userauth.keyprovider.PKCS8KeyFile()
             net.schmizz.sshj.userauth.keyprovider.KeyFormat.PuTTY ->
                 net.schmizz.sshj.userauth.keyprovider.PuTTYKeyFile()
-            else -> throw SshKeyException("Неизвестный формат ключа (нужен OpenSSH или PEM)")
+            else -> throw SshKeyException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.key_err_format))
         }
         return try {
             val finder = passwordFinder(passphrase)
@@ -206,11 +210,11 @@ object SshKeys {
                 m.contains("bcrypt") || m.contains("kdf")
             ) {
                 if (passphrase == null || passphrase.isEmpty()) {
-                    throw SshKeyException("Ключ защищён парольной фразой")
+                    throw SshKeyException(PASSPHRASE_REQUIRED)
                 }
-                throw SshKeyException("Неверная парольная фраза или ключ повреждён")
+                throw SshKeyException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.key_err_passphrase))
             }
-            throw SshKeyException("Не удалось разобрать ключ")
+            throw SshKeyException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.key_err_parse))
         }
     }
 
@@ -261,7 +265,7 @@ object SshKeys {
         }
         val key = SshKey(
             id = id,
-            name = name.ifBlank { "Ключ" },
+            name = name.ifBlank { org.rxsync.ui.Str.get(org.rxsync.app.R.string.key_default_name) },
             type = typeName(kp.public),
             publicKey = publicLine(kp.public),
             fingerprint = fp,

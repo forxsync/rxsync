@@ -1,39 +1,39 @@
 package org.rxsync.ui
 
-import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.os.Environment
-import android.os.Handler
-import android.os.Looper
 import android.view.View
-import android.widget.Button
-import android.widget.CheckBox
-import android.widget.EditText
-import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
+import androidx.activity.OnBackPressedCallback
+import androidx.lifecycle.ViewModelProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.BufferedWriter
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStreamWriter
 import org.rxsync.app.R
-import org.rxsync.crypto.KeystoreSecret
+import org.rxsync.app.databinding.ActivityRestoreBinding
 import org.rxsync.crypto.TransitCrypto
 import org.rxsync.data.Diag
 import org.rxsync.data.Direction
 import org.rxsync.data.Links
 import org.rxsync.data.Profile
 import org.rxsync.data.ProfileStore
-import org.rxsync.data.Secrets
 import org.rxsync.data.SshPaths
-import org.rxsync.net.Ssh
 import org.rxsync.sync.ArchiveManifest
+import org.rxsync.sync.FoundArchive
+import org.rxsync.sync.RestoreArchive
 import org.rxsync.sync.RestoreRunner
-import org.rxsync.util.Io
+import org.rxsync.sync.RestoreSessions
+import org.rxsync.util.Storage
+import org.rxsync.util.appScope
+import androidx.core.content.edit
 
 /**
  * Восстановление шифрованного архива профиля (меню профиля → «Восстановить из архива…»).
@@ -53,88 +53,31 @@ class RestoreActivity : ThemedActivity() {
     /** Экран открыт из «Настроек» без профиля — только папка на устройстве. */
     private var noProfile = false
 
-    private lateinit var scanStatus: TextView
-    private lateinit var archivesBox: LinearLayout
-    private lateinit var sourceHint: TextView
-    private lateinit var sourceTitle: TextView
-    private lateinit var sourceDefault: TextView
-    private lateinit var sourcePick: Button
-    private lateinit var passLabel: TextView
-    private lateinit var passEdit: EditText
-    private lateinit var openButton: Button
-    private lateinit var summary: TextView
-    private lateinit var destView: TextView
-    private lateinit var skipBox: CheckBox
-    private lateinit var status: TextView
-    private lateinit var dlLabel: TextView
-    private lateinit var dlBar: ProgressBar
-    private lateinit var decLabel: TextView
-    private lateinit var decBar: ProgressBar
-    private lateinit var startButton: Button
-    private lateinit var stopButton: Button
-    private lateinit var closeButton: Button
+    private lateinit var binding: ActivityRestoreBinding
 
-    /** Найденный архив: сторона (устройство или сервер), папка и индекс; ключ данных. */
-    private class Found(
-        val local: Boolean,
-        val archiveDir: String,
-        val index: RestoreRunner.IndexFile
-    ) {
-        val name: String = archiveDir.trimEnd('/').substringAfterLast('/')
-            .removeSuffix("-Encrypted").ifEmpty { archiveDir }
-        var manifest: ArchiveManifest? = null
-        var dataKey: ByteArray? = null
-    }
+    /** Состояние экрана: найденное, выбор, папка назначения, ход работы, журнал. */
+    private lateinit var state: RestoreState
 
-    private val found = ArrayList<Found>()
-    /** Результат автопоиска (по назначению профиля): не теряется после ручного обзора. */
-    private val autoFound = ArrayList<Found>()
-    private var selected: Found? = null
+    /** Сессии доступа к архиву и серверу профиля (закрываются вместе с экраном). */
+    private lateinit var sessions: RestoreSessions
 
-    /** Куда восстанавливаем: на устройство (по умолчанию) или на сервер профиля. */
-    private var destLocal = true
-    private var destDeviceDir: File? = null
-    private var destServerPath: String? = null
-
-    private var sLocal: RestoreRunner.Session? = null
-    private var sRemote: RestoreRunner.Session? = null
-
-    /** Какой диалог ждёт разрешения на память (см. onRequestPermissionsResult). */
-    private var pendingPick = PICK_NONE
-
-    private var scanning = false
-    private var running = false
-    private var scanSeq = 0
-    private val ui = Handler(Looper.getMainLooper())
-    private val logText = StringBuilder()
-
-    /** Строка хода восстановления: процент, подпись и вращающаяся метка «процесс идёт». */
+    /** Знаки вращающейся метки хода восстановления. */
     private val spinFrames = arrayOf("|", "/", "—", "\\")
-    private var spinFrame = 0
-    private var progressPercent = 0
-    private var progressText = ""
-    /** Имя текущего файла — выводится второй строкой статуса. */
-    private var progressName = ""
-    /** Ход текущего файла по этапам: скачивание объекта (−1 — не с сервера) и расшифровка. */
-    private var progressDownload = -1
-    private var progressDecrypt = 0
-    private var progressShown = false
     /** Последний подрезанный для показа текст имени и ширина, под которую он считался. */
     private var fittedName = ""
     private var fittedText = ""
     private var fittedFor = -1f
-    private val spinTick = object : Runnable {
-        override fun run() {
-            if (!running) return
-            if (progressShown) renderProgress()
-            spinFrame = (spinFrame + 1) % spinFrames.size
-            ui.postDelayed(this, 250)
-        }
-    }
+    /** Вращение метки хода: одна задача на запуск восстановления. */
+    private var spinJob: Job? = null
+
+    /** Экран с полями ввода: при открытой клавиатуре содержимое поднимается над ней. */
+    override fun imeInsetEnabled(): Boolean = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_restore)
+        binding = ActivityRestoreBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        state = ViewModelProvider(this, ViewModelProvider.NewInstanceFactory()).get(RestoreState::class.java)
         ProfileStore.init(this)
 
         // Без профиля (из «Настроек» → «Восстановление зашифрованных данных» → папка на
@@ -148,46 +91,27 @@ class RestoreActivity : ThemedActivity() {
             noProfile = true
         }
         hasServer = !noProfile && profile.direction == Direction.TO_SERVER && profile.host.isNotBlank()
+        sessions = RestoreSessions(this, profile, hasServer)
 
-        scanStatus = findViewById(R.id.restore_scan_status)
-        archivesBox = findViewById(R.id.restore_archives)
-        sourceHint = findViewById(R.id.restore_source_hint)
-        sourceTitle = findViewById(R.id.restore_source_title)
-        sourceDefault = findViewById(R.id.restore_source_default)
-        sourcePick = findViewById(R.id.restore_source_pick)
-        passLabel = findViewById(R.id.restore_pass_label)
-        passEdit = findViewById(R.id.restore_password)
-        openButton = findViewById(R.id.restore_open)
-        summary = findViewById(R.id.restore_summary)
-        destView = findViewById(R.id.restore_dest)
-        skipBox = findViewById(R.id.restore_skip)
-        status = findViewById(R.id.restore_status)
-        dlLabel = findViewById(R.id.restore_dl_label)
-        dlBar = findViewById(R.id.restore_dl_bar)
-        decLabel = findViewById(R.id.restore_dec_label)
-        decBar = findViewById(R.id.restore_dec_bar)
-        startButton = findViewById(R.id.restore_start)
-        stopButton = findViewById(R.id.restore_stop)
-        closeButton = findViewById(R.id.restore_close)
 
-        findViewById<TextView>(R.id.restore_profile).text =
-            if (noProfile) "Папка на устройстве" else Links.title(profile)
+        binding.restoreProfile.text =
+            if (noProfile) getString(R.string.settings_restore_local) else Links.title(profile)
         // Пароль не восстанавливается из сохранённого состояния экрана.
-        passEdit.isSaveEnabled = false
+        binding.restorePassword.isSaveEnabled = false
 
         loadDest()
         refreshDest()
         refreshSourceDefault()
 
-        openButton.setOnClickListener { openWithPassword() }
-        findViewById<View>(R.id.restore_dest_pick).setOnClickListener { pickDest() }
-        sourcePick.setOnClickListener { pickSource() }
-        startButton.setOnClickListener { startRestore() }
-        stopButton.setOnClickListener { stopRestore() }
-        closeButton.setOnClickListener { finish() }
+        binding.restoreOpen.setOnClickListener { openWithPassword() }
+        binding.restoreDestPick.setOnClickListener { pickDest() }
+        binding.restoreSourcePick.setOnClickListener { pickSource() }
+        binding.restoreStart.setOnClickListener { startRestore() }
+        binding.restoreStop.setOnClickListener { stopRestore() }
+        binding.restoreClose.setOnClickListener { finish() }
 
         showKeyBlock(false)
-        summary.visibility = View.GONE
+        binding.restoreSummary.visibility = View.GONE
         showSource(false, null)
         // Из «Настроек» можно прийти сразу с папкой (или с папкой профиля): тогда ищем в ней.
         val extraDir = intent.getStringExtra(EXTRA_DIR)
@@ -195,111 +119,99 @@ class RestoreActivity : ThemedActivity() {
         if (!extraDir.isNullOrBlank()) {
             if (!extraLocal && !hasServer) {
                 startScan()
-            } else if (extraLocal && !ensureStorage(PICK_SOURCE)) {
+            } else if (extraLocal && !ensureStorage(RestoreState.PICK_SOURCE)) {
                 // Разрешение спросим — поиск пойдёт после ответа (см. onRequestPermissionsResult).
-                pendingExtraDir = extraDir
+                state.pendingExtraDir = extraDir
             } else {
                 scanFolder(extraLocal, extraDir)
             }
         } else {
             startScan()
         }
+
+        // «Назад»: во время восстановления — вопрос с подтверждением, иначе обычный выход.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (state.running) {
+                    confirmStopRestore()
+                    return
+                }
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+            }
+        })
     }
 
-    /** Папка, с которой начать после выдачи разрешения на память (из «Настроек»). */
-    private var pendingExtraDir: String? = null
-
-    @Suppress("DEPRECATION")
-    override fun onBackPressed() {
-        if (running) {
-            stopRestore()
-            return
-        }
-        super.onBackPressed()
+    /** Возврат с экрана разрешений: доступ появился — продолжаем отложенный выбор папки. */
+    override fun onResume() {
+        super.onResume()
+        val what = state.pendingPick
+        if (what == RestoreState.PICK_NONE) return
+        state.pendingPick = RestoreState.PICK_NONE
+        if (hasStorage()) continuePick(what)
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        scanSeq++
-        val a = sLocal
-        val b = sRemote
-        sLocal = null
-        sRemote = null
-        for (s in listOf(a, b)) {
-            if (s == null) continue
-            s.cancel()
-            Io.close { s.close() }
-        }
-        for (f in found + autoFound) {
-            f.dataKey?.let { TransitCrypto.wipe(it) }
-            f.dataKey = null
-        }
+        // Незавершённый поиск не должен дописывать результат в закрытый экран.
+        state.scanSeq++
+        // Экран закрылся не по «Назад» (например, из списка последних): восстановление
+        // останавливаем явно — в журнале будет «Остановлено пользователем», а не обрыв.
+        if (state.running) stopRestore()
+        sessions.closeAll()
     }
 
     /** Архив профиля по умолчанию: на устройстве, если назначение не на сервере. */
-    private fun archiveSideLocal(): Boolean = profile.direction != Direction.TO_SERVER
-
-    // ---------- сессии (доступ к архиву и к серверу) ----------
-
-    private fun sessionFor(local: Boolean, prompt: Ssh.HostKeyPrompt, log: (String) -> Unit): RestoreRunner.Session {
-        if (local) {
-            sLocal?.let { return it }
-            val s = RestoreRunner.Session(this, profile, prompt, log, true)
-            sLocal = s
-            return s
-        }
-        if (!hasServer) throw RestoreRunner.RestoreError("У профиля не настроен сервер")
-        sRemote?.let { return it }
-        val s = RestoreRunner.Session(this, profile, prompt, log, false)
-        sRemote = s
-        return s
-    }
+    private fun archiveSideLocal(): Boolean = RestoreRules.archiveSideLocal(profile.direction)
 
     // ---------- шаг 1: поиск архивов профиля ----------
 
     private fun startScan() {
         val cands = RestoreRunner.candidates(profile)
         if (cands.isEmpty()) {
-            showNotFound("Зашифрованный архив не найден. Выберите путь к архиву вручную")
+            showNotFound(getString(R.string.restore_not_found))
             return
         }
-        scanning = true
-        scanStatus.text = Tr.t("Ищем архив…")
+        state.scanning = true
+        binding.restoreScanStatus.text = getString(R.string.restore_scanning)
         val prompt = HostKeyPromptUi.create(this)
         val log = { line: String -> appendLog(line) }
-        val gen = ++scanSeq
-        Thread {
-            val newly = ArrayList<Found>()
+        val gen = ++state.scanSeq
+        uiScope.launch {
+            val newly = ArrayList<FoundArchive>()
             var err: String? = null
             try {
-                for (c in cands) {
-                    val s = sessionFor(c.local, prompt, log)
-                    val idx = s.readIndex(c.archiveDir) ?: continue
-                    newly.add(makeFound(c.local, c.archiveDir, idx))
+                withContext(Dispatchers.IO) {
+                    for (c in cands) {
+                        val s = sessions.forSide(c.local, prompt, log)
+                        val idx = s.readIndex(c.archiveDir) ?: continue
+                        newly.add(RestoreArchive.makeFound(this@RestoreActivity, profile.id, c.local, c.archiveDir, idx))
+                    }
                 }
             } catch (e: Exception) {
                 err = e.message ?: e.javaClass.simpleName
             }
-            ui.post {
-                if (isFinishing || gen != scanSeq) return@post
-                scanning = false
-                wipeFound(autoFound)
-                autoFound.clear()
-                autoFound.addAll(newly)
-                found.clear()
-                found.addAll(newly)
-                if (err != null) {
-                    showNotFound("Не удалось проверить архив: $err")
-                    status.text = ""
-                } else if (found.isEmpty()) {
-                    showNotFound("Зашифрованный архив не найден. Выберите путь к архиву вручную")
-                } else {
-                    scanStatus.text = if (found.size == 1) Tr.t("Найден архив:") else Tr.t("Найдено архивов: ${found.size}. Выберите нужный:")
-                    showSource(true, "Или выберите путь к другому архиву вручную")
-                    scanningDone()
-                }
+            if (isFinishing || gen != state.scanSeq) {
+                state.wipe(newly)
+                return@launch
             }
-        }.start()
+            state.scanning = false
+            state.wipe(state.autoFound)
+            state.autoFound.clear()
+            state.autoFound.addAll(newly)
+            state.found.clear()
+            state.found.addAll(newly)
+            if (err != null) {
+                showNotFound(getString(R.string.restore_err_scan, err))
+                binding.restoreStatus.text = ""
+            } else if (state.found.isEmpty()) {
+                showNotFound(getString(R.string.restore_not_found))
+            } else {
+                binding.restoreScanStatus.text = if (state.found.size == 1) getString(R.string.restore_found_one) else getString(R.string.restore_found_many, state.found.size)
+                showSource(true, getString(R.string.restore_pick_other))
+                scanningDone()
+            }
+        }
     }
 
     /**
@@ -307,276 +219,220 @@ class RestoreActivity : ThemedActivity() {
      * автопоиском не теряется: если в этой папке архивов нет — возвращается прежний список.
      */
     private fun scanFolder(local: Boolean, folder: String) {
-        if (scanning || running) return
+        if (state.scanning || state.running) return
         val f = folder.trim()
         if (f.isEmpty()) return
         resetSelection()
-        archivesBox.removeAllViews()
-        scanning = true
+        binding.restoreArchives.removeAllViews()
+        setSourceFolder(local, f)
+        state.scanning = true
         showSource(false, null)
-        scanStatus.text = Tr.t("Ищем архив… в $f")
-        status.text = ""
+        binding.restoreScanStatus.text = getString(R.string.restore_scanning_in, f)
+        binding.restoreStatus.text = ""
         val prompt = HostKeyPromptUi.create(this)
         val log = { line: String -> appendLog(line) }
-        val gen = ++scanSeq
-        Thread {
-            val newly = ArrayList<Found>()
+        val gen = ++state.scanSeq
+        uiScope.launch {
+            val newly = ArrayList<FoundArchive>()
             var err: String? = null
             try {
-                val s = sessionFor(local, prompt, log)
-                for ((dir, idx) in archivesIn(s, f)) newly.add(makeFound(local, dir, idx))
+                withContext(Dispatchers.IO) {
+                    val s = sessions.forSide(local, prompt, log)
+                    for ((dir, idx) in RestoreArchive.archivesIn(s, f)) {
+                        newly.add(RestoreArchive.makeFound(this@RestoreActivity, profile.id, local, dir, idx))
+                    }
+                }
             } catch (e: Exception) {
                 err = e.message ?: e.javaClass.simpleName
             }
-            ui.post {
-                if (isFinishing || gen != scanSeq) return@post
-                scanning = false
-                if (err != null || newly.isEmpty()) {
-                    val msg = if (err != null) "Не удалось открыть папку: $err"
-                    else "В папке зашифрованных архивов не найдено: $f"
-                    wipeFound(newly)
-                    // Прежний список (найденный автоматически) возвращаем на место.
-                    found.clear()
-                    found.addAll(autoFound)
-                    selected = null
-                    showKeyBlock(false)
-                    summary.visibility = View.GONE
-                    buildArchiveRows()
-                    scanStatus.text = Tr.t(msg)
-                    showSource(true, if (found.isEmpty()) null else "Или выберите путь к другому архиву вручную")
-                    updateStart()
-                    return@post
-                }
-                found.clear()
-                found.addAll(newly)
-                scanStatus.text = if (found.size == 1) Tr.t("Найден архив:") else Tr.t("Найдено архивов: ${found.size}. Выберите нужный:")
-                showSource(true, "Или выберите путь к другому архиву вручную")
-                scanningDone()
+            if (isFinishing || gen != state.scanSeq) {
+                state.wipe(newly)
+                return@launch
             }
-        }.start()
+            state.scanning = false
+            if (err != null || newly.isEmpty()) {
+                val msg = if (err != null) getString(R.string.restore_err_open_folder, err)
+                else getString(R.string.restore_no_archives_in, f)
+                state.wipe(newly)
+                // Прежний список (найденный автоматически) возвращаем на место.
+                state.found.clear()
+                state.found.addAll(state.autoFound)
+                state.selected = null
+                showKeyBlock(false)
+                binding.restoreSummary.visibility = View.GONE
+                // Список снова прежний — и папка в блоке «Откуда восстановить» тоже.
+                refreshSourceDefault()
+                buildArchiveRows()
+                binding.restoreScanStatus.text = msg
+                showSource(true, if (state.found.isEmpty()) null else getString(R.string.restore_pick_other))
+                updateStart()
+                return@launch
+            }
+            state.found.clear()
+            state.found.addAll(newly)
+            binding.restoreScanStatus.text = if (state.found.size == 1) getString(R.string.restore_found_one) else getString(R.string.restore_found_many, state.found.size)
+            showSource(true, getString(R.string.restore_pick_other))
+            scanningDone()
+        }
     }
 
     private fun scanningDone() {
-        selected = null
+        state.selected = null
         showKeyBlock(false)
-        summary.visibility = View.GONE
+        binding.restoreSummary.visibility = View.GONE
         updateStart()
         buildArchiveRows()
-        if (found.size == 1) select(0)
-    }
-
-    /** Папки архивов: сама папка (если это архив) или «*-Encrypted» внутри неё. */
-    private fun archivesIn(s: RestoreRunner.Session, folder: String): List<Pair<String, RestoreRunner.IndexFile>> {
-        val out = ArrayList<Pair<String, RestoreRunner.IndexFile>>()
-        val own = s.readIndex(folder)
-        if (own != null) {
-            out.add(folder.trimEnd('/') to own)
-            return out
-        }
-        val entries = s.listEntries(folder)
-            ?: throw RestoreRunner.RestoreError("Нет доступа к папке: $folder")
-        for ((name, isDir) in entries) {
-            if (!isDir) continue
-            val n = name.removePrefix("./").trimEnd('/')
-            if (n.isEmpty() || n == "." || n == ".." || n.contains("/")) continue
-            // Архив — папка с индексом `.rxsync-index` (обычно с суффиксом -Encrypted).
-            val dir = folder.trimEnd('/') + "/" + n
-            val idx = s.readIndex(dir) ?: continue
-            out.add(dir to idx)
-        }
-        return out
-    }
-
-    private fun makeFound(local: Boolean, dir: String, idx: RestoreRunner.IndexFile): Found {
-        val f = Found(local, dir, idx)
-        // Ключ этого устройства: если архив создан здесь, пароль не нужен.
-        val key = Secrets.encKey(this, profile.id)
-        if (key.size == 32) {
-            val text = TransitCrypto.openIndex(idx.bytes, key)
-            val m = if (text != null) ArchiveManifest.fromJson(text) else null
-            if (m != null) {
-                f.manifest = m
-                f.dataKey = key.copyOf()
-            }
-            TransitCrypto.wipe(key)
-        }
-        return f
+        if (state.found.size == 1) select(0)
     }
 
     /** Автопоиск ничего не нашёл: подсказка и ручной выбор («Откуда восстановить»). */
     private fun showNotFound(text: String) {
         resetSelection()
-        wipeFound(found)
-        found.clear()
-        archivesBox.removeAllViews()
-        scanStatus.text = Tr.t(text)
+        state.wipe(state.found)
+        state.found.clear()
+        binding.restoreArchives.removeAllViews()
+        binding.restoreScanStatus.text = text
         showSource(true, null)
         updateStart()
-    }
-
-    /** Затирает ключи данных найденных архивов, кроме тех, что ещё в списке [keep]. */
-    private fun wipeFound(list: MutableList<Found>) {
-        for (f in list) {
-            f.dataKey?.let { TransitCrypto.wipe(it) }
-            f.dataKey = null
-            f.manifest = null
-        }
     }
 
     /** Блок «Откуда восстановить»: заголовок, ссылка на назначение профиля и кнопка «Выбрать папку…». */
     private fun showSource(show: Boolean, hint: String?) {
         val v = if (show) View.VISIBLE else View.GONE
-        sourceTitle.visibility = v
-        sourcePick.visibility = v
-        sourceDefault.visibility = if (show && profile.destination.trim().isNotEmpty()) View.VISIBLE else View.GONE
+        binding.restoreSourceTitle.visibility = v
+        binding.restoreSourcePick.visibility = v
+        binding.restoreSourceDefault.visibility = if (show && state.sourceFolder != null) View.VISIBLE else View.GONE
         val hv = if (show && !hint.isNullOrEmpty()) View.VISIBLE else View.GONE
-        sourceHint.visibility = hv
-        if (hint != null) sourceHint.text = Tr.t(hint)
+        binding.restoreSourceHint.visibility = hv
+        if (hint != null) binding.restoreSourceHint.text = hint
     }
 
-    /** Путь к архиву по умолчанию — назначение профиля (просто текст, не ссылка). */
+    /** Папка, по которой показан список: назначение профиля (просто текст, не ссылка). */
     private fun refreshSourceDefault() {
-        val dest = profile.destination.trim()
-        if (dest.isEmpty()) return
-        sourceDefault.text = if (archiveSideLocal()) dest else Tr.t("Сервер: $dest")
+        setSourceFolder(archiveSideLocal(), profile.destination.trim())
+    }
+
+    /** Папка, из которой взят текущий список архивов (назначение профиля или выбранная вручную). */
+    private fun setSourceFolder(local: Boolean, folder: String) {
+        state.sourceLocal = local
+        state.sourceFolder = folder.ifEmpty { null }
+        val f = state.sourceFolder
+        binding.restoreSourceDefault.text = when {
+            f == null -> ""
+            local -> f
+            else -> getString(R.string.restore_server_prefix, f)
+        }
     }
 
     /** С какой папки начинать ручной обзор: всегда с назначения профиля. */
-    private fun sourceStartLocal(): String {
-        val dest = profile.destination.trim()
-        return if (archiveSideLocal() && dest.isNotEmpty()) dest
-        else (Environment.getExternalStorageDirectory()?.absolutePath ?: "/")
-    }
+    private fun sourceStartLocal(): String =
+        RestoreRules.sourceStartLocal(archiveSideLocal(), profile.destination, Storage.startDir(this))
 
-    private fun sourceStartServer(): String {
-        val dest = profile.destination.trim()
-        if (!archiveSideLocal() && dest.isNotEmpty()) return SshPaths.normalize(dest)
-        return "/"
-    }
+    private fun sourceStartServer(): String =
+        RestoreRules.sourceStartServer(archiveSideLocal(), profile.destination)
 
     private fun buildArchiveRows() {
-        archivesBox.removeAllViews()
+        binding.restoreArchives.removeAllViews()
         val pal = AppTheme.palette()
         val density = resources.displayMetrics.density
-        for ((i, f) in found.withIndex()) {
+        for ((i, f) in state.found.withIndex()) {
             val row = TextView(this)
-            val mark = if (f === selected) "●" else "○"
+            val mark = if (f === state.selected) "●" else "○"
             val info = f.manifest?.let { m ->
-                " · ${m.entries.size} ${Fmt.files(m.entries.size)} · ${Fmt.bytes(m.entries.sumOf { it.size })}"
-            } ?: Tr.t(" · нужен пароль")
-            val where = if (f.local) "" else Tr.t(" (сервер)")
-            row.text = "$mark ${f.name}$info$where\n    ${f.archiveDir}"
+                " · ${Fmt.files(this, m.entries.size)} · ${Fmt.bytes(this, m.entries.sumOf { it.size })}"
+            } ?: (" · " + getString(R.string.restore_need_pass))
+            val where = if (f.local) "" else " " + getString(R.string.restore_where_server)
+            row.text = getString(R.string.restore_item_row, mark, f.name, info, where, f.archiveDir)
             row.textSize = 14f
             row.setPadding(0, (8 * density).toInt(), 0, (8 * density).toInt())
-            row.setTextColor(if (f === selected) pal.accent else pal.textPrimary)
+            row.setTextColor(if (f === state.selected) pal.accent else pal.textPrimary)
             row.setOnClickListener {
-                if (!running) select(i)
+                if (!state.running) select(i)
             }
-            archivesBox.addView(row)
+            binding.restoreArchives.addView(row)
         }
     }
 
     private fun select(i: Int) {
-        if (i !in found.indices) return
-        selected = found[i]
+        if (i !in state.found.indices) return
+        state.selected = state.found[i]
         buildArchiveRows()
-        val f = found[i]
+        val f = state.found[i]
         val m = f.manifest
         val key = f.dataKey
         if (m != null && key != null) {
             showKeyBlock(false)
             showSummary(m, f.index.time)
-            status.text = ""
+            binding.restoreStatus.text = ""
         } else {
             showKeyBlock(true)
-            summary.visibility = View.VISIBLE
-            summary.text = Tr.t("Архив найден. Ключа этого устройства к нему нет — введите пароль архива " +
-                "(тот, что задавали при включении шифрования).")
-            passEdit.setText("")
+            binding.restoreSummary.visibility = View.VISIBLE
+            binding.restoreSummary.text = getString(R.string.restore_key_needed)
+            binding.restorePassword.setText("")
         }
         updateStart()
     }
 
     /** Снимает выбор (ключи найденных архивов остаются, пока список не заменён). */
     private fun resetSelection() {
-        selected = null
+        state.selected = null
         showKeyBlock(false)
-        summary.visibility = View.GONE
-        startButton.isEnabled = false
+        binding.restoreSummary.visibility = View.GONE
+        binding.restoreStart.isEnabled = false
     }
 
     /** Блок пароля: подпись, поле и кнопка «Открыть архив». */
     private fun showKeyBlock(show: Boolean) {
+        state.keyPrompt = show
         val v = if (show) View.VISIBLE else View.GONE
-        passLabel.visibility = v
-        passEdit.visibility = v
-        openButton.visibility = v
+        binding.restorePassLabel.visibility = v
+        binding.restorePassword.visibility = v
+        binding.restoreOpen.visibility = v
     }
 
     private fun showSummary(m: ArchiveManifest, indexTime: Long) {
         val bytes = m.entries.sumOf { it.size }
-        summary.visibility = View.VISIBLE
-        summary.text = Tr.t("В архиве: ${m.entries.size} ${Fmt.files(m.entries.size)} · ${Fmt.bytes(bytes)}") +
-            (if (indexTime > 0) Tr.t(" · индекс от ${Fmt.dateTime(indexTime)}") else "")
+        binding.restoreSummary.visibility = View.VISIBLE
+        val summary = getString(R.string.restore_summary, Fmt.files(this, m.entries.size), Fmt.bytes(this, bytes))
+        binding.restoreSummary.text = if (indexTime > 0) {
+            getString(R.string.restore_summary_with_date, summary, getString(R.string.restore_index_date, Fmt.dateTime(indexTime)))
+        } else {
+            summary
+        }
     }
 
     private fun openWithPassword() {
-        val f = selected ?: return
-        val pwd = passEdit.text.toString()
+        val f = state.selected ?: return
+        val pwd = binding.restorePassword.text.toString()
         if (pwd.isEmpty()) {
-            Toast.makeText(this, Tr.t("Введите пароль архива"), Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.restore_enter_pass), Toast.LENGTH_SHORT).show()
             return
         }
-        if (!openButton.isEnabled) return
-        openButton.isEnabled = false
-        status.text = Tr.t("Открываем архив…")
+        if (!binding.restoreOpen.isEnabled) return
+        binding.restoreOpen.isEnabled = false
+        binding.restoreStatus.text = getString(R.string.restore_opening)
         val chars = pwd.toCharArray()
-        Thread {
-            var m: ArchiveManifest? = null
-            var key: ByteArray? = null
-            var err: String? = null
-            try {
-                val res = TransitCrypto.openIndexWithPassword(f.index.bytes, chars)
-                if (res == null) {
-                    err = "Неверный пароль или индекс архива повреждён."
-                } else {
-                    val mm = ArchiveManifest.fromJson(res.first)
-                    if (mm == null) err = "Индекс архива повреждён."
-                    else {
-                        m = mm
-                        key = res.second
-                    }
-                }
-            } catch (e: Exception) {
-                err = "Не удалось открыть архив: ${e.message ?: e.javaClass.simpleName}"
-            } finally {
-                KeystoreSecret.wipe(chars)
+        uiScope.launch {
+            // Разбор индекса — в фоновом потоке; окно — в главном.
+            val res = withContext(Dispatchers.IO) { RestoreArchive.openWithPassword(f.index.bytes, chars) }
+            if (isFinishing) {
+                (res as? RestoreArchive.OpenResult.Opened)?.key?.let { TransitCrypto.wipe(it) }
+                return@launch
             }
-            val mm = m
-            val kk = key
-            val ee = err
-            ui.post {
-                if (isFinishing) {
-                    kk?.let { TransitCrypto.wipe(it) }
-                    return@post
-                }
-                openButton.isEnabled = true
-                if (ee != null) {
-                    status.text = Tr.t(ee)
-                    kk?.let { TransitCrypto.wipe(it) }
-                    return@post
-                }
-                if (mm != null && kk != null) {
-                    f.manifest = mm
-                    f.dataKey = kk
-                    passEdit.setText("")
+            binding.restoreOpen.isEnabled = true
+            when (res) {
+                is RestoreArchive.OpenResult.Failed -> binding.restoreStatus.text = res.message
+                is RestoreArchive.OpenResult.Opened -> {
+                    f.manifest = res.manifest
+                    f.dataKey = res.key
+                    binding.restorePassword.setText("")
                     showKeyBlock(false)
-                    showSummary(mm, f.index.time)
-                    status.text = ""
+                    showSummary(res.manifest, f.index.time)
+                    binding.restoreStatus.text = ""
                     updateStart()
                 }
             }
-        }.start()
+        }
     }
 
     // ---------- шаг 2: откуда взять архив вручную ----------
@@ -589,14 +445,14 @@ class RestoreActivity : ThemedActivity() {
 
     /** Обзор на устройстве: всегда с назначения профиля (если оно на устройстве) или с корня памяти. */
     private fun openSourceLocal(start: String) {
-        if (!ensureStorage(PICK_SOURCE)) return
+        if (!ensureStorage(RestoreState.PICK_SOURCE)) return
         BrowserDialog.show(
             activity = this,
             profile = profile,
             local = true,
-            title = "Откуда восстановить",
+            title = getString(R.string.restore_source_title),
             startPath = start,
-            switchLabel = if (hasServer) "Сервер" else null,
+            switchLabel = if (hasServer) getString(R.string.main_switch_server) else null,
             otherPath = if (hasServer) sourceStartServer() else null,
             otherMissingMessage = "",
             onPick = { path ->
@@ -616,9 +472,9 @@ class RestoreActivity : ThemedActivity() {
             activity = this,
             profile = profile,
             local = false,
-            title = "Откуда восстановить (сервер)",
+            title = getString(R.string.restore_source_title_server),
             startPath = start.ifBlank { "/" },
-            switchLabel = "Устройство",
+            switchLabel = getString(R.string.main_switch_device),
             otherPath = sourceStartLocal(),
             otherMissingMessage = "",
             onPick = { path ->
@@ -638,19 +494,21 @@ class RestoreActivity : ThemedActivity() {
 
     /**
      * Папка восстановления: прошлая выбранная (если ещё доступна), иначе умолчание.
-     * Умолчание — /Download/Rxsync на устройстве.
+     * Умолчание — /Download/Rxsync на устройстве; без доступа к общей памяти — своя папка.
      */
     private fun loadDest() {
         val p = destPrefs()
-        val defDir = File(Environment.getExternalStorageDirectory(), "Download/Rxsync")
-        destDeviceDir = defDir
-        destLocal = true
+        val root = Storage.publicRoot(this)
+        val defDir = if (Storage.hasAccess(this) && root.isNotEmpty()) File(root, "Download/Rxsync")
+        else Storage.appDir(this)
+        state.destDeviceDir = defDir
+        state.destLocal = true
         val savedSide = p.getString("dest_side_${profile.id}", null)
         val savedLocal = p.getString("dest_device_${profile.id}", null)
         val savedRemote = p.getString("dest_server_${profile.id}", null)
         if (hasServer && savedSide == "server" && !savedRemote.isNullOrBlank()) {
-            destLocal = false
-            destServerPath = savedRemote
+            state.destLocal = false
+            state.destServerPath = savedRemote
             return
         }
         if (savedSide == "device" && !savedLocal.isNullOrBlank()) {
@@ -660,73 +518,97 @@ class RestoreActivity : ThemedActivity() {
             } catch (e: Exception) {
                 false
             }
-            if (ok) destDeviceDir = File(savedLocal)
+            if (ok) state.destDeviceDir = File(savedLocal)
         }
     }
 
     /** Запоминает выбранную папку (устройство или сервер) для следующего раза. */
     private fun saveDest() {
         try {
-            val e = destPrefs().edit()
-            e.putString("dest_side_${profile.id}", if (destLocal) "device" else "server")
-            destDeviceDir?.let { e.putString("dest_device_${profile.id}", it.absolutePath) }
-            destServerPath?.let { e.putString("dest_server_${profile.id}", it) }
-            e.apply()
+            destPrefs().edit {
+                putString("dest_side_${profile.id}", if (state.destLocal) "device" else "server")
+                state.destDeviceDir?.let { putString("dest_device_${profile.id}", it.absolutePath) }
+                state.destServerPath?.let { putString("dest_server_${profile.id}", it) }
+            }
         } catch (e: Exception) {
             Diag.warn("RestoreActivity", e)
         }
     }
 
     private fun refreshDest() {
-        destView.text = if (destLocal) {
-            destDeviceDir?.absolutePath ?: Tr.t("(не выбрана)")
-        } else {
-            Tr.t("Сервер: ") + (destServerPath?.ifBlank { null } ?: Tr.t("(папка не выбрана)"))
-        }
+        binding.restoreDest.text = RestoreRules.destLabel(
+            destLocal = state.destLocal,
+            devicePath = state.destDeviceDir?.absolutePath,
+            serverPath = state.destServerPath,
+            notSelected = getString(R.string.restore_not_selected),
+            serverColon = getString(R.string.restore_server_colon),
+            noServerFolder = getString(R.string.restore_no_server_folder)
+        )
     }
 
     private fun updateStart() {
-        val f = selected
-        val destReady = destLocal || !destServerPath.isNullOrBlank()
-        startButton.isEnabled = !running && f?.manifest != null && f?.dataKey != null && destReady
+        val f = state.selected
+        val open = f != null && f.manifest != null && f.dataKey != null
+        binding.restoreStart.isEnabled = RestoreRules.startEnabled(
+            running = state.running,
+            opened = open,
+            keyPrompt = state.keyPrompt,
+            destReady = RestoreRules.destReady(state.destLocal, state.destServerPath)
+        )
     }
 
-    private fun hasStorage(): Boolean =
-        ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) ==
-            PackageManager.PERMISSION_GRANTED
+    private fun hasStorage(): Boolean = Storage.hasAccess(this)
 
-    /** Разрешение на память; false — запрос показан, продолжим в onRequestPermissionsResult. */
+    /**
+     * Доступ к папкам в общей памяти; false — показан запрос (или окно перехода в настройки),
+     * продолжим в onRequestPermissionsResult или onResume.
+     */
     private fun ensureStorage(what: Int): Boolean {
         if (hasStorage()) return true
-        pendingPick = what
-        ActivityCompat.requestPermissions(
-            this,
-            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE),
-            REQ_STORAGE
-        )
+        state.pendingPick = what
+        if (Storage.needsAllFiles()) {
+            StoragePrompt.open(this) {
+                state.pendingPick = RestoreState.PICK_NONE
+                state.pendingExtraDir = null
+                Toast.makeText(this, getString(R.string.restore_need_storage), Toast.LENGTH_LONG).show()
+            }
+        } else {
+            Storage.requestLegacy(this, REQ_STORAGE)
+        }
         return false
     }
 
+    /** Продолжение отложенного выбора папки после того, как доступ получен. */
+    private fun continuePick(what: Int) {
+        val extra = state.pendingExtraDir
+        state.pendingExtraDir = null
+        if (extra != null) {
+            scanFolder(true, extra)
+            return
+        }
+        if (what == RestoreState.PICK_DEST) openDestLocal(state.destDeviceDir?.absolutePath)
+        else if (what == RestoreState.PICK_SOURCE) openSourceLocal(sourceStartLocal())
+    }
+
     private fun pickDest() {
-        if (destLocal) openDestLocal(destDeviceDir?.absolutePath) else openDestServer(destServerPath ?: "/")
+        if (state.destLocal) openDestLocal(state.destDeviceDir?.absolutePath) else openDestServer(state.destServerPath ?: "/")
     }
 
     private fun openDestLocal(start: String?) {
-        if (!ensureStorage(PICK_DEST)) return
-        val st = start?.ifBlank { null }
-            ?: (Environment.getExternalStorageDirectory()?.absolutePath ?: "/")
+        if (!ensureStorage(RestoreState.PICK_DEST)) return
+        val st = start?.ifBlank { null } ?: Storage.startDir(this)
         BrowserDialog.show(
             activity = this,
             profile = profile,
             local = true,
-            title = "Куда восстановить",
+            title = getString(R.string.restore_dest_title),
             startPath = st,
-            switchLabel = if (hasServer) "Сервер" else null,
-            otherPath = if (hasServer) (destServerPath?.ifBlank { null } ?: "/") else null,
+            switchLabel = if (hasServer) getString(R.string.main_switch_server) else null,
+            otherPath = if (hasServer) (state.destServerPath?.ifBlank { null } ?: "/") else null,
             otherMissingMessage = "",
             onPick = { path ->
-                destLocal = true
-                destDeviceDir = File(path)
+                state.destLocal = true
+                state.destDeviceDir = File(path)
                 saveDest()
                 refreshDest()
                 updateStart()
@@ -741,21 +623,20 @@ class RestoreActivity : ThemedActivity() {
             activity = this,
             profile = profile,
             local = false,
-            title = "Куда восстановить (сервер)",
+            title = getString(R.string.restore_dest_title_server),
             startPath = start.ifBlank { "/" },
-            switchLabel = "Устройство",
-            otherPath = destDeviceDir?.absolutePath
-                ?: (Environment.getExternalStorageDirectory()?.absolutePath ?: "/"),
+            switchLabel = getString(R.string.main_switch_device),
+            otherPath = state.destDeviceDir?.absolutePath ?: Storage.startDir(this),
             otherMissingMessage = "",
             onPick = { path ->
-                destLocal = false
-                destServerPath = path
+                state.destLocal = false
+                state.destServerPath = path
                 saveDest()
                 refreshDest()
                 updateStart()
             },
             onSwitch = { path ->
-                destLocal = true
+                state.destLocal = true
                 openDestLocal(path)
             },
             serverRoot = SshPaths.normalize(profile.sshRoot)
@@ -765,66 +646,89 @@ class RestoreActivity : ThemedActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != REQ_STORAGE) return
-        val what = pendingPick
-        pendingPick = PICK_NONE
+        val what = state.pendingPick
+        state.pendingPick = RestoreState.PICK_NONE
         if (grantResults.isEmpty() || grantResults[0] != PackageManager.PERMISSION_GRANTED) {
-            Toast.makeText(this, Tr.t("Без разрешения на память папку не выбрать"), Toast.LENGTH_LONG).show()
+            state.pendingExtraDir = null
+            Toast.makeText(this, getString(R.string.restore_need_storage), Toast.LENGTH_LONG).show()
             return
         }
-        val extra = pendingExtraDir
-        pendingExtraDir = null
-        if (extra != null) {
-            scanFolder(true, extra)
-            return
-        }
-        if (what == PICK_DEST) openDestLocal(destDeviceDir?.absolutePath)
-        else if (what == PICK_SOURCE) openSourceLocal(sourceStartLocal())
+        continuePick(what)
     }
 
     // ---------- шаг 4: восстановление ----------
 
     private fun startRestore() {
-        if (running) return
-        val f = selected ?: return
-        val m = f.manifest ?: return
-        val key = f.dataKey ?: return
-        if (!destLocal && destServerPath.isNullOrBlank()) {
-            Toast.makeText(this, Tr.t("Выберите папку на сервере"), Toast.LENGTH_SHORT).show()
-            return
+        if (state.running) return
+        val f = state.selected ?: return
+        val m = f.manifest
+        val key = f.dataKey
+        when (RestoreRules.startBlock(
+            opened = m != null && key != null,
+            destLocal = state.destLocal,
+            serverPath = state.destServerPath,
+            deviceDirSet = state.destDeviceDir != null
+        )) {
+            RestoreRules.Block.PASS_FIRST -> {
+                // Архив выбран, но закрыт паролем: сначала «Открыть архив», потом восстановление.
+                Toast.makeText(
+                    this, getString(R.string.restore_enter_pass_first), Toast.LENGTH_LONG
+                ).show()
+                return
+            }
+            RestoreRules.Block.SERVER_FOLDER -> {
+                Toast.makeText(this, getString(R.string.restore_pick_server_folder), Toast.LENGTH_SHORT).show()
+                return
+            }
+            RestoreRules.Block.NO_DEVICE_DIR -> return
+            RestoreRules.Block.NONE -> Unit
         }
-        if (destLocal && destDeviceDir == null) return
+        // Страховка для компилятора: в ветке NONE архив уже открыт.
+        if (m == null || key == null) return
         saveDest()
-        running = true
-        progressShown = false
-        progressText = ""
-        progressName = ""
-        progressDownload = -1
-        progressDecrypt = 0
-        ui.postDelayed(spinTick, 250)
-        startButton.isEnabled = false
-        stopButton.isEnabled = true
-        stopButton.visibility = View.VISIBLE
-        closeButton.visibility = View.GONE
-        status.text = Tr.t("Начинаем…")
-        val skip = skipBox.isChecked
+        // После нажатия «Остановить» сессии остаются с отметкой остановки — снимаем её.
+        sessions.resetCancel()
+        state.running = true
+        state.progressShown = false
+        state.progressText = ""
+        state.progressName = ""
+        state.progressDownload = -1
+        state.progressDecrypt = 0
+        spinJob?.cancel()
+        spinJob = uiScope.launch {
+            while (state.running) {
+                if (state.progressShown) renderProgress()
+                state.spinFrame = RestoreRules.nextSpin(state.spinFrame, spinFrames.size)
+                delay(250)
+            }
+        }
+        binding.restoreStart.isEnabled = false
+        binding.restoreStop.isEnabled = true
+        binding.restoreStop.visibility = View.VISIBLE
+        binding.restoreClose.visibility = View.GONE
+        binding.restoreStatus.text = getString(R.string.restore_starting)
+        val skip = binding.restoreSkip.isChecked
         val archiveDir = f.archiveDir
-        val destIsLocal = destLocal
-        val destDir = if (destIsLocal) destDeviceDir else null
-        val destPath = if (destIsLocal) null else destServerPath
+        val destIsLocal = state.destLocal
+        val destDir = if (destIsLocal) state.destDeviceDir else null
+        val destPath = if (destIsLocal) null else state.destServerPath
         val logFile = File(filesDir, "restore_${profile.id}.txt")
+        val logArchive = getString(R.string.restore_log_archive, archiveDir)
+        val logDest = if (destIsLocal) getString(R.string.restore_log_dest_local, destDir?.absolutePath ?: "")
+            else getString(R.string.restore_log_dest_server, destPath ?: "")
         val prompt = HostKeyPromptUi.create(this)
         val listener = object : RestoreRunner.Listener {
             override fun onProgress(p: RestoreRunner.Progress) {
-                progressPercent = p.percent
-                progressText = if (p.text.isEmpty()) "" else Tr.t(p.text)
-                progressName = p.name
-                progressDownload = p.download
-                progressDecrypt = p.decrypt
-                progressShown = true
-                ui.post { if (running) renderProgress() }
+                state.progressPercent = p.percent
+                state.progressText = p.text
+                state.progressName = p.name
+                state.progressDownload = p.download
+                state.progressDecrypt = p.decrypt
+                state.progressShown = true
+                uiScope.launch { if (state.running) renderProgress() }
             }
         }
-        Thread {
+        appScope.launch {
             var res: RestoreRunner.Result? = null
             var err: String? = null
             try {
@@ -833,19 +737,19 @@ class RestoreActivity : ThemedActivity() {
                     val log = { line: String ->
                         appendLog(line)
                         try {
-                            w.write(Tr.t(line))
+                            w.write(line)
                             w.write("\n")
                             w.flush()
                         } catch (e: Exception) {
                             Diag.warn("RestoreActivity", e)
                         }
                     }
-                    log("Восстановление архива $archiveDir")
-                    log(if (destIsLocal) "Куда: ${destDir?.absolutePath}" else "Куда: сервер, $destPath")
-                    val src = sessionFor(f.local, prompt, log)
-                    val up = if (destIsLocal) null else sessionFor(false, prompt, log)
+                    log(logArchive)
+                    log(logDest)
+                    val src = sessions.forSide(f.local, prompt, log)
+                    val up = if (destIsLocal) null else sessions.forSide(false, prompt, log)
                     res = RestoreRunner.restore(
-                        this, src, archiveDir, m, key,
+                        this@RestoreActivity, src, archiveDir, m, key,
                         destIsLocal, destDir, destPath, up, skip, listener, log
                     )
                 } finally {
@@ -860,42 +764,51 @@ class RestoreActivity : ThemedActivity() {
             }
             val r = res
             val ee = err
-            ui.post { finishRestore(ee, r) }
-        }.start()
+            withContext(Dispatchers.Main) { finishRestore(ee, r) }
+        }
+    }
+
+    /** Выход с экрана во время восстановления: только после явного подтверждения. */
+    private fun confirmStopRestore() {
+        if (isFinishing || isDestroyed) return
+        ThemedDialog.Builder(this)
+            .setTitle(R.string.restore_stop_confirm_title)
+            .setMessage(R.string.restore_stop_confirm_text)
+            .setPositiveButton(R.string.restore_stop) { _, _ -> stopRestore() }
+            .setNegativeButton(R.string.restore_stop_confirm_keep, null)
+            .show()
     }
 
     private fun stopRestore() {
-        if (!running) return
-        sLocal?.cancel()
-        sRemote?.cancel()
-        progressShown = false
-        status.text = Tr.t("Остановка…")
-        stopButton.isEnabled = false
+        if (!state.running) return
+        sessions.cancelAll()
+        state.progressShown = false
+        binding.restoreStatus.text = getString(R.string.restore_stopping)
+        binding.restoreStop.isEnabled = false
     }
 
     /** Строка хода: «| 37% · Файл 29 из 35: имя» — метка вращается, пока идёт работа. */
     private fun renderProgress() {
-        val mark = spinFrames[spinFrame]
+        val mark = RestoreRules.spinMark(state.spinFrame)
         // Строка статуса всегда двухстрочная: процент и «Файл N из M» в первой, имя файла —
         // во второй. Иначе короткое имя влезает в первую строку, и блок ниже скачет.
-        val head = if (progressText.isEmpty()) "$mark  $progressPercent%"
-            else "$mark  $progressPercent% · $progressText"
-        status.text = if (progressName.isEmpty()) head
-            else head + "\n" + fitStatusName(progressName)
+        val head = StatusText.head(mark, state.progressPercent, state.progressText)
+        binding.restoreStatus.text = if (state.progressName.isEmpty()) head
+            else StatusText.full(head, state.progressName, fitStatusName(state.progressName))
         // Две полоски хода текущего файла: скачивание объекта с сервера и расшифровка.
-        val dl = progressDownload.coerceIn(-1, 100)
-        showStage(dlLabel, dlBar, dl >= 0, Tr.t("Скачивание с сервера"), dl)
-        val dec = progressDecrypt.coerceIn(-1, 100)
-        showStage(decLabel, decBar, dec >= 0, Tr.t("Расшифровка"), dec)
+        val dl = state.progressDownload.coerceIn(-1, 100)
+        showStage(binding.restoreDlLabel, binding.restoreDlBar, dl >= 0, getString(R.string.restore_stage_download), dl)
+        val dec = state.progressDecrypt.coerceIn(-1, 100)
+        showStage(binding.restoreDecLabel, binding.restoreDecBar, dec >= 0, getString(R.string.restore_stage_decrypt), dec)
     }
 
     /** Имя файла по ширине строки статуса; длинное подрезается посередине «...». */
     private fun fitStatusName(name: String): String {
-        val max = status.width - status.totalPaddingLeft - status.totalPaddingRight
+        val max = binding.restoreStatus.width - binding.restoreStatus.totalPaddingLeft - binding.restoreStatus.totalPaddingRight
         if (max <= 0 || name.isEmpty()) return name
         val width = max.toFloat()
         if (name == fittedName && width == fittedFor) return fittedText
-        val paint = status.paint
+        val paint = binding.restoreStatus.paint
         var out = name
         if (paint.measureText(name) > width) {
             val dots = "..."
@@ -941,51 +854,51 @@ class RestoreActivity : ThemedActivity() {
     /** Скрыть полоски этапов (до начала и после окончания восстановления). */
     private fun hideStages() {
         val gone = View.GONE
-        if (dlLabel.visibility != gone) dlLabel.visibility = gone
-        if (dlBar.visibility != gone) dlBar.visibility = gone
-        if (decLabel.visibility != gone) decLabel.visibility = gone
-        if (decBar.visibility != gone) decBar.visibility = gone
+        if (binding.restoreDlLabel.visibility != gone) binding.restoreDlLabel.visibility = gone
+        if (binding.restoreDlBar.visibility != gone) binding.restoreDlBar.visibility = gone
+        if (binding.restoreDecLabel.visibility != gone) binding.restoreDecLabel.visibility = gone
+        if (binding.restoreDecBar.visibility != gone) binding.restoreDecBar.visibility = gone
     }
 
     private fun finishRestore(err: String?, res: RestoreRunner.Result?) {
-        running = false
-        progressShown = false
+        state.running = false
+        state.progressShown = false
         hideStages()
-        stopButton.visibility = View.GONE
-        stopButton.isEnabled = true
-        closeButton.visibility = View.VISIBLE
+        binding.restoreStop.visibility = View.GONE
+        binding.restoreStop.isEnabled = true
+        binding.restoreClose.visibility = View.VISIBLE
         updateStart()
         if (err != null) {
-            status.text = Tr.t("Ошибка: $err")
+            binding.restoreStatus.text = getString(R.string.restore_error, err)
             return
         }
         val r = res ?: return
         val parts = ArrayList<String>()
-        if (destLocal) {
-            parts.add(Tr.t("Восстановлено: ${r.restored} ${Fmt.files(r.restored)} (${Fmt.bytes(r.bytes)})"))
-            if (r.skipped > 0) parts.add(Tr.t("пропущено уже имеющихся: ${r.skipped}"))
+        if (state.destLocal) {
+            parts.add(getString(R.string.restore_done_local, Fmt.files(this, r.restored), Fmt.bytes(this, r.bytes)))
+            if (r.skipped > 0) parts.add(getString(R.string.restore_done_skipped, r.skipped))
         } else {
-            parts.add(Tr.t("Расшифровано: ${r.restored} ${Fmt.files(r.restored)} (${Fmt.bytes(r.bytes)})"))
-            if (!r.stopped) parts.add(Tr.t("передано на сервер файлов: ${r.sent}"))
+            parts.add(getString(R.string.restore_done_server, Fmt.files(this, r.restored), Fmt.bytes(this, r.bytes)))
+            if (!r.stopped) parts.add(getString(R.string.restore_done_sent, r.sent))
         }
-        if (r.missing > 0) parts.add(Tr.t("не найдено объектов в архиве: ${r.missing}"))
-        if (r.failed > 0) parts.add(Tr.t("ошибок: ${r.failed}"))
-        if (r.stopped) parts.add(Tr.t("остановлено"))
+        if (r.missing > 0) parts.add(getString(R.string.restore_done_missing, r.missing))
+        if (r.failed > 0) parts.add(getString(R.string.restore_done_failed, r.failed))
+        if (r.stopped) parts.add(getString(R.string.restore_done_stopped))
         val text = parts.joinToString(", ") + "."
-        val where = if (destLocal) {
-            Tr.t("Папка: ${destDeviceDir?.absolutePath ?: ""}")
+        val where = if (state.destLocal) {
+            getString(R.string.restore_done_where_local, state.destDeviceDir?.absolutePath ?: "")
         } else {
-            Tr.t("Сервер: ${destServerPath ?: ""}")
+            getString(R.string.restore_done_where_server, state.destServerPath ?: "")
         }
-        status.text = "$text\n$where"
-        if (!r.stopped) Toast.makeText(this, Tr.t("Восстановление завершено"), Toast.LENGTH_SHORT).show()
+        binding.restoreStatus.text = getString(R.string.restore_status_two_lines, text, where)
+        if (!r.stopped) Toast.makeText(this, getString(R.string.restore_done_toast), Toast.LENGTH_SHORT).show()
         // Остановка: состояние можно повторить — «Восстановить» снова доступна.
     }
 
     private fun appendLog(line: String) {
-        synchronized(logText) {
-            if (logText.length > 64 * 1024) logText.setLength(0)
-            logText.append(Tr.t(line)).append('\n')
+        synchronized(state.logText) {
+            if (state.logText.length > 64 * 1024) state.logText.setLength(0)
+            state.logText.append(line).append('\n')
         }
     }
 
@@ -996,8 +909,5 @@ class RestoreActivity : ThemedActivity() {
         const val EXTRA_LOCAL = "local"
         private const val ANON_ID = "__device__"
         private const val REQ_STORAGE = 1
-        private const val PICK_NONE = 0
-        private const val PICK_DEST = 1
-        private const val PICK_SOURCE = 2
     }
 }

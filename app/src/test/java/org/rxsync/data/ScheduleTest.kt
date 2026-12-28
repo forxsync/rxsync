@@ -145,11 +145,9 @@ class ScheduleTest {
     }
 
     @Test
-    fun dayLabelsAndDescribe() {
-        assertEquals("Пн", Schedule.dayLabel(1))
-        assertEquals("Вс", Schedule.dayLabel(7))
-        assertEquals("Вс", Schedule.dayLabel(99))
-        assertEquals("Пн", Schedule.dayLabel(0))
+    fun describeRows() {
+        // Короткие подписи дней недели — строковые ресурсы (проверяются на устройстве);
+        // здесь — сборка строки описания без экрана.
         val rows = listOf(Schedule.Row(false, 8, 0), Schedule.Row(true, 10, 30, 1))
         assertEquals("08:00; Пн 10:30", Schedule.describe(rows))
     }

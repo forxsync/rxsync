@@ -1,9 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="org.rxsync.app">
+    xmlns:tools="http://schemas.android.com/tools">
 
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <!-- Доступ к папкам в общей памяти. На Android 8–10 — обычные разрешения на память,
+         на Android 11 и новее — системное разрешение «Доступ ко всем файлам» (ниже). -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+    <!-- Уведомления о ходе и итоге синхронизации (Android 13+: разрешение спрашивается у пользователя). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -12,16 +19,27 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Служба синхронизации по расписанию: тип dataSync (обязателен с Android 14). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Точные будильники для расписания (Android 12+: разрешение выдаётся на системном экране;
+         без него расписание работает по неточным будильникам, запуск может задержаться). -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- Не даём процессору засыпать во время синхронизации по расписанию (экран выключен). -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- Запрос «не оптимизировать батарею» — чтобы синхронизация по расписанию не пропускалась. -->
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- requestLegacyExternalStorage: на Android 10 обычные разрешения на память дают доступ
+         ко всем папкам, только если приложение работает по прежней схеме (scoped storage
+         отключён). На Android 11 и новее этот атрибут система не учитывает. -->
     <application
+        android:name="org.rxsync.app.App"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
+        android:requestLegacyExternalStorage="true"
+        android:supportsRtl="false"
         android:theme="@style/AppTheme">
 
         <activity
@@ -36,12 +54,14 @@
 
         <activity
             android:name="org.rxsync.ui.EditProfileActivity"
+            android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"
             android:parentActivityName="org.rxsync.ui.MainActivity" />
 
         <activity
             android:name="org.rxsync.ui.RestoreActivity"
+            android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"
             android:parentActivityName="org.rxsync.ui.MainActivity" />
@@ -54,6 +74,7 @@
 
         <activity
             android:name="org.rxsync.ui.SettingsActivity"
+            android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"
             android:parentActivityName="org.rxsync.ui.MainActivity" />
@@ -72,7 +93,8 @@
 
         <service
             android:name="org.rxsync.sync.SyncService"
-            android:exported="false" />
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <receiver
             android:name="org.rxsync.sync.ScheduleReceiver"
@@ -82,6 +104,8 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="android.intent.action.TIME_SET" />
+                <!-- Android 12+: пользователь выдал разрешение на точные будильники. -->
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
     </application>

@@ -9,7 +9,6 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.SeekBar
-import android.widget.Spinner
 import android.widget.TextView
 import org.rxsync.app.R
 import org.rxsync.data.ThemeOverride
@@ -27,42 +26,20 @@ object AppearanceSettingsUi {
     @Volatile
     private var advancedOpen = false
 
-    private const val TIP_THEME =
-        "«Как в системе» — светлая или тёмная, как в телефоне. В списке — цвет акцента для этой " +
-            "стороны: «По умолчанию», «Синяя», «Бирюзовая», «Зеленая», «Желтая». " +
-            "У светлой и тёмной стороны свой выбор."
-
-    private const val TIP_ADVANCED =
-        "Правки для выбранной готовой темы. Хранятся отдельно для светлой и тёмной стороны. " +
-            "«Сброс» возвращает выбранную тему к значениям по умолчанию. Пока включён «Простой " +
-            "вид», готовые темы и эти настройки не действуют."
-
-    private const val TIP_SIMPLE =
-        "Утилитарное оформление без украшений"
-
-    private const val TIP_TERM =
-        "Тема «Терминал» — чёрный экран и ярко-зелёный текст. На светлой стороне — белый экран " +
-            "и тёмно-зелёный текст."
-
-    private const val TIP_MONO =
-        "Обесцвечивает всё приложение. Плашки статусов на карточках остаются цветными, " +
-            "если ниже стоит галка «Метки статуса оставить цветными»."
-
-    private const val TIP_STRIPES =
-        "Вертикальные полосы поверх фона окна. «Шаг полос» — расстояние между ними, " +
-            "«Яркость полос» — насколько они заметны."
-
-    private const val TIP_GRADIENT =
-        "Фон карточек («Карточка») и/или окна («Фон») с переходом оттенка. " +
-            "«Сила градиента» — насколько, «Направление градиента» — какая сторона светлее " +
-            "(0° — верх, 90° — лево, 180° — низ, 270° — право). Можно включить оба."
-
-    private const val TIP_ACCENT =
-        "Папки «источник → назначение» на карточке и окантовка верхнего ряда меток — " +
-            "в акцентный цвет темы. Работает и при «Чёрно-белом». Ползунок меняет яркость окантовки."
-
-    private const val TIP_CARD =
-        "Прозрачность, матовость, скругление углов и толщина обводки карточек профиля."
+    /** Названия цветов готовых тем: «По умолчанию», «Синяя»… */
+    private val THEME_CHOICES = intArrayOf(
+        R.string.theme_choice_0, R.string.theme_choice_1, R.string.theme_choice_2,
+        R.string.theme_choice_3, R.string.theme_choice_4
+    )
+    private val TIP_THEME = R.string.appearance_tip_theme
+    private val TIP_ADVANCED = R.string.appearance_tip_advanced
+    private val TIP_SIMPLE = R.string.appearance_tip_simple
+    private val TIP_TERM = R.string.appearance_tip_term
+    private val TIP_MONO = R.string.appearance_tip_mono
+    private val TIP_STRIPES = R.string.appearance_tip_stripes
+    private val TIP_GRADIENT = R.string.appearance_tip_gradient
+    private val TIP_ACCENT = R.string.appearance_tip_accent
+    private val TIP_CARD = R.string.appearance_tip_card
 
     /** [onChange] вызывается после каждого изменения; rebuild = true — перестроить блок целиком. */
     fun build(host: ThemedActivity, box: LinearLayout, onChange: (Boolean) -> Unit) {
@@ -94,23 +71,23 @@ object AppearanceSettingsUi {
             return p
         }
 
-        fun label(text: String, size: Float, color: Int, top: Int, left: Int = 0): TextView {
+        fun label(text: Int, size: Float, color: Int, top: Int, left: Int = 0): TextView {
             val t = TextView(ctx)
-            t.text = Tr.t(text)
+            t.text = ctx.getString(text)
             t.textSize = size
             t.setTextColor(color)
             t.layoutParams = lp(top, left)
             return t
         }
 
-        fun note(text: String) {
+        fun note(text: Int) {
             box.addView(label(text, 12f, pal.textSecondary, 4))
         }
 
         /** Галка с коротким пояснением «i» справа. */
         fun checkRow(
-            text: String, checked: Boolean, left: Int,
-            tipTitle: String, tipText: String,
+            text: Int, checked: Boolean, left: Int,
+            tipTitle: Int, tipText: Int,
             onChangeChecked: (Boolean) -> Unit
         ): LinearLayout {
             val row = LinearLayout(ctx)
@@ -118,7 +95,7 @@ object AppearanceSettingsUi {
             row.gravity = Gravity.CENTER_VERTICAL
             row.layoutParams = lp(8, left)
             val cb = CheckBox(ctx)
-            cb.text = Tr.t(text)
+            cb.text = ctx.getString(text)
             cb.textSize = 14f
             cb.setTextColor(pal.textPrimary)
             cb.isChecked = checked
@@ -138,7 +115,7 @@ object AppearanceSettingsUi {
 
         /** Строка «подпись + ползунок». При перетаскивании вид не пересоздаётся. */
         fun slider(
-            title: String, min: Int, max: Int, value: Int, unit: String = "",
+            title: Int, min: Int, max: Int, value: Int, unit: String = "",
             onValue: (Int) -> Unit
         ): SliderRow {
             val boxRow = LinearLayout(ctx)
@@ -149,10 +126,15 @@ object AppearanceSettingsUi {
             lab.setTextColor(pal.textPrimary)
             fun text(v: Int) {
                 val signed = if (v > 0 && min < 0) "+$v" else "$v"
-                lab.text = Tr.t(title) + ": $signed$unit"
+                lab.text = ctx.getString(R.string.as_slider_value, ctx.getString(title), signed + unit)
             }
             text(value)
             val bar = SeekBar(ctx)
+            // Ползунок красится акцентом из палитры при сборке блока: цвета по теме разметки
+            // берут статический акцент и после смены темы остаются прежними.
+            val acc = android.content.res.ColorStateList.valueOf(pal.accent)
+            bar.progressTintList = acc
+            bar.thumbTintList = acc
             bar.max = max - min
             bar.progress = (value - min).coerceIn(0, max - min)
             bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -170,26 +152,47 @@ object AppearanceSettingsUi {
         }
 
         // ---------- 1. Тема: как в системе / светлая / темная ----------
+        // При крупном системном шрифте подпись и кнопки ставятся в две строки, а сами
+        // кнопки переносятся (WrapRow): иначе правые кнопки уходят за край экрана.
+        val twoLines = ctx.resources.configuration.fontScale >= 1.3f
         val row = LinearLayout(ctx)
-        row.orientation = LinearLayout.HORIZONTAL
-        row.gravity = Gravity.CENTER_VERTICAL
+        row.orientation = if (twoLines) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        row.gravity = if (twoLines) Gravity.START else Gravity.CENTER_VERTICAL
         row.layoutParams = lp(8)
+        val head = LinearLayout(ctx)
+        head.orientation = LinearLayout.HORIZONTAL
+        head.gravity = Gravity.CENTER_VERTICAL
+        if (twoLines) {
+            head.layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        } else {
+            head.layoutParams = LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
         val themeLabel = TextView(ctx)
-        themeLabel.text = Tr.t("Тема")
+        themeLabel.text = ctx.getString(R.string.appearance_theme)
         themeLabel.textSize = 15f
         themeLabel.setTextColor(pal.textPrimary)
-        row.addView(themeLabel)
-        row.addView(InfoTipUi.makeIcon(host, "Тема", TIP_THEME))
-        row.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
+        head.addView(themeLabel)
+        head.addView(InfoTipUi.makeIcon(host, R.string.appearance_theme, TIP_THEME))
+        head.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
+        row.addView(head)
+        val tabsRow = WrapRow(ctx)
+        if (twoLines) {
+            val tlp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            tlp.topMargin = dp(6)
+            tabsRow.layoutParams = tlp
+        }
         val tabs = listOf(
-            Triple(AppTheme.MODE_SYSTEM, "Как в системе", mode == AppTheme.MODE_SYSTEM),
-            Triple(AppTheme.MODE_LIGHT, "Светлая", mode == AppTheme.MODE_LIGHT),
-            Triple(AppTheme.MODE_DARK, "Темная", mode == AppTheme.MODE_DARK)
+            Triple(AppTheme.MODE_SYSTEM, R.string.appearance_mode_system, mode == AppTheme.MODE_SYSTEM),
+            Triple(AppTheme.MODE_LIGHT, R.string.appearance_mode_light, mode == AppTheme.MODE_LIGHT),
+            Triple(AppTheme.MODE_DARK, R.string.appearance_mode_dark, mode == AppTheme.MODE_DARK)
         )
         var first = true
         for ((key, name, selected) in tabs) {
             val tv = TextView(ctx)
-            tv.text = Tr.t(name)
+            tv.text = ctx.getString(name)
             tv.textSize = 13f
             tv.gravity = Gravity.CENTER
             tv.setPadding(dp(7), dp(8), dp(7), dp(8))
@@ -199,7 +202,7 @@ object AppearanceSettingsUi {
                 tv.setTypeface(tv.typeface, Typeface.BOLD)
                 val g = GradientDrawable()
                 g.cornerRadius = radius
-                g.setColor(AppTheme.withAlpha(pal.accent, 40))
+                g.setColor(ThemeColors.withAlpha(pal.accent, 40))
                 g.setStroke(dp(1), pal.accent)
                 tv.background = g
             }
@@ -213,14 +216,15 @@ object AppearanceSettingsUi {
                 AppTheme.setMode(ctx, key)
                 onChange(true)
             }
-            row.addView(tv)
+            tabsRow.addView(tv)
         }
+        row.addView(tabsRow)
         box.addView(row)
 
         // ---------- 2. Список готовых тем для этой стороны (светлой / тёмной) ----------
         // ThemedSpinner: фон списка пунктов берётся из палитры в момент показа (см. ThemedSpinner).
         val spinner = ThemedSpinner(ctx)
-        spinner.adapter = AppTheme.spinnerAdapter(ctx, ThemeData.CHOICE_LABELS.map { Tr.t(it) })
+        spinner.adapter = AppTheme.spinnerAdapter(ctx, (0 until ThemeData.CHOICE_COUNT).map { ctx.getString(THEME_CHOICES[it]) })
         spinner.setSelection(choice)
         spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
@@ -243,26 +247,39 @@ object AppearanceSettingsUi {
         box.addView(spinner)
 
         // ---------- 2а. Простой вид и «Терминал» ----------
+        // При крупном шрифте «Терминал» переносится на вторую строку — иначе обрезается.
         val simpleRow = LinearLayout(ctx)
-        simpleRow.orientation = LinearLayout.HORIZONTAL
-        simpleRow.gravity = Gravity.CENTER_VERTICAL
+        simpleRow.orientation = LinearLayout.VERTICAL
         simpleRow.layoutParams = lp(8)
+        val simpleLine = LinearLayout(ctx)
+        simpleLine.orientation = LinearLayout.HORIZONTAL
+        simpleLine.gravity = Gravity.CENTER_VERTICAL
         val simpleBox = CheckBox(ctx)
-        simpleBox.text = Tr.t("Простой вид")
+        simpleBox.text = ctx.getString(R.string.appearance_simple)
         simpleBox.textSize = 14f
         simpleBox.setTextColor(pal.textPrimary)
         simpleBox.isChecked = simple
-        simpleRow.addView(simpleBox)
-        simpleRow.addView(InfoTipUi.makeIcon(host, "Простой вид", TIP_SIMPLE))
-        simpleRow.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
+        simpleLine.addView(simpleBox)
+        simpleLine.addView(InfoTipUi.makeIcon(host, R.string.appearance_simple, TIP_SIMPLE))
+        simpleLine.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
+        simpleRow.addView(simpleLine)
         if (simple) {
+            val termLine = LinearLayout(ctx)
+            termLine.orientation = LinearLayout.HORIZONTAL
+            termLine.gravity = Gravity.CENTER_VERTICAL
             val termBox = CheckBox(ctx)
-            termBox.text = Tr.t("Терминал")
+            termBox.text = ctx.getString(R.string.appearance_term)
             termBox.textSize = 14f
             termBox.setTextColor(pal.textPrimary)
             termBox.isChecked = term
-            simpleRow.addView(termBox)
-            simpleRow.addView(InfoTipUi.makeIcon(host, "Терминал", TIP_TERM))
+            if (twoLines) {
+                termLine.addView(termBox)
+                termLine.addView(InfoTipUi.makeIcon(host, R.string.appearance_term, TIP_TERM))
+                simpleRow.addView(termLine)
+            } else {
+                simpleLine.addView(termBox)
+                simpleLine.addView(InfoTipUi.makeIcon(host, R.string.appearance_term, TIP_TERM))
+            }
             termBox.setOnCheckedChangeListener { _, checked ->
                 if (AppTheme.simpleTerm(ctx) == checked) return@setOnCheckedChangeListener
                 AppTheme.setSimpleTerm(ctx, checked)
@@ -283,13 +300,13 @@ object AppearanceSettingsUi {
         spoiler.layoutParams = lp(12)
         spoiler.setPadding(0, dp(6), 0, dp(6))
         val spoilerTitle = TextView(ctx)
-        spoilerTitle.text = Tr.t("Дополнительные настройки темы")
+        spoilerTitle.text = ctx.getString(R.string.appearance_advanced)
         spoilerTitle.textSize = 15f
         spoilerTitle.setTypeface(spoilerTitle.typeface, Typeface.BOLD)
         spoilerTitle.setTextColor(pal.textPrimary)
         // Значок «i» — сразу за надписью, стрелка — у правого края.
         spoiler.addView(spoilerTitle)
-        val tip = InfoTipUi.makeIcon(host, "Дополнительные настройки темы", TIP_ADVANCED)
+        val tip = InfoTipUi.makeIcon(host, R.string.appearance_advanced, TIP_ADVANCED)
         // Размер — как у остальных значков «i» (26 dp вместе с полем нажатия).
         val tipLp = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
@@ -313,16 +330,12 @@ object AppearanceSettingsUi {
             onChange(true)
         }
         val line = View(ctx)
-        line.setBackgroundColor(AppTheme.withAlpha(pal.textPrimary, 51))
+        line.setBackgroundColor(ThemeColors.withAlpha(pal.textPrimary, 51))
         val lineLp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1))
         box.addView(spoiler)
         box.addView(line, lineLp)
         if (simple) {
-            note(
-                "Простой вид включён: выбранная готовая тема и дополнительные настройки сейчас " +
-                    "не действуют. Светлая или тёмная сторона берётся из строки «Тема» выше, " +
-                    "галка «Терминал» справа переключает тему «Терминал»."
-            )
+            note(R.string.appearance_simple_note)
             return
         }
         if (!advancedOpen) return
@@ -333,7 +346,7 @@ object AppearanceSettingsUi {
         resetRow.gravity = Gravity.CENTER_VERTICAL
         resetRow.layoutParams = lp(8)
         val reset = Button(ctx)
-        reset.text = Tr.t("Сброс")
+        reset.text = ctx.getString(R.string.appearance_reset)
         reset.textSize = 14f
         reset.isAllCaps = false
         reset.minWidth = dp(120)
@@ -353,7 +366,7 @@ object AppearanceSettingsUi {
         }
         resetRow.addView(reset)
         val resetText = TextView(ctx)
-        resetText.text = Tr.t("Сбросить настройки выбранной темы на значения по умолчанию")
+        resetText.text = ctx.getString(R.string.appearance_reset_note)
         resetText.textSize = 12f
         resetText.setTextColor(pal.textSecondary)
         val tlp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -363,46 +376,35 @@ object AppearanceSettingsUi {
 
         // ---------- 5. Чёрно-белое ----------
         val mono = eff.bg.mono
-        box.addView(checkRow("Чёрно-белое", mono, 0, "Чёрно-белое", TIP_MONO) { checked ->
-            if (checked) save(ovr.copy(mono = true), true)
-            else save(ovr.copy(mono = false, statusesColored = null), true)
+        box.addView(checkRow(R.string.appearance_mono, mono, 0, R.string.appearance_mono, TIP_MONO) { checked ->
+            save(AppearanceState.setMono(ovr, checked), true)
         })
         if (mono) {
             box.addView(checkRow(
-                "Метки статуса оставить цветными", !eff.monoStatus, 16,
-                "Метки статуса оставить цветными",
-                "Нижний ряд меток на карточке («Без ошибок», «Ошибка»…) остаётся цветным. " +
-                    "Если снять галку, он тоже станет серым."
+                R.string.appearance_mono_status, !eff.monoStatus, 16,
+                R.string.appearance_mono_status, R.string.appearance_tip_mono_status
             ) { checked ->
-                save(ovr.copy(statusesColored = checked), false)
+                save(AppearanceState.setStatusesColored(ovr, checked), false)
             })
         }
 
         // ---------- 6. Полосатый фон ----------
         val stripesOn = eff.stripes.enabled
-        box.addView(checkRow("Полосатый фон", stripesOn, 0, "Полосатый фон", TIP_STRIPES) { checked ->
-            if (checked) {
-                save(ovr.copy(
-                    stripesOn = true,
-                    stripesStep = (ovr.stripesStep ?: 4).coerceIn(1, 10),
-                    stripesAlpha = (ovr.stripesAlpha ?: 10).coerceIn(0, 30)
-                ), true)
-            } else {
-                save(ovr.copy(stripesOn = false), true)
-            }
+        box.addView(checkRow(R.string.appearance_stripes, stripesOn, 0, R.string.appearance_stripes, TIP_STRIPES) { checked ->
+            save(AppearanceState.setStripes(ovr, checked), true)
         })
         if (stripesOn) {
             // Текущие значения держим в переменных: иначе второй ползунок возвращал бы
             // прежнее значение первого, и они «тянули» бы друг друга.
             var curStep = (ovr.stripesStep ?: 4).coerceIn(1, 10)
             var curAlpha = (ovr.stripesAlpha ?: 10).coerceIn(0, 30)
-            box.addView(slider("Шаг полос", 1, 10, curStep, "dp") { v ->
+            box.addView(slider(R.string.appearance_stripes_step, 1, 10, curStep, "dp") { v ->
                 curStep = v
-                save(ovr.copy(stripesOn = true, stripesStep = curStep, stripesAlpha = curAlpha), false)
+                save(AppearanceState.setStripesValues(ovr, curStep, curAlpha), false)
             }.row)
-            box.addView(slider("Яркость полос", 0, 30, curAlpha, "%") { v ->
+            box.addView(slider(R.string.appearance_stripes_alpha, 0, 30, curAlpha, "%") { v ->
                 curAlpha = v
-                save(ovr.copy(stripesOn = true, stripesStep = curStep, stripesAlpha = curAlpha), false)
+                save(AppearanceState.setStripesValues(ovr, curStep, curAlpha), false)
             }.row)
         }
 
@@ -413,65 +415,53 @@ object AppearanceSettingsUi {
         var curStrength = (ovr.gradientStrength ?: 50).coerceIn(5, 100)
         var curAngle = (ovr.gradientAngle ?: eff.gradientAngle).coerceIn(0, 360)
         fun saveGrad(rebuild: Boolean = false) {
-            save(ovr.copy(gradientOn = true, gradientCard = gradCard, gradientBg = gradBg,
-                gradientStrength = curStrength, gradientAngle = curAngle), rebuild)
+            save(AppearanceState.setGradientValues(ovr, gradCard, gradBg, curStrength, curAngle), rebuild)
         }
-        val gradRow = LinearLayout(ctx)
-        gradRow.orientation = LinearLayout.HORIZONTAL
-        gradRow.gravity = Gravity.CENTER_VERTICAL
+        // Галки «Градиент», «Карточка», «Фон» переносятся по ширине (WrapRow).
+        val gradRow = WrapRow(ctx)
         gradRow.layoutParams = lp(8)
         gradRow.setPadding(0, 0, dp(4), 0)
         val grad = CheckBox(ctx)
-        grad.text = Tr.t("Градиент")
+        grad.text = ctx.getString(R.string.appearance_gradient)
         grad.textSize = 14f
         grad.setTextColor(pal.textPrimary)
         grad.isChecked = gradOn
         gradRow.addView(grad)
         if (gradOn) {
             val cardCb = CheckBox(ctx)
-            cardCb.text = Tr.t("Карточка")
+            cardCb.text = ctx.getString(R.string.appearance_gradient_card)
             cardCb.textSize = 14f
             cardCb.setTextColor(pal.textPrimary)
             cardCb.isChecked = gradCard
-            val clp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            clp.leftMargin = dp(8)
-            cardCb.layoutParams = clp
             cardCb.setOnCheckedChangeListener { _, v -> gradCard = v; saveGrad() }
             gradRow.addView(cardCb)
             val bgCb = CheckBox(ctx)
-            bgCb.text = Tr.t("Фон")
+            bgCb.text = ctx.getString(R.string.appearance_gradient_bg)
             bgCb.textSize = 14f
             bgCb.setTextColor(pal.textPrimary)
             bgCb.isChecked = gradBg
-            val blp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            blp.leftMargin = dp(8)
-            bgCb.layoutParams = blp
             bgCb.setOnCheckedChangeListener { _, v -> gradBg = v; saveGrad() }
             gradRow.addView(bgCb)
         }
-        gradRow.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
-        gradRow.addView(InfoTipUi.makeIcon(host, "Градиент", TIP_GRADIENT))
+        gradRow.addView(InfoTipUi.makeIcon(host, R.string.appearance_gradient, TIP_GRADIENT))
         grad.setOnCheckedChangeListener { _, v ->
             if (v) {
                 gradCard = true
                 gradBg = false
-                save(ovr.copy(gradientOn = true, gradientCard = true, gradientBg = false,
-                    gradientStrength = curStrength, gradientAngle = curAngle), true)
-            } else {
-                save(ovr.copy(gradientOn = false, gradientCard = false, gradientBg = false), true)
             }
+            save(AppearanceState.setGradient(ovr, v, curStrength, curAngle), true)
         }
         box.addView(gradRow)
         if (gradOn) {
-            box.addView(slider("Сила градиента", 5, 100, curStrength, "%") { v ->
+            box.addView(slider(R.string.appearance_gradient_strength, 5, 100, curStrength, "%") { v ->
                 curStrength = v
                 saveGrad()
             }.row)
-            box.addView(slider("Направление градиента", 0, 360, curAngle, "°") { v ->
+            box.addView(slider(R.string.appearance_gradient_angle, 0, 360, curAngle, "°") { v ->
                 curAngle = v
                 saveGrad()
             }.row)
-            note("Направление: 0° — светлее сверху, 90° — слева, 180° — снизу, 270° — справа.")
+            note(R.string.appearance_gradient_note)
         }
 
         // ---------- 8. Карточка профиля ----------
@@ -480,45 +470,45 @@ object AppearanceSettingsUi {
         titleRow.gravity = Gravity.CENTER_VERTICAL
         titleRow.layoutParams = lp(18)
         val title = TextView(ctx)
-        title.text = Tr.t("Карточка профиля")
+        title.text = ctx.getString(R.string.appearance_card)
         title.textSize = 15f
         title.setTypeface(title.typeface, Typeface.BOLD)
         title.setTextColor(pal.textPrimary)
         titleRow.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        titleRow.addView(InfoTipUi.makeIcon(host, "Карточка профиля", TIP_CARD))
+        titleRow.addView(InfoTipUi.makeIcon(host, R.string.appearance_card, TIP_CARD))
         box.addView(titleRow)
 
         // «Прозрачность»: 0 % — карточка плотная, 100 % — совсем прозрачная
         // (в теме хранится плотность, поэтому значение переворачиваем).
         val curOpacity = eff.cardAlpha.coerceIn(0, 100)
-        val transparency = slider("Прозрачность карточки", 0, 100, 100 - curOpacity, "%") { v ->
-            save(ovr.copy(cardAlpha = (100 - v).coerceIn(0, 100)), false)
+        val transparency = slider(R.string.appearance_card_opacity, 0, 100, AppearanceState.transparencyFor(curOpacity), "%") { v ->
+            save(ovr.copy(cardAlpha = AppearanceState.cardAlphaFor(v)), false)
         }
         box.addView(transparency.row)
         // При матовости карточка всегда плотная — ползунок прозрачности не действует.
         transparency.setEnabled(curOpacity >= 0 && eff.matte == 0)
-        box.addView(slider("Матовость карточки", 0, 100, eff.matte, "%") { v ->
+        box.addView(slider(R.string.appearance_card_matte, 0, 100, eff.matte, "%") { v ->
             save(ovr.copy(matte = v), false)
             transparency.setEnabled(v == 0)
         }.row)
-        box.addView(slider("Скругление углов", 0, 28, eff.cardRadius, "dp") { v ->
+        box.addView(slider(R.string.appearance_card_radius, 0, 28, eff.cardRadius, "dp") { v ->
             save(ovr.copy(cardRadius = v), false)
         }.row)
-        box.addView(slider("Толщина обводки", 0, 4, eff.cardStroke, "dp") { v ->
+        box.addView(slider(R.string.appearance_card_stroke, 0, 4, eff.cardStroke, "dp") { v ->
             save(ovr.copy(cardStroke = v), false)
         }.row)
 
         // Одна галка на папки и окантовку меток; ползунок яркости окантовки — при включённой.
         val accentBoth = eff.folderAccent || eff.tagAccent
         box.addView(checkRow(
-            "Папки на карточке и окантовку меток — в акцентный цвет", accentBoth, 0,
-            "Папки и окантовка меток", TIP_ACCENT
+            R.string.appearance_accent, accentBoth, 0,
+            R.string.appearance_accent_title, TIP_ACCENT
         ) { checked ->
-            save(ovr.copy(folderAccent = checked, tagAccent = checked), true)
+            save(AppearanceState.setAccent(ovr, checked), true)
         })
         if (accentBoth) {
-            box.addView(slider("Яркость окантовки меток", -100, 100, eff.tagBorder, "") { v ->
-                save(ovr.copy(folderAccent = true, tagAccent = true, tagBorder = v), false)
+            box.addView(slider(R.string.appearance_accent_brightness, -100, 100, eff.tagBorder, "") { v ->
+                save(AppearanceState.setAccentBrightness(ovr, v), false)
             }.row)
         }
     }

@@ -1,15 +1,11 @@
 package org.rxsync.sync
 
 import android.content.Context
-import java.io.BufferedReader
 import java.io.BufferedWriter
 import java.io.File
-import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.io.Writer
-import java.security.MessageDigest
 import org.rxsync.crypto.KeystoreSecret
 import org.rxsync.crypto.TransitCrypto
 import org.rxsync.data.Diag
@@ -23,7 +19,8 @@ import org.rxsync.data.SshConfig
 import org.rxsync.net.Ssh
 import org.rxsync.ui.Fmt
 import org.rxsync.ui.Lang
-import org.rxsync.ui.Tr
+import org.rxsync.app.R
+import org.rxsync.ui.Str
 
 /**
  * Зашифрованная синхронизация (транзитное шифрование).
@@ -58,10 +55,6 @@ object EncryptRunner {
         else -> NOTE_NAME
     }
     private const val NOTE_VERSION = "1"
-    private const val REPO_URL = "https://github.com/forxsync/rxsync"
-    private val progressPattern = Regex(
-        "^\\s*(\\S+)\\s+(\\d{1,3})%\\s+(\\S+)\\s+(\\d+:\\d+:\\d+).*$"
-    )
 
     fun run(
         context: Context,
@@ -73,7 +66,7 @@ object EncryptRunner {
         val password = Secrets.encPassword(context, profile.id)
         try {
             if (key.size != 32 || password.isEmpty()) {
-                return SyncOutcome(false, "Не задан пароль шифрования")
+                return SyncOutcome(false, context.getString(R.string.enc_err_no_enc_pass))
             }
             return runInner(context, profile, listener, prompt, key, password)
         } finally {
@@ -107,7 +100,7 @@ object EncryptRunner {
             for (d in dirs) {
                 val f = File(d, ".rxsync-index")
                 if (!f.exists()) continue
-                val m = readIndex(f, key) ?: continue
+                val m = ArchiveFs.readIndex(f, key) ?: continue
                 n += m.entries.size
             }
             return n
@@ -138,7 +131,7 @@ object EncryptRunner {
             for (d in dirs) {
                 val f = File(d, ".rxsync-index")
                 if (!f.exists()) continue
-                val m = readIndex(f, key) ?: continue
+                val m = ArchiveFs.readIndex(f, key) ?: continue
                 val prefix = d.name + "/"
                 for (e in m.entries) {
                     val rel = if (e.path.startsWith(prefix)) e.path.substring(prefix.length) else e.path
@@ -161,7 +154,7 @@ object EncryptRunner {
         key: ByteArray,
         password: CharArray
     ): SyncOutcome {
-        val rsync = Binaries.rsync(context) ?: return SyncOutcome(false, "Не найден исполняемый файл rsync")
+        val rsync = Binaries.rsync(context) ?: return SyncOutcome(false, context.getString(R.string.rs_err_no_binary))
         // Признак остановки от прошлого запуска снимаем до подготовки (подключение SSH и т. п.).
         RsyncRunner.stoppedIds.remove(profile.id)
         val toServer = profile.direction == Direction.TO_SERVER
@@ -195,7 +188,7 @@ object EncryptRunner {
         fun writeLog(line: String) {
             if (line.isBlank()) return
             try {
-                logWriter?.write(Tr.t(line))
+                logWriter?.write(line)
                 logWriter?.write("\n")
                 logWriter?.flush()
             } catch (e: Exception) {
@@ -207,7 +200,7 @@ object EncryptRunner {
             if (logClosed) return
             logClosed = true
             try {
-                writeLog(if (error == null) "Завершено успешно." else error)
+                writeLog(if (error == null) context.getString(R.string.rs_done_ok) else error)
                 logWriter?.close()
             } catch (e: Exception) {
                 Diag.warn("EncryptRunner", e)
@@ -222,13 +215,13 @@ object EncryptRunner {
         val sshRoot = if (isSsh) SshConfig.rsync(profile).root else "/"
         if (isSsh) {
             if (prompt == null) {
-                finishLog("Ошибка: SSH недоступен.")
-                return SyncOutcome(false, "Ошибка SSH")
+                finishLog(context.getString(R.string.rs_log_ssh_no))
+                return SyncOutcome(false, context.getString(R.string.ssh_err))
             }
             val helper = Binaries.sshHelper(context)
             if (helper == null) {
-                finishLog("Ошибка: не найден helper rxssh.")
-                return SyncOutcome(false, "Не найден helper rxssh")
+                finishLog(context.getString(R.string.rs_log_helper_fail))
+                return SyncOutcome(false, context.getString(R.string.rs_err_no_helper))
             }
             try {
                 val tr = SshTransport(context, profile, prompt, ::writeLog)
@@ -237,10 +230,10 @@ object EncryptRunner {
                 RsyncRunner.transports[profile.id] = tr
                 helperCmd = tr.helperCommand(helper)
             } catch (e: Exception) {
-                val msg = Ssh.trimMsg(e.message ?: "Ошибка SSH")
-                writeLog("SSH: $msg")
-                finishLog("Ошибка: $msg.")
-                return SyncOutcome(false, "Ошибка SSH: $msg")
+                val msg = Ssh.trimMsg(e.message ?: context.getString(R.string.ssh_err))
+                writeLog(context.getString(R.string.enc_log_ssh, msg))
+                finishLog(context.getString(R.string.rs_log_error, "$msg."))
+                return SyncOutcome(false, context.getString(R.string.rs_err_ssh, msg))
             }
         }
         fun closeTransport() {
@@ -260,7 +253,7 @@ object EncryptRunner {
             return if (isSsh) {
                 RsyncRunner.remoteSpec(profile, sshRoot, canonical, trailing)
             } else {
-                RsyncRunner.hostPrefix(profile) + RsyncRunner.modulePath(canonical) +
+                RsyncArgs.hostPrefix(profile) + RsyncArgs.modulePath(canonical) +
                     if (trailing) "/" else ""
             }
         }
@@ -273,9 +266,9 @@ object EncryptRunner {
             val full = ArrayList<String>()
             full.add(rsync.absolutePath)
             full.addAll(args)
-            writeLog(Tr.t("Команда: ") + full.joinToString(" ").let {
+            writeLog(context.getString(R.string.rs_log_command, full.joinToString(" ").let {
                 if (isSsh && helperCmd != null) it.replace(helperCmd!!, "<helper>") else it
-            })
+            }))
             val process = RsyncProcess.start(
                 full,
                 context.filesDir,
@@ -283,16 +276,9 @@ object EncryptRunner {
             )
             RsyncRunner.running[profile.id] = process
             try {
-                BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
-                    while (true) {
-                        val line = try {
-                            reader.readLine()
-                        } catch (e: java.io.IOException) {
-                            if (RsyncRunner.stoppedIds.contains(profile.id)) null else throw e
-                        } ?: break
-                        onLine?.invoke(line)
-                        if (!silent && (onLine == null || progressPattern.matchEntire(line) == null)) writeLog(line)
-                    }
+                RsyncProcess.readLines(process, { RsyncRunner.stoppedIds.contains(profile.id) }) { line ->
+                    onLine?.invoke(line)
+                    if (!silent && (onLine == null || ArchiveArgs.parseProgress(line) == null)) writeLog(line)
                 }
                 return process.waitFor()
             } catch (e: InterruptedException) {
@@ -301,28 +287,6 @@ object EncryptRunner {
             } finally {
                 RsyncRunner.running.remove(profile.id, process)
             }
-        }
-
-        fun baseArgs(keepDelete: Boolean): ArrayList<String> {
-            val opts = (if (profile.optionsSet) profile.options else Profile.DEFAULT_OPTIONS)
-                .filter { it.isNotBlank() && it != "-8" && it != "-n" && (keepDelete || it != "--delete") }
-            val args = ArrayList<String>()
-            args.add("--stats")
-            args.add("--info=progress2")
-            args.add("-8")
-            for (o in opts) if (keepDelete || o != "--delete") args.add(o)
-            if (args.none { it == "-r" || it == "-a" || it == "--recursive" }) args.add("-r")
-            if (args.none { it == "-t" || it == "-a" || it == "--times" }) args.add("-t")
-            if (isSsh) {
-                val hc = helperCmd ?: ""
-                args.add("-e")
-                args.add(hc)
-                val remotePath = profile.sshRsyncPath.trim()
-                if (remotePath.isNotEmpty() && remotePath != "rsync") args.add("--rsync-path=$remotePath")
-            } else if (toServer) {
-                args.add("--port=${profile.port}")
-            }
-            return args
         }
 
         fun wasStopped(): Boolean = RsyncRunner.stoppedIds.contains(profile.id)
@@ -337,7 +301,7 @@ object EncryptRunner {
         }
 
         fun fail(message: String): SyncOutcome {
-            val warn = profile.deletePlain && hasPlain(sources)
+            val warn = profile.deletePlain && ArchiveFs.hasPlain(sources)
             updateLeaderPlainDeleted(0)
             closeTransport()
             KeystoreSecret.wipe(daemonPass)
@@ -346,23 +310,26 @@ object EncryptRunner {
         }
 
         fun succeed(files: Int, deleted: Int, bytes: Long, stopped: Boolean = false): SyncOutcome {
-            val warn = profile.deletePlain && hasPlain(sources)
+            val warn = profile.deletePlain && ArchiveFs.hasPlain(sources)
             // Ведущему пары — сколько незашифрованных файлов удалено на устройстве (для плашки).
             updateLeaderPlainDeleted(if (profile.deletePlain && !stopped) plainRemoved else 0)
             closeTransport()
             KeystoreSecret.wipe(daemonPass)
-            if (stopped) finishLog("Остановлено пользователем.")
+            if (stopped) finishLog(context.getString(R.string.rs_stopped))
             else {
                 val message = when {
-                    files == 0 && deleted == 0 -> "Нет изменений"
-                    else -> Fmt.encrypted(files)
+                    files == 0 && deleted == 0 -> context.getString(R.string.rs_no_changes)
+                    files == 0 -> Fmt.deletedLower(context, deleted)
+                    deleted > 0 -> Fmt.encrypted(context, files).replaceFirstChar { it.lowercase() } +
+                        " · " + Fmt.deletedLower(context, deleted)
+                    else -> Fmt.encrypted(context, files)
                 }
                 finishLog(null)
                 return SyncOutcome(
                     true, message, files = files, deleted = deleted, bytes = bytes, plainWarn = warn
                 )
             }
-            return SyncOutcome(false, "Остановлено", stopped = true, plainWarn = warn)
+            return SyncOutcome(false, context.getString(R.string.card_plate_stopped), stopped = true, plainWarn = warn)
         }
 
         var totalFiles = 0
@@ -385,7 +352,7 @@ object EncryptRunner {
             for (src in sources) {
                 if (wasStopped()) return succeed(totalFiles, totalDeleted, totalBytes, stopped = true)
                 if (!src.isDirectory) {
-                    writeLog("Источник не найден: ${src.absolutePath}")
+                    writeLog(context.getString(R.string.enc_log_no_source, src.absolutePath))
                     continue
                 }
                 val srcName = src.name
@@ -400,18 +367,18 @@ object EncryptRunner {
                 // создаёт вложенные папки, поэтому один раз переносим туда пустую структуру.
                 if (toServer) {
                     val destSpec = remoteSpec(profile.destination.trimEnd('/') + "/", true)
-                    if (destSpec == null) return fail("Путь вне корня rsync-пользователя")
+                    if (destSpec == null) return fail(context.getString(R.string.enc_err_outside_root))
                     val mk = File(work, "mk")
                     mk.deleteRecursively()
                     File(mk, "$archiveRel/$DATA_DIR").mkdirs()
-                    writeLog("=== Подготовка папки $archiveRel на назначении ===")
-                    val mkArgs = baseArgs(false)
+                    writeLog(context.getString(R.string.enc_log_prepare, archiveRel))
+                    val mkArgs = ArchiveArgs.encryptBaseArgs(profile, isSsh, helperCmd, false)
                     mkArgs.add(File(mk, archiveRel).absolutePath)
                     mkArgs.add(destSpec)
                     val mkCode = execRsync(mkArgs)
                     if (wasStopped()) return succeed(totalFiles, totalDeleted, totalBytes, stopped = true)
                     if (mkCode != 0) {
-                        writeLog("Предупреждение: подготовка папки $archiveRel на назначении (код $mkCode).")
+                        writeLog(context.getString(R.string.enc_log_prepare_warn, archiveRel, mkCode))
                     }
                 }
 
@@ -420,9 +387,9 @@ object EncryptRunner {
                 var stageComplete = false
                 var localManifest: ArchiveManifest? = null
                 if (indexFile.exists()) {
-                    localManifest = readIndex(indexFile, key)
+                    localManifest = ArchiveFs.readIndex(indexFile, key)
                     if (localManifest != null) stageComplete = true
-                    else writeLog("Индекс на устройстве не открылся — начнём заново.")
+                    else writeLog(context.getString(R.string.enc_log_index_fail))
                 }
                 var remoteManifest: ArchiveManifest? = null
                 if (toServer) {
@@ -430,36 +397,36 @@ object EncryptRunner {
                     val tmpIdx = File(tmpDir, "remote-index")
                     tmpIdx.delete()
                     if (idxSpec != null) {
-                        val args = baseArgs(false)
+                        val args = ArchiveArgs.encryptBaseArgs(profile, isSsh, helperCmd, false)
                         args.add(idxSpec)
                         args.add(tmpIdx.absolutePath)
-                        writeLog("=== Получение индекса с назначения ===")
+                        writeLog(context.getString(R.string.enc_log_get_index))
                         val code = execRsync(args, silent = true)
                         if (code == 0 && tmpIdx.exists()) {
-                            val m = readIndex(tmpIdx, key)
+                            val m = ArchiveFs.readIndex(tmpIdx, key)
                             if (m != null) {
                                 remoteManifest = m
-                                writeLog("Индекс с назначения получен: файлов ${m.entries.size}.")
+                                writeLog(context.resources.getQuantityString(R.plurals.enc_log_index_got, m.entries.size, m.entries.size))
                             } else {
-                                writeLog("Индекс с назначения не открылся этим ключом.")
+                                writeLog(context.getString(R.string.enc_log_index_bad_key))
                             }
                         } else {
-                            writeLog("Индекса на назначении нет — архив будет собран заново.")
+                            writeLog(context.getString(R.string.enc_log_no_index))
                         }
                         tmpIdx.delete()
                     }
                 } else {
                     val destIndex = File(File(profile.destination, archiveRel), ".rxsync-index")
-                    if (destIndex.exists()) remoteManifest = readIndex(destIndex, key)
-                    if (remoteManifest == null) writeLog("Индекса на назначении нет — архив будет собран заново.")
+                    if (destIndex.exists()) remoteManifest = ArchiveFs.readIndex(destIndex, key)
+                    if (remoteManifest == null) writeLog(context.getString(R.string.enc_log_no_index))
                 }
                 val oldManifest = localManifest ?: remoteManifest
                 val old = oldManifest ?: ArchiveManifest.empty()
                 val oldMap = old.byPath()
 
                 // 2. Обход источника: что изменилось относительно манифеста (размер и время).
-                val plan = ArrayList<PlanItem>()
-                walkFiles(src, srcName, plan, oldMap)
+                val plan = ArrayList<ArchiveFs.PlanItem>()
+                ArchiveFs.walkFiles(src, srcName, plan, oldMap)
                 val changed = plan.filter { it.needsWork }
                 val newPaths = plan.map { it.path }.toHashSet()
                 // При «Удалять незашифрованные данные» источник после успешного запуска пуст:
@@ -477,42 +444,40 @@ object EncryptRunner {
                 // Ключ записи архива так, как его считает кэш ведущего: без имени папки-источника
                 // (источник связанного — это назначение ведущего, «папка на сервере/путь»).
                 val entryPrefix = srcName + "/"
-                fun cacheKey(path: String): String =
-                    if (path.startsWith(entryPrefix)) path.substring(entryPrefix.length) else path
                 val goneOldAll = old.entries.filter { !newPaths.contains(it.path) }
-                val goneByUser = if (keepMissing) goneOldAll.filter { cacheKey(it.path) in goneFromServer } else emptyList()
-                val goneKept = if (keepMissing) goneOldAll.filter { cacheKey(it.path) !in goneFromServer } else goneOldAll
+                val goneByUser = if (keepMissing) goneOldAll.filter { ArchiveArgs.cacheKey(it.path, entryPrefix) in goneFromServer } else emptyList()
+                val goneKept = if (keepMissing) goneOldAll.filter { ArchiveArgs.cacheKey(it.path, entryPrefix) !in goneFromServer } else goneOldAll
                 // Записи, которые должны остаться в архиве, но их объекта нет ни на устройстве,
                 // ни на назначении (например, назначение поменяли и архив там пуст), оставлять
                 // нельзя — иначе индекс обещал бы файлы, которых нет.
                 val goneOld = if (keepMissing) goneKept.filter { objExists(it.obj) } else goneKept
                 if (keepMissing && goneOld.size < goneKept.size) {
-                    writeLog("В архиве нет объектов для ${goneKept.size - goneOld.size} файлов — записей не будет.")
+                    val goneMissing = goneKept.size - goneOld.size
+                    writeLog(context.resources.getQuantityString(R.plurals.enc_log_no_objects, goneMissing, goneMissing))
                 }
                 val deletedPaths = if (keepMissing) goneByUser else goneOld
                 if (keepMissing && goneOld.isNotEmpty()) {
                     writeLog(
-                        "Источник $srcName: удалённых нами ранее файлов ${goneOld.size} — остаются в архиве."
+                        context.resources.getQuantityString(R.plurals.enc_log_gone_kept, goneOld.size, srcName, goneOld.size)
                     )
                 }
                 if (goneByUser.isNotEmpty()) {
                     writeLog(
-                        "Источник $srcName: файлов, удалённых на сервере-источнике (${goneByUser.size}), " +
-                            "больше нет — убираются из архива."
+                        context.resources.getQuantityString(R.plurals.enc_log_gone_user, goneByUser.size, srcName, goneByUser.size)
                     )
                 }
-                writeLog("Источник $srcName: файлов ${plan.size}, изменилось ${changed.size}.")
+                writeLog(context.resources.getQuantityString(R.plurals.enc_log_plan, plan.size, srcName, plan.size, changed.size))
 
                 // 3. Место на устройстве для новых объектов.
                 val needBytes = changed.sumOf { it.size }
                 val usable = try {
-                    work.usableSpace
+                    org.rxsync.util.Storage.freeBytes(work)
                 } catch (e: Exception) {
                     Long.MAX_VALUE
                 }
                 if (usable in 1 until needBytes * 2) {
-                    writeLog("Недостаточно места: нужно ~${Fmt.bytes(needBytes * 2)}, свободно ${Fmt.bytes(usable)}.")
-                    return fail("Недостаточно места на устройстве для шифрования")
+                    writeLog(context.getString(R.string.enc_log_no_space, Fmt.bytes(context, needBytes * 2), Fmt.bytes(context, usable)))
+                    return fail(context.getString(R.string.enc_err_no_space))
                 }
 
                 // 4. Шифрование изменившихся файлов в объекты stage/<имя источника>/data.
@@ -532,9 +497,9 @@ object EncryptRunner {
                             newEntries.add(ArchiveManifest.Entry(item.path, item.size, item.mtime, o.sha256, o.obj))
                             continue
                         }
-                        writeLog("Объект файла ${item.path} не найден — шифрую заново.")
+                        writeLog(context.getString(R.string.enc_log_obj_missing, item.path))
                     }
-                    val sha = sha256(item.file)
+                    val sha = ArchiveFs.sha256(item.file)
                     val candidate = reusableBySha[sha]
                     var objName: String? = null
                     if (candidate != null) {
@@ -581,8 +546,8 @@ object EncryptRunner {
                     old != newManifest || !indexFile.exists()
                 // Архив на назначении уже ровно такой же — ничего не отправляем.
                 val archiveOnDest = remoteManifest != null && remoteManifest == newManifest && !indexForced
-                writeLog("Новых объектов: $newObjects, повторно использовано: $reused.")
-                if (archiveOnDest) writeLog("Архив на назначении совпадает с новым — отправка не нужна.")
+                writeLog(context.getString(R.string.enc_log_objects, newObjects, reused))
+                if (archiveOnDest) writeLog(context.getString(R.string.enc_log_archive_same))
 
                 // 5. Уборка рабочей папки объектов: там должны остаться только нужные объекты.
                 val referenced = newEntries.map { it.obj }.toHashSet()
@@ -593,7 +558,7 @@ object EncryptRunner {
                 // 6. Памятка «как расшифровать» в корне архива (в индекс не входит).
                 val noteFile = File(stageDir, noteFileName)
                 try {
-                    noteFile.writeText(noteText(archiveRel, Lang.active(context)))
+                    noteFile.writeText(ArchiveNote.text(archiveRel, Lang.active(context)))
                 } catch (e: Exception) {
                     Diag.warn("EncryptRunner", e)
                 }
@@ -612,7 +577,7 @@ object EncryptRunner {
                     }
                     if (!part.renameTo(indexFile)) {
                         indexFile.delete()
-                        if (!part.renameTo(indexFile)) throw Exception("не удалось записать индекс")
+                        if (!part.renameTo(indexFile)) throw Exception(context.getString(R.string.enc_err_write_index))
                     }
                 }
 
@@ -624,19 +589,19 @@ object EncryptRunner {
                     if (needNote && noteFile.exists()) {
                         if (!toServer) {
                             try {
-                                copyAtomic(noteFile, File(File(profile.destination, archiveRel), noteFileName))
+                                ArchiveFs.copyAtomic(noteFile, File(File(profile.destination, archiveRel), noteFileName))
                             } catch (e: Exception) {
                                 Diag.warn("EncryptRunner", e)
                             }
                         } else {
                             val noteSpec = remoteSpec(archiveCanonical + "/" + noteFileName, false)
                             if (noteSpec != null) {
-                                val noteArgs = baseArgs(false)
+                                val noteArgs = ArchiveArgs.encryptBaseArgs(profile, isSsh, helperCmd, false)
                                 noteArgs.add(noteFile.absolutePath)
                                 noteArgs.add(noteSpec)
                                 val codeNote = execRsync(noteArgs, silent = true)
                                 if (codeNote != 0) {
-                                    writeLog("Предупреждение: памятка о расшифровке не отправлена (код $codeNote).")
+                                    writeLog(context.getString(R.string.enc_log_note_warn, codeNote))
                                 }
                             }
                         }
@@ -649,75 +614,75 @@ object EncryptRunner {
                         if (!referenced.contains(f.name)) continue
                         val dst = File(oDir, f.name)
                         if (dst.exists() && dst.length() == f.length()) continue
-                        copyAtomic(f, dst)
+                        ArchiveFs.copyAtomic(f, dst)
                         processed += f.length()
                     }
                     val destIndex = File(archiveDir, ".rxsync-index")
-                    if (indexChanged || !destIndex.exists()) copyAtomic(indexFile, destIndex)
+                    if (indexChanged || !destIndex.exists()) ArchiveFs.copyAtomic(indexFile, destIndex)
                     if (needNote && noteFile.exists()) {
                         val destNote = File(archiveDir, noteFileName)
                         if (!destNote.exists() || destNote.length() != noteFile.length() ||
                             destNote.readText() != noteFile.readText()
                         ) {
-                            copyAtomic(noteFile, destNote)
+                            ArchiveFs.copyAtomic(noteFile, destNote)
                         }
                     }
-                    if (allowDeleteFromOptions(profile)) {
+                    if (ArchiveArgs.allowDelete(profile)) {
                         val now = System.currentTimeMillis()
                         for (f in oDir.listFiles() ?: emptyArray()) {
                             if (referenced.contains(f.name)) continue
                             if (now - f.lastModified() < SAFE_AGE_MS) continue
                             if (f.delete()) {
                                 deletedCount++
-                                writeLog("Удалён устаревший объект ${f.name}")
+                                writeLog(context.getString(R.string.enc_log_old_obj, f.name))
                             }
                         }
                     }
                 } else {
                     val oSpec = remoteSpec(archiveCanonical + "/" + DATA_DIR, true)
                     val idxSpec = remoteSpec(archiveCanonical + "/.rxsync-index", false)
-                    if (oSpec == null || idxSpec == null) return fail("Путь вне корня rsync-пользователя")
+                    if (oSpec == null || idxSpec == null) return fail(context.getString(R.string.enc_err_outside_root))
                     // 7.1 Новые объекты (без удаления на сервере).
-                    writeLog("=== Отправка зашифрованных объектов ($srcName) ===")
-                    val uploadArgs = baseArgs(false)
+                    writeLog(context.getString(R.string.enc_log_send_objects, srcName))
+                    val uploadArgs = ArchiveArgs.encryptBaseArgs(profile, isSsh, helperCmd, false)
                     uploadArgs.add(objectsDir.absolutePath + "/")
                     uploadArgs.add(oSpec)
                     val code1 = execRsync(uploadArgs, onLine = { line ->
-                        val m = progressPattern.matchEntire(line)
-                        if (m != null) {
-                            val pct = 30 + (m.groupValues[2].toIntOrNull() ?: 0) * 50 / 100
-                            listener?.onProgress(pct, m.groupValues[3], m.groupValues[4], -1)
+                        val p = ArchiveArgs.parseProgress(line)
+                        if (p != null) {
+                            val pct = 30 + p.percent * 50 / 100
+                            listener?.onProgress(pct, p.speed, p.eta, -1)
                         }
                     })
                     if (wasStopped()) return succeed(totalFiles, totalDeleted, totalBytes, stopped = true)
-                    if (code1 != 0) return fail("Ошибка rsync при отправке зашифрованных данных (код $code1)")
+                    if (code1 != 0) return fail(context.getString(R.string.enc_err_send_objects, code1))
                     // 7.2 Индекс (раньше удаления старых объектов).
-                    writeLog("=== Отправка индекса архива ($srcName) ===")
-                    val idxArgs = baseArgs(false)
+                    writeLog(context.getString(R.string.enc_log_send_index, srcName))
+                    val idxArgs = ArchiveArgs.encryptBaseArgs(profile, isSsh, helperCmd, false)
                     idxArgs.add(indexFile.absolutePath)
                     idxArgs.add(idxSpec)
                     val code2 = execRsync(idxArgs)
                     if (wasStopped()) return succeed(totalFiles, totalDeleted, totalBytes, stopped = true)
-                    if (code2 != 0) return fail("Ошибка rsync при отправке индекса архива (код $code2)")
+                    if (code2 != 0) return fail(context.getString(R.string.enc_err_send_index, code2))
                     if (needNote && noteFile.exists()) {
                         val noteSpec = remoteSpec(archiveCanonical + "/" + noteFileName, false)
                         if (noteSpec != null) {
-                            val noteArgs = baseArgs(false)
+                            val noteArgs = ArchiveArgs.encryptBaseArgs(profile, isSsh, helperCmd, false)
                             noteArgs.add(noteFile.absolutePath)
                             noteArgs.add(noteSpec)
                             val codeNote = execRsync(noteArgs, silent = true)
                             if (codeNote != 0) {
-                                writeLog("Предупреждение: памятка о расшифровке не отправлена (код $codeNote).")
+                                writeLog(context.getString(R.string.enc_log_note_warn, codeNote))
                             }
                         }
                     }
                     // 7.3 Уборка устаревших объектов на сервере — только если рабочий набор полный.
-                    if (allowDeleteFromOptions(profile) && stageComplete && stageHasAll) {
-                        writeLog("=== Уборка устаревших объектов на сервере ($srcName) ===")
+                    if (ArchiveArgs.allowDelete(profile) && stageComplete && stageHasAll) {
+                        writeLog(context.getString(R.string.enc_log_cleanup, srcName))
                         // Как и на устройстве, свежие объекты (моложе SAFE_AGE_MS) не удаляем:
                         // их мог только что записать другой профиль или устройство с тем же архивом.
                         val onServer = ArrayList<LeaderCache.ListEntry>()
-                        val listArgs = baseArgs(false)
+                        val listArgs = ArchiveArgs.encryptBaseArgs(profile, isSsh, helperCmd, false)
                         listArgs.add("--list-only")
                         listArgs.add(oSpec)
                         val listCode = try {
@@ -728,7 +693,7 @@ object EncryptRunner {
                             -1
                         }
                         if (listCode != 0 && onServer.isEmpty()) {
-                            writeLog("Уборка на сервере отложена: не удалось получить список объектов (возраст не проверить).")
+                            writeLog(context.getString(R.string.enc_log_cleanup_deferred))
                         } else {
                             val now = System.currentTimeMillis()
                             val localNames = (objectsDir.listFiles() ?: emptyArray()).map { it.name }.toSet()
@@ -737,9 +702,9 @@ object EncryptRunner {
                                     now - it.mtimeSec * 1000 < SAFE_AGE_MS
                             }.map { it.path.substringAfterLast('/') }
                             if (fresh.isNotEmpty()) {
-                                writeLog("Свежие объекты на сервере не удаляются (моложе 1 ч): ${fresh.size}")
+                                writeLog(context.getString(R.string.enc_log_fresh, fresh.size))
                             }
-                            val delArgs = baseArgs(true)
+                            val delArgs = ArchiveArgs.encryptBaseArgs(profile, isSsh, helperCmd, true)
                             delArgs.add("--delete")
                             // «P» — защита от удаления (на передачу не влияет).
                             for (name in fresh) delArgs.add("--filter=P $name")
@@ -749,11 +714,11 @@ object EncryptRunner {
                             if (code3 == 0) {
                                 deletedCount += (deletedPaths.size - fresh.size).coerceAtLeast(0)
                             } else {
-                                writeLog("Предупреждение: не удалось убрать устаревшие объекты (код $code3).")
+                                writeLog(context.getString(R.string.enc_log_cleanup_warn, code3))
                             }
                         }
                     } else if (deletedPaths.isNotEmpty()) {
-                        writeLog("Устаревшие объекты на сервере не удалены: нет полной рабочей копии архива или выключено --delete.")
+                        writeLog(context.getString(R.string.enc_log_cleanup_skip))
                     }
                 }
 
@@ -765,9 +730,9 @@ object EncryptRunner {
                     for (item in plan) {
                         if (item.file.exists() && item.file.delete()) removed++
                     }
-                    removeEmptyInside(src)
+                    ArchiveFs.removeEmptyInside(src)
                     plainRemoved += removed
-                    writeLog("Удалено незашифрованных файлов на устройстве ($srcName): $removed.")
+                    writeLog(context.getString(R.string.enc_log_plain_removed, srcName, removed))
                 }
 
                 val filesOut = when {
@@ -791,88 +756,10 @@ object EncryptRunner {
             }
             return succeed(totalFiles, totalDeleted, totalBytes)
         } catch (e: Exception) {
-            writeLog("Сбой: ${e.message ?: e.javaClass.simpleName}")
-            return fail("Ошибка шифрования: ${e.message ?: e.javaClass.simpleName}")
+            writeLog(context.getString(R.string.rs_log_failure, e.message ?: e.javaClass.simpleName))
+            return fail(context.getString(R.string.enc_err_encrypt, e.message ?: e.javaClass.simpleName))
         }
     }
-
-    /** Текст памятки в корне архива: как расшифровать архив без приложения Rxsync. */
-    private fun noteText(archiveName: String, lang: String): String = when (lang) {
-        Lang.EN -> noteTextEn(archiveName)
-        Lang.ZH -> noteTextZh(archiveName)
-        else -> noteTextRu(archiveName)
-    }
-
-    private fun noteTextEn(archiveName: String): String =
-        "HOW TO DECRYPT AN RXSYNC ARCHIVE\n" +
-            "\n" +
-            "Next to this file is the encrypted archive of the Rxsync app ($archiveName):\n" +
-            "the .rxsync-index index and the data folder with encrypted files.\n" +
-            "\n" +
-            "There are two ways to decrypt.\n" +
-            "\n" +
-            "1. With the Rxsync app for Android. In Rxsync: «Restore from archive…» in the profile\n" +
-            "   menu or «Settings» → «Restore encrypted data».\n" +
-            "   Download: $REPO_URL\n" +
-            "   The archive password is needed (if the archive was created not on this phone).\n" +
-            "\n" +
-            "2. With a script on a computer (Python 3): rxsync-decrypt.py from the Releases section\n" +
-            "   of the same repository. Copy the archive (folder $archiveName) to the computer\n" +
-            "   entirely and run:\n" +
-            "\n" +
-            "       python3 rxsync-decrypt.py $archiveName <destination>\n" +
-            "\n" +
-            "   The script will ask for the archive password. Requires the libraries cryptography and argon2-cffi:\n" +
-            "       pip install cryptography argon2-cffi\n" +
-            "\n" +
-            "The archive is not changed during decryption: files are only read.\n"
-
-    private fun noteTextZh(archiveName: String): String =
-        "如何解密 RXSYNC 归档\n" +
-            "\n" +
-            "此文件旁边是 Rxsync 程序的加密归档（$archiveName）：\n" +
-            "索引 .rxsync-index 和存放加密文件的 data 文件夹。\n" +
-            "\n" +
-            "有两种解密方式。\n" +
-            "\n" +
-            "1. 使用 Android 版 Rxsync。在 Rxsync 中：配置文件菜单里的「从归档恢复…」\n" +
-            "   或「设置」→「恢复加密数据」。\n" +
-            "   下载：$REPO_URL\n" +
-            "   需要归档密码（如果归档不是在此手机上创建的）。\n" +
-            "\n" +
-            "2. 在电脑上用脚本（Python 3）：同一仓库 Releases 部分的 rxsync-decrypt.py。\n" +
-            "   将归档（文件夹 $archiveName）完整复制到电脑并执行：\n" +
-            "\n" +
-            "       python3 rxsync-decrypt.py $archiveName <恢复到>\n" +
-            "\n" +
-            "   脚本会询问归档密码。需要 cryptography 和 argon2-cffi 库：\n" +
-            "       pip install cryptography argon2-cffi\n" +
-            "\n" +
-            "解密时归档不会被修改：文件只被读取。\n"
-
-    private fun noteTextRu(archiveName: String): String =
-        "КАК РАСШИФРОВАТЬ АРХИВ RXSYNC\n" +
-            "\n" +
-            "Рядом с этим файлом лежит шифрованный архив программы Rxsync ($archiveName):\n" +
-            "индекс .rxsync-index и папка data с зашифрованными файлами.\n" +
-            "\n" +
-            "Расшифровать можно двумя способами.\n" +
-            "\n" +
-            "1. Программой Rxsync для Android. В Rxsync: «Восстановить из архива…» в меню\n" +
-            "   профиля или «Настройки» → «Восстановление зашифрованных данных».\n" +
-            "   Скачать: $REPO_URL\n" +
-            "   Нужен пароль архива (если архив создан не на этом телефоне).\n" +
-            "\n" +
-            "2. Скриптом на компьютере (Python 3): rxsync-decrypt.py из раздела Releases\n" +
-            "   того же репозитория. Скопируйте архив (папку $archiveName) на компьютер\n" +
-            "   целиком и выполните:\n" +
-            "\n" +
-            "       python3 rxsync-decrypt.py $archiveName КудаВосстановить\n" +
-            "\n" +
-            "   Скрипт спросит пароль архива. Нужны библиотеки cryptography и argon2-cffi:\n" +
-            "       pip install cryptography argon2-cffi\n" +
-            "\n" +
-            "Архив при расшифровке не изменяется: файлы только читаются.\n"
 
     private fun File.readTextOrNull(): String? = try {
         if (exists()) readText() else null
@@ -880,121 +767,4 @@ object EncryptRunner {
         null
     }
 
-    private fun allowDeleteFromOptions(profile: Profile): Boolean {
-        val opts = if (profile.optionsSet) profile.options else Profile.DEFAULT_OPTIONS
-        return opts.contains("--delete")
-    }
-
-    private class PlanItem(
-        val path: String,
-        val file: File,
-        val size: Long,
-        val mtime: Long,
-        val old: ArchiveManifest.Entry?
-    ) {
-        val needsWork: Boolean
-            get() = old == null || old.size != size || old.mtime != mtime
-    }
-
-    private fun walkFiles(
-        dir: File,
-        prefix: String,
-        out: MutableList<PlanItem>,
-        oldMap: Map<String, ArchiveManifest.Entry>
-    ) {
-        val list = dir.listFiles() ?: return
-        val sorted = list.sortedBy { it.name }
-        for (f in sorted) {
-            if (f.isDirectory) {
-                walkFiles(f, prefix + "/" + f.name, out, oldMap)
-            } else if (f.isFile) {
-                val rel = prefix + "/" + f.name
-                out.add(PlanItem(rel, f, f.length(), f.lastModified(), oldMap[rel]))
-            }
-        }
-    }
-
-    private fun readIndex(file: File, key: ByteArray): ArchiveManifest? {
-        return try {
-            val text = TransitCrypto.openIndex(file.readBytes(), key) ?: return null
-            ArchiveManifest.fromJson(text)
-        } catch (e: Exception) {
-            null
-        }
-    }
-
-    private fun sha256(file: File): String {
-        val d = MessageDigest.getInstance("SHA-256")
-        FileInputStream(file).use { ins ->
-            val buf = ByteArray(64 * 1024)
-            while (true) {
-                val r = ins.read(buf)
-                if (r < 0) break
-                d.update(buf, 0, r)
-            }
-        }
-        return TransitCrypto.hex(d.digest())
-    }
-
-    /** Копия через .part + fsync + переименование. */
-    private fun copyAtomic(src: File, dst: File) {
-        val part = File(dst.parentFile, dst.name + ".part")
-        try {
-            FileInputStream(src).use { ins ->
-                FileOutputStream(part).use { out ->
-                    val buf = ByteArray(64 * 1024)
-                    while (true) {
-                        val r = ins.read(buf)
-                        if (r < 0) break
-                        out.write(buf, 0, r)
-                    }
-                    out.flush()
-                    out.fd.sync()
-                }
-            }
-            if (!part.renameTo(dst)) {
-                dst.delete()
-                if (!part.renameTo(dst)) throw Exception("не удалось записать ${dst.absolutePath}")
-            }
-        } catch (e: Exception) {
-            part.delete()
-            throw e
-        }
-    }
-
-    private fun hasPlain(sources: List<File>): Boolean {
-        for (s in sources) {
-            if (!s.isDirectory) continue
-            if (containsFile(s)) return true
-        }
-        return false
-    }
-
-    private fun containsFile(dir: File): Boolean {
-        val list = dir.listFiles() ?: return false
-        for (f in list) {
-            if (f.isDirectory) {
-                if (containsFile(f)) return true
-            } else if (f.isFile) return true
-        }
-        return false
-    }
-
-    /** Удаляет пустые вложенные папки, но саму папку-источник (назначение ведущего) оставляет. */
-    private fun removeEmptyInside(dir: File) {
-        val list = dir.listFiles() ?: return
-        for (f in list) {
-            if (!f.isDirectory) continue
-            removeSubdirs(f)
-            val left = f.listFiles()
-            if (left != null && left.isEmpty()) f.delete()
-        }
-    }
-
-    private fun removeSubdirs(dir: File) {
-        val list = dir.listFiles() ?: return
-        for (f in list) if (f.isDirectory) removeSubdirs(f)
-        val left = dir.listFiles()
-        if (left != null && left.isEmpty()) dir.delete()
-    }
 }

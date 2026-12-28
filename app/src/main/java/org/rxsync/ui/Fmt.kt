@@ -1,28 +1,26 @@
 package org.rxsync.ui
 
-import java.util.Date
+import android.content.Context
+import org.rxsync.app.R
 
-/** Форматирование размеров и дат для карточек профилей. */
+/** Форматирование размеров, дат и окончаний слов для карточек и итогов запусков. */
 object Fmt {
-    /** Единицы размера: по-русски «ГБ/МБ/КБ/Б», на других языках — «GB/MB/KB/B». */
-    private fun u(ru: String, en: String): String = if (Lang.active() == Lang.RU) ru else en
 
-    fun bytes(n: Long): String = when {
-        n >= 1L shl 30 -> String.format("%.1f " + u("ГБ", "GB"), n / 1073741824.0)
-        n >= 100L shl 20 -> String.format("%.0f " + u("МБ", "MB"), n / 1048576.0)
-        n >= 1L shl 20 -> String.format("%.1f " + u("МБ", "MB"), n / 1048576.0)
-        n >= 1024 -> String.format("%.0f " + u("КБ", "KB"), n / 1024.0)
-        else -> "$n " + u("Б", "B")
+    fun bytes(ctx: Context, n: Long): String = when {
+        n >= 1L shl 30 -> ctx.getString(R.string.size_gb, n / 1073741824.0)
+        n >= 100L shl 20 -> ctx.getString(R.string.size_mb0, n / 1048576.0)
+        n >= 1L shl 20 -> ctx.getString(R.string.size_mb, n / 1048576.0)
+        n >= 1024 -> ctx.getString(R.string.size_kb0, n / 1024.0)
+        else -> ctx.getString(R.string.size_bytes, n)
     }
-
-    /** Дата в том же виде, что Date.toString(): "Thu Dec 17 13:03:10 GMT+04:00 2026". */
-    fun date(ms: Long): String = Date(ms).toString()
 
     /** Дата и время коротко: «20.12.2026 23:16». */
     fun dateTime(ms: Long): String {
         val c = java.util.Calendar.getInstance()
         c.timeInMillis = ms
+        // Locale.ROOT: цифры даты и времени всегда арабские, без настройки языка системы.
         return String.format(
+            java.util.Locale.ROOT,
             "%02d.%02d.%04d %02d:%02d",
             c.get(java.util.Calendar.DAY_OF_MONTH),
             c.get(java.util.Calendar.MONTH) + 1,
@@ -32,43 +30,32 @@ object Fmt {
         )
     }
 
-    /** Окончание слова по числу: 1 файл, 2 файла, 5 файлов. */
-    fun files(n: Int): String {
-        val a = Math.abs(n) % 100
-        val b = a % 10
-        val ru = when {
-            a in 11..14 -> "файлов"
-            b == 1 -> "файл"
-            b in 2..4 -> "файла"
-            else -> "файлов"
-        }
-        if (Lang.active() == Lang.RU) return ru
-        if (Lang.active() == Lang.EN) return if (Math.abs(n) == 1) "file" else "files"
-        return Tr.t("файлов")
+    /** День недели на языке приложения: «Воскресенье», «Sunday», «星期日». Пусто — если дата вне календаря. */
+    fun weekday(ctx: Context, ms: Long): String {
+        val c = java.util.Calendar.getInstance()
+        c.timeInMillis = ms
+        val days = ctx.resources.getStringArray(R.array.weekdays)
+        val i = c.get(java.util.Calendar.DAY_OF_WEEK) - 1
+        return days.getOrElse(i) { "" }
     }
+
+    /** Окончание слова по числу: 1 файл, 2 файла, 5 файлов. */
+    fun files(ctx: Context, n: Int): String =
+        ctx.resources.getQuantityString(R.plurals.fmt_files, n, n)
 
     /** «Передан 1 файл» / «Передано 2 файла» / «Передано 5 файлов». */
-    fun transferred(files: Int): String {
-        val word = if (one(files)) "Передан" else "Передано"
-        val w = if (Lang.active() == Lang.RU) word else Tr.t(word)
-        return "$w $files " + files(files)
-    }
+    fun transferred(ctx: Context, files: Int): String =
+        ctx.resources.getQuantityString(R.plurals.fmt_transferred, files, files)
 
-    /** «Зашифровано 2 файла» / «Зашифрован 1 файл» — итог шифрованного запуска. */
-    fun encrypted(files: Int): String {
-        val word = if (one(files)) "Зашифрован" else "Зашифровано"
-        val w = if (Lang.active() == Lang.RU) word else Tr.t(word)
-        return "$w $files " + files(files)
-    }
+    /** «Зашифрован 1 файл» / «Зашифровано 2 файла» — итог шифрованного запуска. */
+    fun encrypted(ctx: Context, files: Int): String =
+        ctx.resources.getQuantityString(R.plurals.fmt_encrypted, files, files)
 
-    /** «Удалён 1 файл» / «Удалено 5 файлов» (без числа — для строки «Удалено ${n} / …»). */
-    fun deletedWord(deleted: Int): String {
-        val word = if (one(deleted)) "Удалён" else "Удалено"
-        return if (Lang.active() == Lang.RU) word else Tr.t(word)
-    }
+    /** «Удалён 1 файл» / «Удалено 5 файлов». */
+    fun deleted(ctx: Context, files: Int): String =
+        ctx.resources.getQuantityString(R.plurals.fmt_deleted_files, files, files)
 
-    private fun one(n: Int): Boolean {
-        val a = Math.abs(n) % 100
-        return a % 10 == 1 && a != 11
-    }
+    /** Строка для итога запуска: «удалено 2 файла» (со строчной буквы, как «передано …»). */
+    fun deletedLower(ctx: Context, files: Int): String =
+        deleted(ctx, files).replaceFirstChar { it.lowercase() }
 }

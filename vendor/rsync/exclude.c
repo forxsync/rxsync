@@ -4,7 +4,7 @@
  * Copyright (C) 1996-2001 Andrew Tridgell <tridge@samba.org>
  * Copyright (C) 1996 Paul Mackerras
  * Copyright (C) 2002 Martin Pool
- * Copyright (C) 2003-2014 Wayne Davison
+ * Copyright (C) 2003-2024 Wayne Davison
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,20 +21,120 @@
  */
 
 #include "rsync.h"
+#include "ifuncs.h"
 
 extern int am_server;
 extern int am_sender;
+extern int am_generator;
 extern int eol_nulls;
 extern int io_error;
+extern int xfer_dirs;
+extern int recurse;
 extern int local_server;
 extern int prune_empty_dirs;
 extern int ignore_perishable;
+extern int relative_paths;
 extern int delete_mode;
 extern int delete_excluded;
 extern int cvs_exclude;
 extern int sanitize_paths;
 extern int protocol_version;
+extern int trust_sender_args;
 extern int module_id;
+extern int operator_path_resolve;
+
+/* Set while the daemon loads its own filter parameters; see parse_filter_file(). */
+int daemon_config_filter_file = 0;
+
+/* Where the rule text now being parsed came from, when that is a file's
+ * CONTENTS rather than an argument.  A rule that fails to parse used to be
+ * echoed back verbatim, and the peer chooses which file gets merged (a
+ * per-directory merge rule travels over the protocol, so no argument of ours
+ * ever names it), which made the filter parser a read-any-line oracle: any
+ * line that is not valid filter syntax came straight back in the error.
+ * Report where the bad rule is, not what it says. */
+static int rule_src_in_file = 0;   /* parsing a file's contents right now */
+static const char *rule_src_file = NULL;   /* ...and its name is safe to show */
+static int rule_src_line = 0;
+/* Where a file whose own name we must NOT print was named, which is a location
+ * we CAN print: it keeps the diagnostic useful without echoing the pathname a
+ * merge rule supplied. */
+static const char *rule_src_named_at = NULL;
+
+/* True while the text we are handling came out of a file's contents: either we
+ * are parsing that file right now, or this is a deferred per-dir merge whose
+ * NAME came from one and which carries the provenance on the rule. */
+#define TEXT_FROM_FILE(template) \
+	(rule_src_in_file \
+	 || ((template) && (template)->rflags & FILTRULE_FROM_FILE))
+
+/* "FILE line N", or just "FILE" when the count is not a line count. */
+static const char *rule_src_where(void)
+{
+	static char buf[MAXPATHLEN + 32];
+
+	if (!rule_src_file) {
+		if (!rule_src_named_at)
+			return "a file read earlier";   /* origin not retained */
+		snprintf(buf, sizeof buf, "a file named at %s", rule_src_named_at);
+		return buf;
+	}
+	if (rule_src_line < 0)
+		return rule_src_file;
+	snprintf(buf, sizeof buf, "%s line %d", rule_src_file, rule_src_line);
+	return buf;
+}
+
+/* THE chokepoint.  Every diagnostic string that is, or is built from, a filter
+ * rule's own text -- a pattern, a merge-file name, a path composed from one --
+ * must be passed through rule_text() on its way to rprintf().  When the rule
+ * came from an argument the text is returned unchanged, because it is the
+ * user's own and hiding it only makes typos harder to fix.  When it came from
+ * a FILE's contents it is replaced by a description of where it came from,
+ * because the peer chooses which file gets merged and any line of it that
+ * reaches a message is a line the peer can read back.
+ *
+ * Doing it here rather than at each site is the point: a message added later
+ * cannot reintroduce the leak by forgetting to check, and there is one place
+ * to audit.  `template' is the rule the text belongs to, or NULL when the only
+ * thing that matters is whether we are parsing a file right now.
+ *
+ * The returned buffer is rotated, so two calls in one rprintf() are safe. */
+static const char *rule_text_len(const filter_rule *template,
+				 const char *text, int len)
+{
+	static char buf[2][BIGPATHBUFLEN];
+	static int which = 0;
+	char *b = buf[which];
+
+	which ^= 1;
+	if (!TEXT_FROM_FILE(template)) {
+		if (len < 0)
+			return text;
+		snprintf(b, sizeof buf[0], "%.*s", len, text);
+		return b;
+	}
+	snprintf(b, sizeof buf[0], "<rule from %s>", rule_src_where());
+	return b;
+}
+
+static const char *rule_text(const filter_rule *template, const char *text)
+{
+	return rule_text_len(template, text, -1);
+}
+
+/* For the extra detail some messages add ABOUT the text -- a character of it,
+ * an offset into it.  Dropped along with the text it describes. */
+static const char *rule_detail(const filter_rule *template, const char *detail)
+{
+	return TEXT_FROM_FILE(template) ? "" : detail;
+}
+
+static void filter_rule_err(const char *msg, const char *rulestr)
+{
+	rprintf(FERROR, "%s: %s\n", msg, rule_text(NULL, rulestr));
+	exit_cleanup(RERR_SYNTAX);
+}
 
 extern char curr_dir[MAXPATHLEN];
 extern unsigned int curr_dir_len;
@@ -43,6 +143,11 @@ extern unsigned int module_dirlen;
 filter_rule_list filter_list = { .debug_type = "" };
 filter_rule_list cvs_filter_list = { .debug_type = " [global CVS]" };
 filter_rule_list daemon_filter_list = { .debug_type = " [daemon]" };
+filter_rule_list implied_filter_list = { .debug_type = " [implied]" };
+
+int saw_xattr_filter = 0;
+int trust_sender_args = 0;
+int trust_sender_filter = 0;
 
 /* Need room enough for ":MODS " prefix plus some room to grow. */
 #define MAX_RULE_PREFIX (16)
@@ -60,12 +165,19 @@ static int dirbuf_depth;
 /* This is True when we're scanning parent dirs for per-dir merge-files. */
 static BOOL parent_dirscan = False;
 
+#define MAX_MERGE_DEPTH 32
+static int merge_depth = 0;
+
 /* This array contains a list of all the currently active per-dir merge
  * files.  This makes it easier to save the appropriate values when we
  * "push" down into each subdirectory. */
 static filter_rule **mergelist_parents;
 static int mergelist_cnt = 0;
 static int mergelist_size = 0;
+
+#define LOCAL_RULE   1
+#define REMOTE_RULE  2
+static uchar cur_elide_value = REMOTE_RULE;
 
 /* Each filter_list_struct describes a singly-linked list by keeping track
  * of both the head and tail pointers.  The list is slightly unusual in that
@@ -100,52 +212,44 @@ static int mergelist_size = 0;
 
 static void teardown_mergelist(filter_rule *ex)
 {
+	int j;
+
+	if (!ex->u.mergelist)
+		return;
+
 	if (DEBUG_GTE(FILTER, 2)) {
 		rprintf(FINFO, "[%s] deactivating mergelist #%d%s\n",
 			who_am_i(), mergelist_cnt - 1,
 			ex->u.mergelist->debug_type);
 	}
 
-	/* We should deactivate mergelists in LIFO order. */
-	assert(mergelist_cnt > 0);
-	assert(ex == mergelist_parents[mergelist_cnt - 1]);
-
-	/* The parent_dirscan filters should have been freed. */
-	assert(ex->u.mergelist->parent_dirscan_head == NULL);
-
 	free(ex->u.mergelist->debug_type);
 	free(ex->u.mergelist);
-	mergelist_cnt--;
+
+	for (j = 0; j < mergelist_cnt; j++) {
+		if (mergelist_parents[j] == ex) {
+			mergelist_parents[j] = NULL;
+			break;
+		}
+	}
+	while (mergelist_cnt && mergelist_parents[mergelist_cnt-1] == NULL)
+		mergelist_cnt--;
 }
 
 static void free_filter(filter_rule *ex)
 {
+	if (ex->rflags & FILTRULE_PERDIR_MERGE)
+		teardown_mergelist(ex);
 	free(ex->pattern);
 	free(ex);
 }
 
-static void free_filters(filter_rule *head)
+static void free_filters(filter_rule *ent)
 {
-	filter_rule *rev_head = NULL;
-
-	/* Reverse the list so we deactivate mergelists in the proper LIFO
-	 * order. */
-	while (head) {
-		filter_rule *next = head->next;
-		head->next = rev_head;
-		rev_head = head;
-		head = next;
-	}
-
-	while (rev_head) {
-		filter_rule *prev = rev_head->next;
-		/* Tear down mergelists here, not in free_filter, so that we
-		 * affect only real filter lists and not temporarily allocated
-		 * filters. */
-		if (rev_head->rflags & FILTRULE_PERDIR_MERGE)
-			teardown_mergelist(rev_head);
-		free_filter(rev_head);
-		rev_head = prev;
+	while (ent) {
+		filter_rule *next = ent->next;
+		free_filter(ent);
+		ent = next;
 	}
 }
 
@@ -157,13 +261,17 @@ static void add_rule(filter_rule_list *listp, const char *pat, unsigned int pat_
 {
 	const char *cp;
 	unsigned int pre_len, suf_len, slash_cnt = 0;
+	char *mention_rule_suffix;
 
-	if (DEBUG_GTE(FILTER, 2)) {
-		rprintf(FINFO, "[%s] add_rule(%s%.*s%s)%s\n",
-			who_am_i(), get_rule_prefix(rule, pat, 0, NULL),
-			(int)pat_len, pat,
-			(rule->rflags & FILTRULE_DIRECTORY) ? "/" : "",
-			listp->debug_type);
+	if (DEBUG_GTE(FILTER, 1) && pat_len && (pat[pat_len-1] == ' ' || pat[pat_len-1] == '\t'))
+		mention_rule_suffix = " -- CAUTION: trailing whitespace!";
+	else
+		mention_rule_suffix = DEBUG_GTE(FILTER, 2) ? "" : NULL;
+	if (mention_rule_suffix) {
+		rprintf(FINFO, "[%s] add_rule(%s%s)%s%s\n",
+			who_am_i(), rule_detail(rule, get_rule_prefix(rule, pat, 0, NULL)),
+			rule_text_len(rule, pat, (int)pat_len),
+			listp->debug_type, rule_detail(rule, mention_rule_suffix));
 	}
 
 	/* These flags also indicate that we're reading a list that
@@ -205,8 +313,7 @@ static void add_rule(filter_rule_list *listp, const char *pat, unsigned int pat_
 	} else
 		suf_len = 0;
 
-	if (!(rule->pattern = new_array(char, pre_len + pat_len + suf_len + 1)))
-		out_of_memory("add_rule");
+	rule->pattern = new_array(char, pre_len + pat_len + suf_len + 1);
 	if (pre_len) {
 		memcpy(rule->pattern, dirbuf + module_dirlen, pre_len);
 		for (cp = rule->pattern; cp < rule->pattern + pre_len; cp++) {
@@ -214,6 +321,7 @@ static void add_rule(filter_rule_list *listp, const char *pat, unsigned int pat_
 				slash_cnt++;
 		}
 	}
+	rule->elide = 0;
 	strlcpy(rule->pattern + pre_len, pat, pat_len + 1);
 	pat_len += pre_len;
 	if (suf_len) {
@@ -252,7 +360,10 @@ static void add_rule(filter_rule_list *listp, const char *pat, unsigned int pat_
 		 * add it again. */
 		for (i = 0; i < mergelist_cnt; i++) {
 			filter_rule *ex = mergelist_parents[i];
-			const char *s = strrchr(ex->pattern, '/');
+			const char *s;
+			if (!ex)
+				continue;
+			s = strrchr(ex->pattern, '/');
 			if (s)
 				s++;
 			else
@@ -264,20 +375,14 @@ static void add_rule(filter_rule_list *listp, const char *pat, unsigned int pat_
 			}
 		}
 
-		if (!(lp = new_array(filter_rule_list, 1)))
-			out_of_memory("add_rule");
-		lp->head = lp->tail = lp->parent_dirscan_head = NULL;
-		if (asprintf(&lp->debug_type, " [per-dir %s]", cp) < 0)
+		lp = new_array0(filter_rule_list, 1);
+		if (asprintf(&lp->debug_type, " [per-dir %s]", rule_text(rule, cp)) < 0)
 			out_of_memory("add_rule");
 		rule->u.mergelist = lp;
 
 		if (mergelist_cnt == mergelist_size) {
 			mergelist_size += 5;
-			mergelist_parents = realloc_array(mergelist_parents,
-						filter_rule *,
-						mergelist_size);
-			if (!mergelist_parents)
-				out_of_memory("add_rule");
+			mergelist_parents = realloc_array(mergelist_parents, filter_rule *, mergelist_size);
 		}
 		if (DEBUG_GTE(FILTER, 2)) {
 			rprintf(FINFO, "[%s] activating mergelist #%d%s\n",
@@ -297,16 +402,288 @@ static void add_rule(filter_rule_list *listp, const char *pat, unsigned int pat_
 	}
 }
 
-static void clear_filter_list(filter_rule_list *listp)
+/* If the wildcards failed, the remote shell might give us a file matching the literal
+ * wildcards.  Since "*" & "?" already match themselves, this just needs to deal with
+ * failed "[foo]" idioms.
+ */
+static void maybe_add_literal_brackets_rule(filter_rule const *based_on, int arg_len)
 {
-	if (listp->tail) {
-		/* Truncate any inherited items from the local list. */
-		listp->tail->next = NULL;
-		/* Now free everything that is left. */
-		free_filters(listp->head);
+	filter_rule *rule;
+	const char *arg = based_on->pattern, *cp;
+	char *p;
+	int cnt = 0;
+
+	if (arg_len < 0)
+		arg_len = strlen(arg);
+
+	for (cp = arg; *cp; cp++) {
+		if (*cp == '\\' && cp[1]) {
+			cp++;
+		} else if (*cp == '[')
+			cnt++;
+	}
+	if (!cnt)
+		return;
+
+	rule = new0(filter_rule);
+	rule->rflags = based_on->rflags;
+	rule->u.slash_cnt = based_on->u.slash_cnt;
+	p = rule->pattern = new_array(char, arg_len + cnt + 1);
+	for (cp = arg; *cp; ) {
+		if (*cp == '\\' && cp[1]) {
+			*p++ = *cp++;
+		} else if (*cp == '[')
+			*p++ = '\\';
+		*p++ = *cp++;
+	}
+	*p++ = '\0';
+
+	rule->next = implied_filter_list.head;
+	implied_filter_list.head = rule;
+	if (DEBUG_GTE(FILTER, 3)) {
+		rprintf(FINFO, "[%s] add_implied_include(%s%s)\n", who_am_i(), rule->pattern,
+			rule->rflags & FILTRULE_DIRECTORY ? "/" : "");
+	}
+}
+
+static char *partial_string_buf = NULL;
+static int partial_string_len = 0;
+void implied_include_partial_string(const char *s_start, const char *s_end)
+{
+	partial_string_len = s_end - s_start;
+	if (partial_string_len <= 0 || partial_string_len >= MAXPATHLEN) { /* too-large should be impossible... */
+		partial_string_len = 0;
+		return;
+	}
+	if (!partial_string_buf)
+		partial_string_buf = new_array(char, MAXPATHLEN);
+	memcpy(partial_string_buf, s_start, partial_string_len);
+}
+
+void free_implied_include_partial_string()
+{
+	if (partial_string_buf) {
+		if (partial_string_len)
+			add_implied_include("", 0);
+		free(partial_string_buf);
+		partial_string_buf = NULL;
+	}
+	partial_string_len = 0; /* paranoia */
+}
+
+/* Each arg the client sends to the remote sender turns into an implied include
+ * that the receiver uses to validate the file list from the sender. */
+void add_implied_include(const char *arg, int skip_daemon_module)
+{
+	int arg_len, saw_wild = 0, saw_live_open_brkt = 0, backslash_cnt = 0;
+	int slash_cnt = 0;
+	const char *cp;
+	char *p;
+	if (trust_sender_args)
+		return;
+	if (partial_string_len) {
+		arg_len = strlen(arg);
+		if (partial_string_len + arg_len >= MAXPATHLEN) {
+			partial_string_len = 0;
+			return; /* Should be impossible... */
+		}
+		memcpy(partial_string_buf + partial_string_len, arg, arg_len + 1);
+		partial_string_len = 0;
+		arg = partial_string_buf;
+	}
+	if (skip_daemon_module) {
+		if ((cp = strchr(arg, '/')) != NULL)
+			arg = cp + 1;
+		else
+			arg = "";
+	}
+	if (relative_paths) {
+		if ((cp = strstr(arg, "/./")) != NULL)
+			arg = cp + 3;
+	} else if ((cp = strrchr(arg, '/')) != NULL) {
+		arg = cp + 1;
+	}
+	if (*arg == '.' && arg[1] == '\0')
+		arg++;
+	arg_len = strlen(arg);
+	if (arg_len) {
+		char *new_pat;
+		if (strpbrk(arg, "*[?")) {
+			/* We need to add room to escape backslashes if wildcard chars are present. */
+			for (cp = arg; (cp = strchr(cp, '\\')) != NULL; cp++)
+				arg_len++;
+			saw_wild = 1;
+		}
+		arg_len++; /* Leave room for the prefixed slash */
+		p = new_pat = new_array(char, arg_len + 1);
+		*p++ = '/';
+		slash_cnt++;
+		for (cp = arg; *cp; ) {
+			switch (*cp) {
+			  case '\\':
+				if (cp[1] == ']') {
+					if (!saw_wild)
+						cp++; /* A \] in a non-wild filter causes a problem, so drop the \ . */
+				} else if (!cp[1] || !strchr("*[?", cp[1])) {
+					backslash_cnt++;
+					if (saw_wild)
+						*p++ = '\\';
+				}
+				*p++ = *cp++;
+				break;
+			  case '/':
+				if (p[-1] == '/') { /* This is safe because of the initial slash. */
+					if (*++cp == '\0') {
+						slash_cnt--;
+						p--;
+					}
+				} else if (cp[1] == '\0') {
+					cp++;
+				} else {
+					slash_cnt++;
+					*p++ = *cp++;
+				}
+				break;
+			  case '.':
+				if (p[-1] == '/') {
+					if (cp[1] == '/') {
+						cp += 2;
+						if (!*cp) {
+							slash_cnt--;
+							p--;
+						}
+					} else if (cp[1] == '\0') {
+						cp++;
+						slash_cnt--;
+						p--;
+					} else
+						*p++ = *cp++;
+				} else
+					*p++ = *cp++;
+				break;
+			  case '[':
+				saw_live_open_brkt = 1;
+				*p++ = *cp++;
+				break;
+			  default:
+				*p++ = *cp++;
+				break;
+			}
+		}
+		*p = '\0';
+		arg_len = p - new_pat;
+		if (!arg_len)
+			free(new_pat);
+		else {
+			filter_rule *rule = new0(filter_rule);
+			rule->rflags = FILTRULE_INCLUDE + (saw_wild ? FILTRULE_WILD : 0);
+			rule->u.slash_cnt = slash_cnt;
+			arg = rule->pattern = new_pat;
+			if (!implied_filter_list.head)
+				implied_filter_list.head = implied_filter_list.tail = rule;
+			else {
+				rule->next = implied_filter_list.head;
+				implied_filter_list.head = rule;
+			}
+			if (DEBUG_GTE(FILTER, 3))
+				rprintf(FINFO, "[%s] add_implied_include(%s)\n", who_am_i(), arg);
+			if (saw_live_open_brkt)
+				maybe_add_literal_brackets_rule(rule, arg_len);
+			if (relative_paths && slash_cnt) {
+				int sub_slash_cnt = slash_cnt;
+				while ((p = strrchr(new_pat, '/')) != NULL && p != new_pat) {
+					filter_rule const *ent;
+					filter_rule *R_rule;
+					int found = 0;
+					*p = '\0';
+					for (ent = implied_filter_list.head; ent; ent = ent->next) {
+						if (ent != rule && strcmp(ent->pattern, new_pat) == 0) {
+							found = 1;
+							break;
+						}
+					}
+					if (found) {
+						*p = '/';
+						break; /* We added all parent dirs already */
+					}
+					R_rule = new0(filter_rule);
+					R_rule->rflags = FILTRULE_INCLUDE | FILTRULE_DIRECTORY;
+					/* Check if our sub-path has wildcards or escaped backslashes */
+					if (saw_wild && strpbrk(new_pat, "*[?\\"))
+						R_rule->rflags |= FILTRULE_WILD;
+					R_rule->pattern = strdup(new_pat);
+					R_rule->u.slash_cnt = --sub_slash_cnt;
+					R_rule->next = implied_filter_list.head;
+					implied_filter_list.head = R_rule;
+					if (DEBUG_GTE(FILTER, 3)) {
+						rprintf(FINFO, "[%s] add_implied_include(%s/)\n",
+							who_am_i(), R_rule->pattern);
+					}
+					if (saw_live_open_brkt)
+						maybe_add_literal_brackets_rule(R_rule, -1);
+				}
+				for (p = new_pat; sub_slash_cnt < slash_cnt; sub_slash_cnt++) {
+					p += strlen(p);
+					*p = '/';
+				}
+			}
+		}
 	}
 
-	listp->head = listp->tail = NULL;
+	if (recurse || xfer_dirs) {
+		/* Now create a rule with an added "/" & "**" or "*" at the end */
+		filter_rule *rule = new0(filter_rule);
+		rule->rflags = FILTRULE_INCLUDE | FILTRULE_WILD;
+		if (recurse)
+			rule->rflags |= FILTRULE_WILD2;
+		/* We must leave enough room for / * * \0. */
+		if (!saw_wild && backslash_cnt) {
+			/* We are appending a wildcard, so now the backslashes need to be escaped. */
+			p = rule->pattern = new_array(char, arg_len + backslash_cnt + 3 + 1);
+			for (cp = arg; *cp; ) { /* Note that arg_len != 0 because backslash_cnt > 0 */
+				if (*cp == '\\')
+					*p++ = '\\';
+				*p++ = *cp++;
+			}
+		} else {
+			p = rule->pattern = new_array(char, arg_len + 3 + 1);
+			if (arg_len) {
+				memcpy(p, arg, arg_len);
+				p += arg_len;
+			}
+		}
+		*p++ = '/';
+		*p++ = '*';
+		if (recurse)
+			*p++ = '*';
+		*p = '\0';
+		rule->u.slash_cnt = slash_cnt + 1;
+		rule->next = implied_filter_list.head;
+		implied_filter_list.head = rule;
+		if (DEBUG_GTE(FILTER, 3))
+			rprintf(FINFO, "[%s] add_implied_include(%s)\n", who_am_i(), rule->pattern);
+		if (saw_live_open_brkt)
+			maybe_add_literal_brackets_rule(rule, p - rule->pattern);
+	}
+}
+
+/* This frees any non-inherited items, leaving just inherited items on the list. */
+static void pop_filter_list(filter_rule_list *listp)
+{
+	filter_rule *inherited;
+
+	if (!listp->tail)
+		return;
+
+	inherited = listp->tail->next;
+
+	/* Truncate any inherited items from the local list. */
+	listp->tail->next = NULL;
+	/* Now free everything that is left. */
+	free_filters(listp->head);
+
+	listp->head = inherited;
+	listp->tail = NULL;
 }
 
 /* This returns an expanded (absolute) filename for the merge-file name if
@@ -316,7 +693,8 @@ static void clear_filter_list(filter_rule_list *listp)
  * value and will be updated with the length of the resulting name.  We
  * always return a name that is null terminated, even if the merge_file
  * name was not. */
-static char *parse_merge_name(const char *merge_file, unsigned int *len_ptr,
+static char *parse_merge_name(const filter_rule *template,
+			      const char *merge_file, unsigned int *len_ptr,
 			      unsigned int prefix_skip)
 {
 	static char buf[MAXPATHLEN];
@@ -347,7 +725,7 @@ static char *parse_merge_name(const char *merge_file, unsigned int *len_ptr,
 		}
 		if (!sanitize_path(fn, merge_file, r, dirbuf_depth, SP_DEFAULT)) {
 			rprintf(FERROR, "merge-file name overflows: %s\n",
-				merge_file);
+				rule_text(template, merge_file));
 			return NULL;
 		}
 		fn_len = strlen(fn);
@@ -360,7 +738,8 @@ static char *parse_merge_name(const char *merge_file, unsigned int *len_ptr,
 	if (fn != buf) {
 		int d_len = dirbuf_len - prefix_skip;
 		if (d_len + fn_len >= MAXPATHLEN) {
-			rprintf(FERROR, "merge-file name overflows: %s\n", fn);
+			rprintf(FERROR, "merge-file name overflows: %s\n",
+				rule_text(template, fn));
 			return NULL;
 		}
 		memcpy(buf, dirbuf + prefix_skip, d_len);
@@ -410,7 +789,7 @@ static BOOL setup_merge_file(int mergelist_num, filter_rule *ex,
 	char *x, *y, *pat = ex->pattern;
 	unsigned int len;
 
-	if (!(x = parse_merge_name(pat, NULL, 0)) || *x != '/')
+	if (!(x = parse_merge_name(ex, pat, NULL, 0)) || *x != '/')
 		return 0;
 
 	if (DEBUG_GTE(FILTER, 2)) {
@@ -440,7 +819,8 @@ static BOOL setup_merge_file(int mergelist_num, filter_rule *ex,
 	parent_dirscan = True;
 	while (*y) {
 		char save[MAXPATHLEN];
-		strlcpy(save, y, MAXPATHLEN);
+		/* copylen is strlen(y) which is < MAXPATHLEN. +1 for \0 */
+		size_t copylen = strlcpy(save, y, MAXPATHLEN) + 1;
 		*y = '\0';
 		dirbuf_len = y - dirbuf;
 		strlcpy(x, ex->pattern, MAXPATHLEN - (x - buf));
@@ -454,11 +834,9 @@ static BOOL setup_merge_file(int mergelist_num, filter_rule *ex,
 			lp->head = NULL;
 		}
 		lp->tail = NULL;
-		strlcpy(y, save, MAXPATHLEN);
+		strlcpy(y, save, copylen);
 		while ((*x++ = *y++) != '/') {}
 	}
-	/* Save current head for freeing when the mergelist becomes inactive. */
-	lp->parent_dirscan_head = lp->head;
 	parent_dirscan = False;
 	if (DEBUG_GTE(FILTER, 2)) {
 		rprintf(FINFO, "[%s] completed parent_dirscan for mergelist #%d%s\n",
@@ -496,20 +874,23 @@ void *push_local_filters(const char *dir, unsigned int dirlen)
 	push = (struct local_filter_state *)new_array(char,
 			  sizeof (struct local_filter_state)
 			+ (mergelist_cnt-1) * sizeof (filter_rule_list));
-	if (!push)
-		out_of_memory("push_local_filters");
 
 	push->mergelist_cnt = mergelist_cnt;
 	for (i = 0; i < mergelist_cnt; i++) {
-		memcpy(&push->mergelists[i], mergelist_parents[i]->u.mergelist,
-		       sizeof (filter_rule_list));
+		filter_rule *ex = mergelist_parents[i];
+		if (!ex)
+			continue;
+		memcpy(&push->mergelists[i], ex->u.mergelist, sizeof (filter_rule_list));
 	}
 
 	/* Note: parse_filter_file() might increase mergelist_cnt, so keep
 	 * this loop separate from the above loop. */
 	for (i = 0; i < mergelist_cnt; i++) {
 		filter_rule *ex = mergelist_parents[i];
-		filter_rule_list *lp = ex->u.mergelist;
+		filter_rule_list *lp;
+		if (!ex)
+			continue;
+		lp = ex->u.mergelist;
 
 		if (DEBUG_GTE(FILTER, 2)) {
 			rprintf(FINFO, "[%s] pushing mergelist #%d%s\n",
@@ -534,7 +915,7 @@ void *push_local_filters(const char *dir, unsigned int dirlen)
 			io_error |= IOERR_GENERAL;
 			rprintf(FERROR,
 			    "cannot add local filter rules in long-named directory: %s\n",
-			    full_fname(dirbuf));
+			    rule_text(ex, full_fname(dirbuf)));
 		}
 		dirbuf[dirbuf_len] = '\0';
 	}
@@ -553,44 +934,38 @@ void pop_local_filters(void *mem)
 
 	for (i = mergelist_cnt; i-- > 0; ) {
 		filter_rule *ex = mergelist_parents[i];
-		filter_rule_list *lp = ex->u.mergelist;
+		filter_rule_list *lp;
+		if (!ex)
+			continue;
+		lp = ex->u.mergelist;
 
 		if (DEBUG_GTE(FILTER, 2)) {
 			rprintf(FINFO, "[%s] popping mergelist #%d%s\n",
 				who_am_i(), i, lp->debug_type);
 		}
 
-		clear_filter_list(lp);
-
-		if (i >= old_mergelist_cnt) {
-			/* This mergelist does not exist in the state to be
-			 * restored.  Free its parent_dirscan list to clean up
-			 * any per-dir mergelists defined there so we don't
-			 * crash trying to restore nonexistent state for them
-			 * below.  (Counterpart to setup_merge_file call in
-			 * push_local_filters.  Must be done here, not in
-			 * free_filter, for LIFO order.) */
+		pop_filter_list(lp);
+		if (i >= old_mergelist_cnt && lp->head) {
+			/* This mergelist does not exist in the state to be restored, but it
+			 * still has inherited rules.  This can sometimes happen if a per-dir
+			 * merge file calls setup_merge_file() in push_local_filters() and that
+			 * leaves some inherited rules that aren't in the pushed list state. */
 			if (DEBUG_GTE(FILTER, 2)) {
 				rprintf(FINFO, "[%s] freeing parent_dirscan filters of mergelist #%d%s\n",
 					who_am_i(), i, ex->u.mergelist->debug_type);
 			}
-			free_filters(lp->parent_dirscan_head);
-			lp->parent_dirscan_head = NULL;
+			pop_filter_list(lp);
 		}
 	}
 
-	/* If we cleaned things up properly, the only still-active mergelists
-	 * should be those with a state to be restored. */
-	assert(mergelist_cnt == old_mergelist_cnt);
+	if (!pop)
+		return; /* No state to restore. */
 
-	if (!pop) {
-		/* No state to restore. */
-		return;
-	}
-
-	for (i = 0; i < mergelist_cnt; i++) {
-		memcpy(mergelist_parents[i]->u.mergelist, &pop->mergelists[i],
-		       sizeof (filter_rule_list));
+	for (i = 0; i < old_mergelist_cnt; i++) {
+		filter_rule *ex = mergelist_parents[i];
+		if (!ex)
+			continue;
+		memcpy(ex->u.mergelist, &pop->mergelists[i], sizeof (filter_rule_list));
 	}
 
 	free(pop);
@@ -624,15 +999,18 @@ void change_local_filter_dir(const char *dname, int dlen, int dir_depth)
 	filt_array[cur_depth] = push_local_filters(dname, dlen);
 }
 
-static int rule_matches(const char *fname, filter_rule *ex, int name_is_dir)
+static int rule_matches(const char *fname, filter_rule *ex, int name_flags)
 {
 	int slash_handling, str_cnt = 0, anchored_match = 0;
 	int ret_match = ex->rflags & FILTRULE_NEGATE ? 0 : 1;
-	char *p, *pattern = ex->pattern;
+	const char *p, *pattern = ex->pattern;
 	const char *strings[16]; /* more than enough */
 	const char *name = fname + (*fname == '/');
 
-	if (!*name)
+	if (!*name || ex->elide == cur_elide_value)
+		return 0;
+
+	if (!(name_flags & NAME_IS_XATTR) ^ !(ex->rflags & FILTRULE_XATTR))
 		return 0;
 
 	if (!ex->u.slash_cnt && !(ex->rflags & FILTRULE_WILD2)) {
@@ -652,7 +1030,7 @@ static int rule_matches(const char *fname, filter_rule *ex, int name_is_dir)
 		strings[str_cnt++] = "/";
 	}
 	strings[str_cnt++] = name;
-	if (name_is_dir) {
+	if (name_flags & NAME_IS_DIR) {
 		/* Allow a trailing "/"+"***" to match the directory. */
 		if (ex->rflags & FILTRULE_WILD3_SUFFIX)
 			strings[str_cnt++] = "/";
@@ -704,27 +1082,110 @@ static int rule_matches(const char *fname, filter_rule *ex, int name_is_dir)
 
 static void report_filter_result(enum logcode code, char const *name,
 				 filter_rule const *ent,
-				 int name_is_dir, const char *type)
+				 int name_flags, const char *type)
 {
+	int log_level = am_sender || am_generator ? 1 : 3;
+
 	/* If a trailing slash is present to match only directories,
 	 * then it is stripped out by add_rule().  So as a special
-	 * case we add it back in here. */
-
-	if (DEBUG_GTE(FILTER, 1)) {
+	 * case we add it back in the log output. */
+	if (DEBUG_GTE(FILTER, log_level)) {
 		static char *actions[2][2]
 		    = { {"show", "hid"}, {"risk", "protect"} };
 		const char *w = who_am_i();
+		const char *t = name_flags & NAME_IS_XATTR ? "xattr"
+			      : name_flags & NAME_IS_DIR ? "directory"
+			      : "file";
 		rprintf(code, "[%s] %sing %s %s because of pattern %s%s%s\n",
-		    w, actions[*w!='s'][!(ent->rflags & FILTRULE_INCLUDE)],
-		    name_is_dir ? "directory" : "file", name, ent->pattern,
-		    ent->rflags & FILTRULE_DIRECTORY ? "/" : "", type);
+		    w, actions[*w=='g'][!(ent->rflags & FILTRULE_INCLUDE)],
+		    t, name, rule_text(ent, ent->pattern),
+		    rule_detail(ent, ent->rflags & FILTRULE_DIRECTORY ? "/" : ""), type);
 	}
+}
+
+/* This function is used to check if a file should be included/excluded
+ * from the list of files based on its name and type etc.  The value of
+ * filter_level is set to either SERVER_FILTERS or ALL_FILTERS. */
+int name_is_excluded(const char *fname, int name_flags, int filter_level)
+{
+	if (daemon_filter_list.head && check_filter(&daemon_filter_list, FLOG, fname, name_flags) < 0) {
+		if (!(name_flags & NAME_IS_XATTR))
+			errno = ENOENT;
+		return 1;
+	}
+
+	if (filter_level != ALL_FILTERS)
+		return 0;
+
+	if (filter_list.head && check_filter(&filter_list, FINFO, fname, name_flags) < 0)
+		return 1;
+
+	return 0;
+}
+
+int check_server_filter(filter_rule_list *listp, enum logcode code, const char *name, int name_flags)
+{
+	int ret;
+	cur_elide_value = LOCAL_RULE;
+	ret = check_filter(listp, code, name, name_flags);
+	cur_elide_value = REMOTE_RULE;
+	return ret;
+}
+
+/* Returns 1 if `name` matches an implied-parent rule (a directory component
+ * seeded by add_implied_include() with FILTRULE_DIRECTORY) but not a leaf
+ * rule -- i.e. the client asked for something under the dir, never the dir
+ * itself as content.
+ *
+ * The receiver uses this to refuse a malicious sender that sets XMIT_TOP_DIR
+ * without XMIT_NO_CONTENT_DIR on such a dir: the honest encoding is both flags
+ * (flist.c send path), so otherwise the receiver would set FLAG_CONTENT_DIR
+ * and delete_in_dir() could sweep pre-existing siblings under --delete. */
+int is_implied_parent_dir(const char *name)
+{
+	filter_rule *ent;
+	int parent_match = 0;
+
+	if (!implied_filter_list.head)
+		return 0;
+
+	/* The receiver exempts its synthetic transfer-root entry from the
+	 * requested-name filter.  Treat it as parent-only unless an empty/root
+	 * source argument added the root-content rule. */
+	if ((name[0] == '.' && name[1] == '\0')
+	 || (name[0] == '/' && name[1] == '.' && name[2] == '\0')) {
+		for (ent = implied_filter_list.head; ent; ent = ent->next) {
+			if (!(ent->rflags & FILTRULE_INCLUDE))
+				continue;
+			if (strcmp(ent->pattern, "/**") == 0
+			 || strcmp(ent->pattern, "/*") == 0)
+				return 0;
+		}
+		return 1;
+	}
+
+	for (ent = implied_filter_list.head; ent; ent = ent->next) {
+		if (ent->rflags & (FILTRULE_PERDIR_MERGE | FILTRULE_CVS_IGNORE))
+			continue;
+		if (!rule_matches(name, ent, NAME_IS_DIR))
+			continue;
+		if (!(ent->rflags & FILTRULE_INCLUDE))
+			continue;
+		if (ent->rflags & FILTRULE_DIRECTORY) {
+			parent_match = 1;
+			continue;
+		}
+		/* A non-DIRECTORY include rule = a leaf the client asked for, so
+		 * the dir is legitimately in the list, not parent-only. */
+		return 0;
+	}
+	return parent_match;
 }
 
 /* Return -1 if file "name" is defined to be excluded by the specified
  * exclude list, 1 if it is included, and 0 if it was not matched. */
 int check_filter(filter_rule_list *listp, enum logcode code,
-		 const char *name, int name_is_dir)
+		 const char *name, int name_flags)
 {
 	filter_rule *ent;
 
@@ -732,22 +1193,19 @@ int check_filter(filter_rule_list *listp, enum logcode code,
 		if (ignore_perishable && ent->rflags & FILTRULE_PERISHABLE)
 			continue;
 		if (ent->rflags & FILTRULE_PERDIR_MERGE) {
-			int rc = check_filter(ent->u.mergelist, code, name,
-					      name_is_dir);
+			int rc = check_filter(ent->u.mergelist, code, name, name_flags);
 			if (rc)
 				return rc;
 			continue;
 		}
 		if (ent->rflags & FILTRULE_CVS_IGNORE) {
-			int rc = check_filter(&cvs_filter_list, code, name,
-					      name_is_dir);
+			int rc = check_filter(&cvs_filter_list, code, name, name_flags);
 			if (rc)
 				return rc;
 			continue;
 		}
-		if (rule_matches(name, ent, name_is_dir)) {
-			report_filter_result(code, name, ent, name_is_dir,
-					     listp->debug_type);
+		if (rule_matches(name, ent, name_flags)) {
+			report_filter_result(code, name, ent, name_flags, listp->debug_type);
 			return ent->rflags & FILTRULE_INCLUDE ? 1 : -1;
 		}
 	}
@@ -798,12 +1256,13 @@ static filter_rule *parse_rule_tok(const char **rulestr_ptr,
 	if (!*s)
 		return NULL;
 
-	if (!(rule = new0(filter_rule)))
-		out_of_memory("parse_rule_tok");
+	rule = new0(filter_rule);
 
 	/* Inherit from the template.  Don't inherit FILTRULES_SIDES; we check
 	 * that later. */
 	rule->rflags = template->rflags & FILTRULES_FROM_CONTAINER;
+	if (rule_src_in_file)
+		rule->rflags |= FILTRULE_FROM_FILE;   /* before parse_merge_name() */
 
 	/* Figure out what kind of a filter rule "s" is pointing at.  Note
 	 * that if FILTRULE_NO_PREFIXES is set, the rule is either an include
@@ -871,8 +1330,9 @@ static filter_rule *parse_rule_tok(const char **rulestr_ptr,
 		}
 		switch (ch) {
 		case ':':
+			trust_sender_filter = 1;
 			rule->rflags |= FILTRULE_PERDIR_MERGE
-				       | FILTRULE_FINISH_SETUP;
+				      | FILTRULE_FINISH_SETUP;
 			/* FALL THROUGH */
 		case '.':
 			rule->rflags |= FILTRULE_MERGE_FILE;
@@ -900,8 +1360,7 @@ static filter_rule *parse_rule_tok(const char **rulestr_ptr,
 			rule->rflags |= FILTRULE_CLEAR_LIST;
 			break;
 		default:
-			rprintf(FERROR, "Unknown filter rule: `%s'\n", *rulestr_ptr);
-			exit_cleanup(RERR_SYNTAX);
+			filter_rule_err("Unknown filter rule", *rulestr_ptr);
 		}
 		while (ch != '!' && *++s && *s != ' ' && *s != '_') {
 			if (template->rflags & FILTRULE_WORD_SPLIT && isspace(*s)) {
@@ -910,11 +1369,15 @@ static filter_rule *parse_rule_tok(const char **rulestr_ptr,
 			}
 			switch (*s) {
 			default:
-			    invalid:
-				rprintf(FERROR,
-					"invalid modifier '%c' at position %d in filter rule: %s\n",
-					*s, (int)(s - (const uchar *)*rulestr_ptr), *rulestr_ptr);
+			    invalid: {
+				char where[32];
+				snprintf(where, sizeof where, " '%c' at position %d",
+					 *s, (int)(s - (const uchar *)*rulestr_ptr));
+				rprintf(FERROR, "invalid modifier%s in filter rule: %s\n",
+					rule_detail(NULL, where),
+					rule_text(NULL, *rulestr_ptr));
 				exit_cleanup(RERR_SYNTAX);
+			    }
 			case '-':
 				if (!BITS_SETnUNSET(rule->rflags, FILTRULE_MERGE_FILE, FILTRULE_NO_PREFIXES))
 					goto invalid;
@@ -972,6 +1435,10 @@ static filter_rule *parse_rule_tok(const char **rulestr_ptr,
 					goto invalid;
 				rule->rflags |= FILTRULE_WORD_SPLIT;
 				break;
+			case 'x':
+				rule->rflags |= FILTRULE_XATTR;
+				saw_xattr_filter = 1;
+				break;
 			}
 		}
 		if (*s)
@@ -982,10 +1449,8 @@ static filter_rule *parse_rule_tok(const char **rulestr_ptr,
 			/* The filter and template both specify side(s).  This
 			 * is dodgy (and won't work correctly if the template is
 			 * a one-sided per-dir merge rule), so reject it. */
-			rprintf(FERROR,
-				"specified-side merge file contains specified-side filter: %s\n",
-				*rulestr_ptr);
-			exit_cleanup(RERR_SYNTAX);
+			filter_rule_err("specified-side merge file contains specified-side filter",
+					*rulestr_ptr);
 		}
 		rule->rflags |= template->rflags & FILTRULES_SIDES;
 	}
@@ -1000,17 +1465,14 @@ static filter_rule *parse_rule_tok(const char **rulestr_ptr,
 		len = strlen((char*)s);
 
 	if (rule->rflags & FILTRULE_CLEAR_LIST) {
-		if (!(rule->rflags & FILTRULE_NO_PREFIXES)
+		if (!(template->rflags & FILTRULE_NO_PREFIXES)
 		 && !(xflags & XFLG_OLD_PREFIXES) && len) {
-			rprintf(FERROR,
-				"'!' rule has trailing characters: %s\n", *rulestr_ptr);
-			exit_cleanup(RERR_SYNTAX);
+			filter_rule_err("'!' rule has trailing characters", *rulestr_ptr);
 		}
 		if (len > 1)
 			rule->rflags &= ~FILTRULE_CLEAR_LIST;
 	} else if (!len && !(rule->rflags & FILTRULE_CVS_IGNORE)) {
-		rprintf(FERROR, "unexpected end of filter rule: %s\n", *rulestr_ptr);
-		exit_cleanup(RERR_SYNTAX);
+		filter_rule_err("unexpected end of filter rule", *rulestr_ptr);
 	}
 
 	/* --delete-excluded turns an un-modified include/exclude into a sender-side rule.  */
@@ -1024,16 +1486,6 @@ static filter_rule *parse_rule_tok(const char **rulestr_ptr,
 	return rule;
 }
 
-static char default_cvsignore[] =
-	/* These default ignored items come from the CVS manual. */
-	"RCS SCCS CVS CVS.adm RCSLOG cvslog.* tags TAGS"
-	" .make.state .nse_depinfo *~ #* .#* ,* _$* *$"
-	" *.old *.bak *.BAK *.orig *.rej .del-*"
-	" *.a *.olb *.o *.obj *.so *.exe"
-	" *.Z *.elc *.ln core"
-	/* The rest we added to suit ourself. */
-	" .svn/ .git/ .hg/ .bzr/";
-
 static void get_cvs_excludes(uint32 rflags)
 {
 	static int initialized = 0;
@@ -1043,7 +1495,7 @@ static void get_cvs_excludes(uint32 rflags)
 		return;
 	initialized = 1;
 
-	parse_filter_str(&cvs_filter_list, default_cvsignore,
+	parse_filter_str(&cvs_filter_list, default_cvsignore(),
 			 rule_template(rflags | (protocol_version >= 30 ? FILTRULE_PERISHABLE : 0)),
 			 0);
 
@@ -1079,8 +1531,8 @@ void parse_filter_str(filter_rule_list *listp, const char *rulestr,
 			break;
 
 		if (pat_len >= MAXPATHLEN) {
-			rprintf(FERROR, "discarding over-long filter: %.*s\n",
-				(int)pat_len, pat);
+			rprintf(FERROR, "discarding over-long filter: %s\n",
+				rule_text_len(NULL, pat, (int)pat_len));
 		    free_continue:
 			free_filter(rule);
 			continue;
@@ -1093,7 +1545,8 @@ void parse_filter_str(filter_rule_list *listp, const char *rulestr,
 					"[%s] clearing filter list%s\n",
 					who_am_i(), listp->debug_type);
 			}
-			clear_filter_list(listp);
+			pop_filter_list(listp);
+			listp->head = NULL;
 			goto free_continue;
 		}
 
@@ -1106,8 +1559,12 @@ void parse_filter_str(filter_rule_list *listp, const char *rulestr,
 				const char *name;
 				filter_rule *excl_self;
 
-				if (!(excl_self = new0(filter_rule)))
-					out_of_memory("parse_filter_str");
+				excl_self = new0(filter_rule);
+				/* The pattern below is the merge rule's own text, so it
+				 * inherits that rule's provenance.  Built by hand, this
+				 * rule looked argument-origin once parsing finished and
+				 * the match trace echoed a merge file's contents at -vv. */
+				excl_self->rflags = rule->rflags & FILTRULE_FROM_FILE;
 				/* Find the beginning of the basename and add an exclude for it. */
 				for (name = pat + pat_len; name > pat && name[-1] != '/'; name--) {}
 				add_rule(listp, name, (pat + pat_len) - name, excl_self, 0);
@@ -1117,7 +1574,7 @@ void parse_filter_str(filter_rule_list *listp, const char *rulestr,
 				if (parent_dirscan) {
 					const char *p;
 					unsigned int len = pat_len;
-					if ((p = parse_merge_name(pat, &len, module_dirlen)))
+					if ((p = parse_merge_name(rule, pat, &len, module_dirlen)))
 						add_rule(listp, p, len, rule, 0);
 					else
 						free_filter(rule);
@@ -1126,7 +1583,7 @@ void parse_filter_str(filter_rule_list *listp, const char *rulestr,
 			} else {
 				const char *p;
 				unsigned int len = pat_len;
-				if ((p = parse_merge_name(pat, &len, 0)))
+				if ((p = parse_merge_name(rule, pat, &len, 0)))
 					parse_filter_file(listp, p, rule, XFLG_FATAL_ERRORS);
 				free_filter(rule);
 				continue;
@@ -1147,46 +1604,165 @@ void parse_filter_file(filter_rule_list *listp, const char *fname, const filter_
 	char line[BIGPATHBUFLEN];
 	char *eob = line + sizeof line - 1;
 	BOOL word_split = (template->rflags & FILTRULE_WORD_SPLIT) != 0;
+	const char *save_src_file, *save_src_named_at;
+	int save_src_line, save_src_in_file;
+	int named_by_file;
+	int pending = EOF;
+	char named_at[MAXPATHLEN + 32];
+	/* Our own copy: fname may point into parse_merge_name()'s static buffer,
+	 * which a merge rule inside THIS file overwrites while we still need it. */
+	char src_name[MAXPATHLEN];
 
 	if (!fname || !*fname)
 		return;
 
+	if (merge_depth >= MAX_MERGE_DEPTH) {
+		rprintf(FERROR,
+			"[%s] merge-file include depth limit (%d) exceeded at %s\n",
+			who_am_i(), MAX_MERGE_DEPTH, rule_text(template, fname));
+		/* Match the failed-open path below: abort under a fatal
+		 * (operator-supplied) merge, otherwise drop the rule. */
+		if (xflags & XFLG_FATAL_ERRORS)
+			exit_cleanup(RERR_FILEIO);
+		return;
+	}
+	merge_depth++;
+
 	if (*fname != '-' || fname[1] || am_server) {
+		/* This path is operator- and (via per-directory merge files like
+		 * .cvsignore) sender-controlled: a planted symlink could leak a
+		 * root-readable file through the filter parser, or redirect an
+		 * --exclude-from open via a planted parent.  Refuse symlinks not
+		 * owned by uid 0 or our euid. */
+		const char *open_path;
+		int fd;
 		if (daemon_filter_list.head) {
+			char *dir;
 			strlcpy(line, fname, sizeof line);
-			clean_fname(line, CFN_COLLAPSE_DOT_DOT_DIRS);
-			if (check_filter(&daemon_filter_list, FLOG, line, 0) < 0)
-				fp = NULL;
-			else
-				fp = fopen(line, "rb");
+			/* parse_merge_name() prepends module_dir for absolute paths,
+			 * so strip module_dirlen back off before the check or the
+			 * anchored module-relative daemon rule won't match (as
+			 * options.c does for --exclude-from/--include-from).  The
+			 * original absolute path is still used for the open below. */
+			dir = line + (*line == '/' ? module_dirlen : 0);
+			clean_fname(dir, CFN_COLLAPSE_DOT_DOT_DIRS);
+			if (check_filter(&daemon_filter_list, FLOG, dir, 0) < 0) {
+				/* Hidden by the daemon filter: treat the merge file as
+				 * non-existent rather than tripping XFLG_FATAL_ERRORS
+				 * below, so it neither errors out nor leaks a
+				 * fatal-vs-silent oracle. */
+				if (DEBUG_GTE(FILTER, 2)) {
+					/* Same rule as everywhere else: the name is
+					 * file content when a rule we read named it,
+					 * and so is "the daemon filter hides it". */
+					rprintf(FINFO, "[%s] parse_filter_file(%s)%s\n",
+						who_am_i(), rule_text(template, fname),
+						rule_detail(template, " hidden by daemon filter"));
+				}
+				merge_depth--;
+				return;
+			}
+			open_path = line;
 		} else
-			fp = fopen(fname, "rb");
+			open_path = fname;
+
+		/* Confine the open to the module root.  The ownership walk on its own
+		 * is not enough for a peer-driven merge file: a non-chrooted daemon
+		 * writes --backup-dir entries as root, so a raced backup symlink is
+		 * ROOT-owned -- exactly what open_no_attacker_symlinks() treats as
+		 * trusted -- and naming it in a dir-merge rule would read an
+		 * out-of-module file in as filter rules (their text comes back to the
+		 * peer in "Unknown filter rule" errors).
+		 *
+		 * The daemon's own "filter"/"include from"/"exclude from" parameters
+		 * are exempt: those are operator-configured and legitimately live
+		 * outside the module (/etc/rsync/excludes and the like). */
+		int save_opr = operator_path_resolve;
+		if (!daemon_config_filter_file)
+			operator_path_resolve = 1;
+		fd = open_no_attacker_symlinks(open_path, O_RDONLY, 0);
+		operator_path_resolve = save_opr;
+
+		if (fd < 0)
+			fp = NULL;
+		else if (!(fp = fdopen(fd, "rb")))
+			close(fd);
 	} else
 		fp = stdin;
 
 	if (DEBUG_GTE(FILTER, 2)) {
+		/* The name is file CONTENT when a rule we read named it, and a
+		 * word-split per-dir merge turns every word of a file into one
+		 * of these -- so the trace would echo what the syntax errors no
+		 * longer do.  Say where it came from instead. */
 		rprintf(FINFO, "[%s] parse_filter_file(%s,%x,%x)%s\n",
-			who_am_i(), fname, template->rflags, xflags,
-			fp ? "" : " [not found]");
+			who_am_i(), rule_text(template, fname), template->rflags, xflags,
+			rule_detail(template, fp ? "" : " [not found]"));
 	}
 
 	if (!fp) {
 		if (xflags & XFLG_FATAL_ERRORS) {
-			rsyserr(FERROR, errno,
-				"failed to open %sclude file %s",
-				template->rflags & FILTRULE_INCLUDE ? "in" : "ex",
-				fname);
+			/* rule_src_file is still the PARENT's context here: when it
+			 * is set, this name came out of a file we read, so neither
+			 * the name nor errno (an existence oracle) may be shown. */
+			if (TEXT_FROM_FILE(template)) {
+				/* errno too: it answers "does this path exist". */
+				rprintf(FERROR, "failed to open %sclude file %s\n",
+					template->rflags & FILTRULE_INCLUDE ? "in" : "ex",
+					rule_text(template, fname));
+			} else {
+				rsyserr(FERROR, errno,
+					"failed to open %sclude file %s",
+					template->rflags & FILTRULE_INCLUDE ? "in" : "ex",
+					fname);
+			}
 			exit_cleanup(RERR_FILEIO);
 		}
+		merge_depth--;
 		return;
 	}
+	/* Before dirbuf is cut back: a per-directory fname points INTO dirbuf,
+	 * so truncating first leaves only the directory and the location we
+	 * report loses the filename. */
+	strlcpy(src_name, fname, sizeof src_name);
 	dirbuf[dirbuf_len] = '\0';
+
+	/* Rule text from here on is this file's contents, not an argument, so
+	 * a syntax error must not echo it.  Saved and restored because a merge
+	 * rule inside this file can bring us back in for another file. */
+	save_src_in_file = rule_src_in_file;
+	save_src_file = rule_src_file;
+	save_src_line = rule_src_line;
+	/* If a rule we read named THIS file, our own path is file content too:
+	 * track the location for provenance but do not put it in a message. */
+	named_by_file = TEXT_FROM_FILE(template);
+	save_src_named_at = rule_src_named_at;
+	if (named_by_file) {
+		/* Snapshot where we were told to merge this, before that state
+		 * is replaced below (rule_src_where returns a static buffer).
+		 * A DEFERRED merge has no live location to point at -- the file
+		 * that named it was read and finished long ago -- so leave the
+		 * generic description rather than nesting two vague ones. */
+		if (rule_src_in_file) {
+			strlcpy(named_at, rule_src_where(), sizeof named_at);
+			rule_src_named_at = named_at;
+		} else
+			rule_src_named_at = NULL;
+	}
+	rule_src_in_file = 1;
+	rule_src_file = named_by_file ? NULL : src_name;
+	rule_src_line = word_split ? -1 : 0;   /* -1: tokens, not lines */
 
 	while (1) {
 		char *s = line;
 		int ch, overflow = 0;
+		if (rule_src_line >= 0)
+			rule_src_line++;
 		while (1) {
-			if ((ch = getc(fp)) == EOF) {
+			if (pending != EOF) {   /* a CR lookahead we could not push back */
+				ch = pending;
+				pending = EOF;
+			} else if ((ch = getc(fp)) == EOF) {
 				if (ferror(fp) && errno == EINTR) {
 					clearerr(fp);
 					continue;
@@ -1195,25 +1771,51 @@ void parse_filter_file(filter_rule_list *listp, const char *fname, const filter_
 			}
 			if (word_split && isspace(ch))
 				break;
-			if (eol_nulls? !ch : (ch == '\n' || ch == '\r'))
+			if (eol_nulls? !ch : (ch == '\n' || ch == '\r')) {
+				if (ch == '\r') {   /* CRLF is one line, not two */
+					int nxt;
+					while ((nxt = getc(fp)) == EOF
+					    && ferror(fp) && errno == EINTR)
+						clearerr(fp);
+					if (nxt == EOF) {
+						if (!ferror(fp))
+							ch = EOF;   /* real end of file */
+					} else if (nxt != '\n' && ungetc(nxt, fp) == EOF) {
+						/* Pushback failed: hand it to the
+						 * NEXT rule, where it belongs --
+						 * appending it here would both
+						 * corrupt this rule and skip the
+						 * s < eob bound below. */
+						pending = nxt;
+					}
+				}
 				break;
+			}
 			if (s < eob)
 				*s++ = ch;
 			else
 				overflow = 1;
 		}
 		if (overflow) {
-			rprintf(FERROR, "discarding over-long filter: %s...\n", line);
+			rprintf(FERROR, "discarding over-long filter: %s\n",
+				rule_text_len(NULL, line, 0));
 			s = line;
 		}
 		*s = '\0';
 		/* Skip an empty token and (when line parsing) comments. */
-		if (*line && (word_split || (*line != ';' && *line != '#')))
+		if (*line && (word_split || (*line != ';' && *line != '#'))) {
+			rule_src_file = named_by_file ? NULL : src_name;
 			parse_filter_str(listp, line, template, xflags);
+		}
 		if (ch == EOF)
 			break;
 	}
+	rule_src_in_file = save_src_in_file;
+	rule_src_file = save_src_file;
+	rule_src_line = save_src_line;
+	rule_src_named_at = save_src_named_at;
 	fclose(fp);
+	merge_depth--;
 }
 
 /* If the "for_xfer" flag is set, the prefix is made compatible with the
@@ -1258,6 +1860,8 @@ char *get_rule_prefix(filter_rule *rule, const char *pat, int for_xfer,
 	}
 	if (rule->rflags & FILTRULE_EXCLUDE_SELF)
 		*op++ = 'e';
+	if (rule->rflags & FILTRULE_XATTR)
+		*op++ = 'x';
 	if (rule->rflags & FILTRULE_SENDER_SIDE
 	    && (!for_xfer || protocol_version >= 29))
 		*op++ = 's';
@@ -1283,7 +1887,7 @@ char *get_rule_prefix(filter_rule *rule, const char *pat, int for_xfer,
 
 static void send_rules(int f_out, filter_rule_list *flp)
 {
-	filter_rule *ent, *prev = NULL;
+	filter_rule *ent;
 
 	for (ent = flp->head; ent; ent = ent->next) {
 		unsigned int len, plen, dlen;
@@ -1298,21 +1902,15 @@ static void send_rules(int f_out, filter_rule_list *flp)
 		 * merge files as an optimization (since they can only have
 		 * include/exclude rules). */
 		if (ent->rflags & FILTRULE_SENDER_SIDE)
-			elide = am_sender ? 1 : -1;
+			elide = am_sender ? LOCAL_RULE : REMOTE_RULE;
 		if (ent->rflags & FILTRULE_RECEIVER_SIDE)
-			elide = elide ? 0 : am_sender ? -1 : 1;
+			elide = elide ? 0 : am_sender ? REMOTE_RULE : LOCAL_RULE;
 		else if (delete_excluded && !elide
 		 && (!(ent->rflags & FILTRULE_PERDIR_MERGE)
 		  || ent->rflags & FILTRULE_NO_PREFIXES))
-			elide = am_sender ? 1 : -1;
-		if (elide < 0) {
-			if (prev)
-				prev->next = ent->next;
-			else
-				flp->head = ent->next;
-		} else
-			prev = ent;
-		if (elide > 0)
+			elide = am_sender ? LOCAL_RULE : REMOTE_RULE;
+		ent->elide = elide;
+		if (elide == LOCAL_RULE)
 			continue;
 		if (ent->rflags & FILTRULE_CVS_IGNORE
 		    && !(ent->rflags & FILTRULE_MERGE_FILE)) {
@@ -1340,7 +1938,6 @@ static void send_rules(int f_out, filter_rule_list *flp)
 		if (dlen)
 			write_byte(f_out, '/');
 	}
-	flp->tail = prev;
 }
 
 /* This is only called by the client. */
@@ -1376,8 +1973,7 @@ void recv_filter_list(int f_in)
 	char line[BIGPATHBUFLEN];
 	int xflags = protocol_version >= 29 ? 0 : XFLG_OLD_PREFIXES;
 	int receiver_wants_list = prune_empty_dirs
-	    || (delete_mode
-	     && (!delete_excluded || protocol_version >= 29));
+	    || (delete_mode && (!delete_excluded || protocol_version >= 29));
 	unsigned int len;
 
 	if (!local_server && (am_sender || receiver_wants_list)) {

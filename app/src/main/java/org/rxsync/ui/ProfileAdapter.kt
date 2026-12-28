@@ -1,5 +1,6 @@
 package org.rxsync.ui
 
+import android.content.Context
 import android.graphics.drawable.LayerDrawable
 import android.view.LayoutInflater
 import android.view.View
@@ -9,11 +10,13 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import org.rxsync.app.R
+import org.rxsync.app.databinding.ItemProfileBinding
 import org.rxsync.data.Access
 import org.rxsync.data.Direction
 import org.rxsync.data.Links
 import org.rxsync.data.Network
 import org.rxsync.data.Profile
+import org.rxsync.data.ProfileOrder
 import org.rxsync.data.Protocol
 import org.rxsync.sync.RsyncRunner
 import org.rxsync.sync.ScheduleAlarm
@@ -35,7 +38,8 @@ class ProfileAdapter(
         set(value) {
             if (field == value) return
             field = value
-            notifyDataSetChanged()
+            // Состав списка тот же, меняется только вид карточек (меню и значки).
+            notifyItemRangeChanged(0, items.size)
         }
 
     /** Порядок карточек (id) — чтобы сохранить его в ProfileStore после перестановки. */
@@ -46,35 +50,35 @@ class ProfileAdapter(
      * перетаскивается вместе с ним. Возвращает true, если что-то сдвинулось.
      */
     fun move(from: Int, to: Int): Boolean {
-        if (from !in items.indices || to !in items.indices) return false
-        // Блок: ведущий + его связанный (если стоят рядом), иначе одна карточка.
-        var lo = from
-        var hi = from
-        val p = items[from]
-        if (p.linkLeaderId.isNotEmpty() && from > 0 && items[from - 1].id == p.linkLeaderId) lo = from - 1
-        val leaderId = items[lo].id
-        if (lo + 1 <= items.lastIndex && items[lo + 1].linkLeaderId == leaderId) hi = lo + 1
-        if (to in lo..hi) return false
-        val block = items.subList(lo, hi + 1).toList()
-        val rest = items.filterIndexed { i, _ -> i < lo || i > hi }.toMutableList()
-        val insert = (if (to > hi) to - block.size + 1 else to).coerceIn(0, rest.size)
-        rest.addAll(insert, block)
-        // Связанный профиль всегда сразу под ведущим: если карточка встала между ними
-        // (например, одиночный профиль перетащили на связанного), она выносится за пару.
-        val fixed = Links.normalizeOrder(rest)
-        if (fixed.map { it.id } == items.map { it.id }) return false
+        val moved = ProfileOrder.move(items, from, to) ?: return false
+        val shifts = ProfileOrder.shifts(items, moved)
         items.clear()
-        items.addAll(fixed)
-        notifyDataSetChanged()
+        items.addAll(moved)
+        if (shifts.isEmpty()) {
+            // Порядок связки поправился не одним перемещением — перечитываем видимые места.
+            notifyItemRangeChanged(0, items.size)
+        } else {
+            // Только перемещение: карточки не пересоздаются и не перерисовываются,
+            // поэтому перетаскивание не сбивается.
+            for (s in shifts) notifyItemMoved(s.from, s.to)
+        }
         return true
     }
 
     /** Обновляет список карточек; возвращает true, если пришлось поправить порядок связок. */
     fun submit(list: List<Profile>): Boolean {
         val ordered = Links.normalizeOrder(list)
+        val oldSize = items.size
         items.clear()
         items.addAll(ordered)
-        notifyDataSetChanged()
+        if (oldSize == items.size) {
+            // Профили могли измениться или поменяться местами — число то же.
+            notifyItemRangeChanged(0, items.size)
+        } else {
+            // Профили добавились или удалились: убираем старые строки и вставляем новые.
+            if (oldSize > 0) notifyItemRangeRemoved(0, oldSize)
+            if (items.size > 0) notifyItemRangeInserted(0, items.size)
+        }
         return ordered.map { it.id } != list.map { it.id }
     }
 
@@ -99,8 +103,8 @@ class ProfileAdapter(
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-        val v = LayoutInflater.from(parent.context).inflate(R.layout.item_profile, parent, false)
-        return Holder(v)
+        val binding = ItemProfileBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        return Holder(binding.root)
     }
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
@@ -111,7 +115,7 @@ class ProfileAdapter(
         // синхронизации → направление (LAN / Интернет / Локально) → «Авто» (профиль
         // участвует в синхронизации по расписанию). У локального профиля обзорного
         // доступа нет: он на устройстве, поэтому только протокол и «Локально».
-        val tags = ArrayList<String>(4)
+        val tags = ArrayList<CharSequence>(4)
         if (p.direction != Direction.LOCAL) {
             tags.add(
                 when (p.access) {
@@ -128,16 +132,16 @@ class ProfileAdapter(
         }
         tags.add(
             when {
-                p.direction == Direction.LOCAL -> "Локально"
-                p.network == Network.INTERNET -> "Интернет"
+                p.direction == Direction.LOCAL -> ctx.getString(R.string.card_tag_local)
+                p.network == Network.INTERNET -> ctx.getString(R.string.profile_net_internet)
                 else -> "LAN"
             }
         )
-        if (ScheduleAlarm.usesSchedule(ctx, p)) tags.add("Авто")
+        if (ScheduleAlarm.usesSchedule(ctx, p)) tags.add(ctx.getString(R.string.card_tag_auto))
         val tagViews = arrayOf(holder.tag1, holder.tag2, holder.tag3, holder.tag4)
         for (i in tagViews.indices) {
             if (i < tags.size) {
-                tagViews[i].text = Tr.t(tags[i])
+                tagViews[i].text = tags[i]
                 tagViews[i].visibility = View.VISIBLE
             } else {
                 tagViews[i].visibility = View.GONE
@@ -189,15 +193,21 @@ class ProfileAdapter(
         holder.tagKey.setColorFilter(palCard.cardTextSecondary)
         holder.tagTrash.setColorFilter(palCard.cardTextSecondary)
         holder.name.text = Links.title(p)
-        holder.updated.text = Tr.t("Последнее обновление: ") +
-            if (p.lastRun > 0) Fmt.date(p.lastRun) else Tr.t("Никогда")
+        // Первая строка — «Последнее обновление: Воскресенье», вторая — «27.12.2026 10:47».
+        // Ещё не запускался — одна строка «Последнее обновление: Никогда».
+        holder.updated.text = if (p.lastRun > 0) {
+            ctx.getString(R.string.card_updated, Fmt.weekday(ctx, p.lastRun)) + "\n" + Fmt.dateTime(p.lastRun)
+        } else {
+            ctx.getString(R.string.card_updated, ctx.getString(R.string.card_never))
+        }
 
         // Занятость берётся и у самого запуска: после пересоздания экрана список «running»
         // пуст, а профиль может всё ещё идти.
         val busy = running.contains(p.id) || RsyncRunner.isBusy(p.id)
         // Во время синхронизации — зелёная плашка «Выполняется» вместо итога прошлого запуска.
-        val plate = if (busy) Plate("Выполняется", R.drawable.plate_ok, R.color.plate_ok_text) else plateOf(p)
-        holder.plate.text = Tr.t(plate.text)
+        val plate = if (busy) Plate(ctx.getString(R.string.card_plate_running), R.drawable.plate_ok, R.color.plate_ok_text)
+        else plateOf(ctx, p)
+        holder.plate.text = plate.text
         holder.plate.setBackgroundResource(plate.bg)
         holder.plate.setTextColor(ctx.getColor(plate.fg))
         // После сбоя или остановки шифрованного запуска незашифрованные данные остались
@@ -208,13 +218,17 @@ class ProfileAdapter(
         // Неактивная карточка приглушена; на тёмном фоне сильнее, иначе текст не читается.
         holder.card.alpha = if (p.active) 1f else (if (AppTheme.palette().dark && !AppTheme.theme().oldRules) 0.62f else 0.45f)
         bindCardLook(ctx, holder)
+        // Предупреждение о незашифрованных данных — всегда цветом ошибки: общий проход по
+        // теме принял бы статический красный из разметки за акцент (в светлых темах они
+        // совпадают по значению).
+        holder.plainWarn.setTextColor(AppTheme.palette().err)
 
         val prog = progress[p.id]
         holder.progress.visibility = if (busy) View.VISIBLE else View.GONE
-        if (busy) holder.progress.text = Tr.t(prog ?: "Запуск…")
+        if (busy) holder.progress.text = prog ?: ctx.getString(R.string.main_starting)
 
         holder.runIcon.setImageResource(if (busy) R.drawable.ic_stop else R.drawable.ic_play)
-        holder.runIcon.contentDescription = Tr.t(if (busy) "Остановить" else "Запустить")
+        holder.runIcon.contentDescription = ctx.getString(if (busy) R.string.card_stop else R.string.card_run)
         if (editMode) {
             // В правке порядка карточки только перетаскиваются долгим нажатием.
             holder.itemView.setOnClickListener(null)
@@ -229,11 +243,8 @@ class ProfileAdapter(
     }
 
     /** Сторона папки на устройстве: для «Только на устройстве» — обе, для «С сервера» — назначение, иначе источник. */
-    private fun sideLocal(direction: String, isSource: Boolean): Boolean = when (direction) {
-        Direction.LOCAL -> true
-        Direction.FROM_SERVER -> !isSource
-        else -> isSource
-    }
+    private fun sideLocal(direction: String, isSource: Boolean): Boolean =
+        ProfileCards.sideLocal(direction, isSource)
 
     /** Значок папки-кнопки: прямоугольный контур; для нескольких папок — задвоенный. */
     /** Окантовка метки: тонкая рамка со скруглением, цвет и толщина — из темы приложения. */
@@ -266,7 +277,7 @@ class ProfileAdapter(
         g.cornerRadius = s.cardRadius * d
         if (pal.cardGradient) {
             // Матовая карточка или галка «Градиент»: непрозрачная заливка с мягким градиентом и светлым краем.
-            g.orientation = AppTheme.gradientOrientation(s.gradientAngle)
+            g.orientation = ThemeColors.gradientOrientation(s.gradientAngle)
             g.colors = intArrayOf(pal.cardTop, pal.cardBottom)
         } else {
             val a = s.cardAlpha.coerceIn(0, 100) * 255 / 100
@@ -283,7 +294,7 @@ class ProfileAdapter(
         holder.run.setBackgroundResource(R.drawable.circle_run)
         // Полный проход по карточке: контур второго слоя, тени, тень текста на весь
         // текст (название, «Последнее обновление…», метки, плашка статуса).
-        AppTheme.applyShadows(holder.itemView, d, true)
+        ThemePaint.applyShadows(holder.itemView, d, true)
     }
 
     private fun bindFolder(view: ImageView, remote: Boolean, internet: Boolean, multiple: Boolean) {
@@ -308,7 +319,7 @@ class ProfileAdapter(
             th.folderAccent -> android.graphics.PorterDuffColorFilter(
                 AppTheme.palette().accent, android.graphics.PorterDuff.Mode.SRC_IN
             )
-            mono -> AppTheme.monoFilter()
+            mono -> ThemePaint.monoFilter()
             else -> null
         }
         if (multiple) {
@@ -326,38 +337,54 @@ class ProfileAdapter(
         view.setImageResource(iconRes)
     }
 
-    private class Plate(val text: String, val bg: Int, val fg: Int)
+    private class Plate(val text: CharSequence, val bg: Int, val fg: Int)
 
-    private fun plateOf(p: Profile): Plate {
-        val now = System.currentTimeMillis()
-        if (p.lastRun == 0L && p.lastStatus.isEmpty()) {
-            return Plate("Никогда не запускался", R.drawable.plate_idle, R.color.plate_idle_text)
-        }
-        if (p.lastStopped) {
-            return Plate("Остановлено", R.drawable.plate_warn, R.color.plate_warn_text)
-        }
-        if (!p.lastOk) {
-            return Plate("Ошибка", R.drawable.plate_err, R.color.plate_err_text)
-        }
-        val week = 7L * 24 * 60 * 60 * 1000
-        if (p.lastOkRun > 0 && now - p.lastOkRun > week) {
-            val days = (now - p.lastOkRun) / (24 * 60 * 60 * 1000L)
-            return Plate("Устарело: $days дн.", R.drawable.plate_warn, R.color.plate_warn_text)
+    private fun plateOf(ctx: Context, p: Profile): Plate {
+        when (ProfileCards.plateKind(p, System.currentTimeMillis())) {
+            ProfileCards.Plate.NEVER -> return Plate(
+                ctx.getString(R.string.card_plate_never), R.drawable.plate_idle, R.color.plate_idle_text
+            )
+            ProfileCards.Plate.STOPPED -> return Plate(
+                ctx.getString(R.string.card_plate_stopped), R.drawable.plate_warn, R.color.plate_warn_text
+            )
+            ProfileCards.Plate.ERROR -> return Plate(
+                ctx.getString(R.string.card_plate_error), R.drawable.plate_err, R.color.plate_err_text
+            )
+            ProfileCards.Plate.OUTDATED -> {
+                val days = ProfileCards.outdatedDays(p, System.currentTimeMillis())
+                return Plate(
+                    ctx.getString(R.string.card_plate_outdated, days),
+                    R.drawable.plate_warn, R.color.plate_warn_text
+                )
+            }
+            ProfileCards.Plate.OK -> Unit
         }
         // Ведущий пары с шифрованием и удалением: связанный удалил незашифрованные файлы
         // на устройстве — показываем, сколько.
         val encDeleteLeader = Links.followerOf(p.id)?.let { it.encrypt && it.deletePlain } == true
-        val text = when {
+        val text: CharSequence = when {
             encDeleteLeader && p.plainDeleted > 0 ->
-                "Без ошибок · ${Fmt.deletedWord(p.plainDeleted)} ${p.plainDeleted} ${Fmt.files(p.plainDeleted)}"
-            p.lastFiles < 0 -> "Без ошибок"
-            p.lastFiles == 0 -> "Без ошибок · Нет изменений"
+                ctx.getString(R.string.card_no_errors_reason, Fmt.deleted(ctx, p.plainDeleted))
+            p.lastFiles < 0 -> ctx.getString(R.string.card_no_errors)
+            p.lastFiles == 0 && p.lastDeleted <= 0 -> ctx.getString(R.string.card_no_changes)
             p.encrypt && p.lastFiles > 0 ->
-                "Без ошибок · Зашифровано ${p.lastFiles} ${Fmt.files(p.lastFiles)}"
-            p.options.contains("--delete") ->
-                "${Fmt.deletedWord(p.lastDeleted)} ${p.lastDeleted} / ${Fmt.transferred(p.lastFiles)}"
-            p.lastBytes > 0 -> "Без ошибок · " + Fmt.bytes(p.lastBytes)
-            else -> Fmt.transferred(p.lastFiles)
+                ctx.getString(
+                    R.string.card_no_errors_reason,
+                    if (p.lastDeleted > 0) Fmt.encrypted(ctx, p.lastFiles) + " · " + Fmt.deletedLower(ctx, p.lastDeleted)
+                    else Fmt.encrypted(ctx, p.lastFiles)
+                )
+            p.encrypt && p.lastDeleted > 0 ->
+                ctx.getString(R.string.card_no_errors_reason, Fmt.deleted(ctx, p.lastDeleted))
+            // При --delete удалённые файлы дописываются в конец итога; «Удалено 0 файлов»
+            // не пишется — без удалений плашка как у всех профилей.
+            p.options.contains("--delete") && p.lastDeleted > 0 ->
+                ctx.getString(
+                    R.string.card_no_errors_reason,
+                    if (p.lastFiles > 0) Fmt.transferred(ctx, p.lastFiles) + " · " + Fmt.deletedLower(ctx, p.lastDeleted)
+                    else Fmt.deleted(ctx, p.lastDeleted)
+                )
+            p.lastBytes > 0 -> ctx.getString(R.string.card_no_errors_reason, Fmt.bytes(ctx, p.lastBytes))
+            else -> Fmt.transferred(ctx, p.lastFiles)
         }
         return Plate(text, R.drawable.plate_ok, R.color.plate_ok_text)
     }
@@ -365,21 +392,22 @@ class ProfileAdapter(
     override fun getItemCount(): Int = items.size
 
     class Holder(v: View) : RecyclerView.ViewHolder(v) {
-        val card: View = v.findViewById(R.id.profile_card)
-        val tag1: TextView = v.findViewById(R.id.profile_tag1)
-        val tag2: TextView = v.findViewById(R.id.profile_tag2)
-        val tag3: TextView = v.findViewById(R.id.profile_tag3)
-        val tag4: TextView = v.findViewById(R.id.profile_tag4)
-        val folderSource: ImageView = v.findViewById(R.id.folder_source)
-        val folderDest: ImageView = v.findViewById(R.id.folder_dest)
-        val name: TextView = v.findViewById(R.id.profile_name)
-        val updated: TextView = v.findViewById(R.id.profile_updated)
-        val plate: TextView = v.findViewById(R.id.profile_plate)
-        val plainWarn: TextView = v.findViewById(R.id.profile_plain_warn)
-        val tagKey: android.widget.ImageView = v.findViewById(R.id.profile_tag_key)
-        val tagTrash: android.widget.ImageView = v.findViewById(R.id.profile_tag_trash)
-        val progress: TextView = v.findViewById(R.id.profile_progress)
-        val run: View = v.findViewById(R.id.profile_run)
-        val runIcon: ImageView = v.findViewById(R.id.profile_run_icon)
+        private val b: ItemProfileBinding = ItemProfileBinding.bind(v)
+        val card: View = b.profileCard
+        val tag1: TextView = b.profileTag1
+        val tag2: TextView = b.profileTag2
+        val tag3: TextView = b.profileTag3
+        val tag4: TextView = b.profileTag4
+        val folderSource: ImageView = b.folderSource
+        val folderDest: ImageView = b.folderDest
+        val name: TextView = b.profileName
+        val updated: TextView = b.profileUpdated
+        val plate: TextView = b.profilePlate
+        val plainWarn: TextView = b.profilePlainWarn
+        val tagKey: ImageView = b.profileTagKey
+        val tagTrash: ImageView = b.profileTagTrash
+        val progress: TextView = b.profileProgress
+        val run: View = b.profileRun
+        val runIcon: ImageView = b.profileRunIcon
     }
 }

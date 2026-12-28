@@ -4,10 +4,9 @@ import android.content.Context
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
-import android.widget.Spinner
 import android.widget.SpinnerAdapter
+import androidx.appcompat.widget.AppCompatSpinner
 import org.rxsync.app.R
-import org.rxsync.data.Diag
 
 /**
  * Выпадающий список, который перед показом списка пунктов сам ставит ему фон из палитры.
@@ -15,7 +14,7 @@ import org.rxsync.data.Diag
  * (белый в тёмной теме), и в «Как в системе» на тёмной теме список получается белым на белом.
  * Виды, созданные кодом после общей перекраски экрана, иначе так и остались бы без фона.
  */
-class ThemedSpinner : Spinner {
+class ThemedSpinner : AppCompatSpinner {
     constructor(ctx: Context) : super(ctx)
 
     /** Конструктор для разметки: Spinner из XML создаётся с набором атрибутов. */
@@ -25,7 +24,7 @@ class ThemedSpinner : Spinner {
 
     override fun performClick(): Boolean {
         try {
-            setPopupBackgroundDrawable(AppTheme.popupBackground(resources.displayMetrics.density))
+            setPopupBackgroundDrawable(ThemePaint.popupBackground(resources.displayMetrics.density))
         } catch (ignored: Exception) {
             // Фон списка по теме: не применился — остаётся стандартный.
         }
@@ -46,14 +45,14 @@ class ThemedSpinnerArrayAdapter(ctx: Context, items: List<String>) :
     // В разметке цвет статический (#1B1B1D) — на тёмной теме его нужно
     // перекрасить по палитре, иначе тёмный текст на тёмном фоне.
     private fun fix(v: View?): View? {
-        if (v != null) AppTheme.applyShadows(v, v.resources.displayMetrics.density, false)
+        if (v != null) ThemePaint.applyShadows(v, v.resources.displayMetrics.density, false)
         return v
     }
 
-    override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View =
+    override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
         fix(super.getView(position, convertView, parent)) ?: super.getView(position, convertView, parent)
 
-    override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup?): View =
+    override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View =
         fix(super.getDropDownView(position, convertView, parent)) ?: super.getDropDownView(position, convertView, parent)
 }
 
@@ -66,7 +65,7 @@ class ThemedSpinnerAdapter(private val base: SpinnerAdapter) : SpinnerAdapter {
     private fun fix(v: View?): View? {
         if (v != null) {
             val d = v.resources.displayMetrics.density
-            AppTheme.applyShadows(v, d, false)
+            ThemePaint.applyShadows(v, d, false)
         }
         return v
     }

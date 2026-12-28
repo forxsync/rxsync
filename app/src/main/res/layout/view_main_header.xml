@@ -2,6 +2,7 @@
 <!-- Верхняя строка главного экрана: название, ▶ батча, ■ батча, + (новый профиль), ⋮; при правке
      порядка — «Отмена» и «Готово». Используется на главном экране. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
@@ -31,10 +32,10 @@
             android:layout_width="24dp"
             android:layout_height="24dp"
             android:layout_gravity="center"
-            android:contentDescription="Запустить все профили"
+            android:contentDescription="@string/header_run_all"
             android:scaleType="centerInside"
             android:src="@drawable/ic_play"
-            android:tint="@color/accent" />
+            app:tint="@color/accent" />
     </FrameLayout>
 
     <FrameLayout
@@ -49,10 +50,10 @@
             android:layout_width="24dp"
             android:layout_height="24dp"
             android:layout_gravity="center"
-            android:contentDescription="Остановить все профили"
+            android:contentDescription="@string/header_stop_all"
             android:scaleType="centerInside"
             android:src="@drawable/ic_stop"
-            android:tint="@color/accent" />
+            app:tint="@color/accent" />
     </FrameLayout>
 
     <FrameLayout
@@ -67,10 +68,10 @@
             android:layout_width="24dp"
             android:layout_height="24dp"
             android:layout_gravity="center"
-            android:contentDescription="Добавить профиль"
+            android:contentDescription="@string/header_add_profile"
             android:scaleType="centerInside"
             android:src="@drawable/ic_plus"
-            android:tint="@color/accent" />
+            app:tint="@color/accent" />
     </FrameLayout>
 
     <TextView
@@ -80,7 +81,7 @@
         android:layout_marginLeft="4dp"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:gravity="center"
-        android:text="⋮"
+        android:text="@string/glyph_menu"
         android:textColor="@color/lab_text_primary"
         android:textSize="26sp" />
 
@@ -92,7 +93,7 @@
         android:gravity="center"
         android:paddingLeft="12dp"
         android:paddingRight="12dp"
-        android:text="Отмена"
+        android:text="@string/common_cancel"
         android:textColor="@color/lab_text_primary"
         android:textSize="16sp"
         android:visibility="gone" />
@@ -105,7 +106,7 @@
         android:gravity="center"
         android:paddingLeft="12dp"
         android:paddingRight="4dp"
-        android:text="Готово"
+        android:text="@string/common_done"
         android:textColor="@color/accent"
         android:textSize="16sp"
         android:textStyle="bold"

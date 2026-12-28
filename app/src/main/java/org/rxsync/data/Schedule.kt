@@ -1,5 +1,7 @@
 package org.rxsync.data
 
+import android.content.Context
+import org.rxsync.app.R
 import java.util.Calendar
 import org.json.JSONArray
 import org.json.JSONObject
@@ -18,22 +20,37 @@ object Schedule {
         val day: Int = 1
     )
 
-    /** Короткие названия дней недели: 1 — понедельник … 7 — воскресенье. */
-    val DAYS = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
-
-    private val DAYS_IN = listOf(
-        "понедельникам", "вторникам", "средам", "четвергам", "пятницам", "субботам", "воскресеньям"
+    /** Короткие названия дней недели (ресурсы): 1 — понедельник … 7 — воскресенье. */
+    private val DAY_IDS = intArrayOf(
+        R.string.sched_day_1, R.string.sched_day_2, R.string.sched_day_3, R.string.sched_day_4,
+        R.string.sched_day_5, R.string.sched_day_6, R.string.sched_day_7
     )
 
+    /** Названия дней в описании строки: «по понедельникам». */
+    private val DAY_FULL_IDS = intArrayOf(
+        R.string.sched_day_full_1, R.string.sched_day_full_2, R.string.sched_day_full_3,
+        R.string.sched_day_full_4, R.string.sched_day_full_5, R.string.sched_day_full_6,
+        R.string.sched_day_full_7
+    )
+
+    /** Короткие названия дней недели для списка выбора: 1 → «Пн». */
+    fun dayLabels(ctx: Context): Array<String> = Array(7) { ctx.getString(DAY_IDS[it]) }
+
+    /** Короткие названия дней недели для строки описания без экрана (русские). */
+    private val DAY_SHORT = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+
     /** Короткое название дня недели: 1 → «Пн». */
-    fun dayLabel(day: Int): String = DAYS[(day - 1).coerceIn(0, DAYS.size - 1)]
+    fun dayLabel(ctx: Context, day: Int): String =
+        ctx.getString(DAY_IDS[(day - 1).coerceIn(0, DAY_IDS.size - 1)])
 
     /** Описание строки словами: «каждый день в 08:00» или «по понедельникам в 10:30». */
-    fun describeRow(row: Row): String {
+    fun describeRow(ctx: Context, row: Row): String {
         val time = String.format(java.util.Locale.US, "%02d:%02d", row.hour, row.minute)
-        return if (row.weekly) org.rxsync.ui.Tr.t("по ") + org.rxsync.ui.Tr.t(DAYS_IN[(row.day - 1).coerceIn(0, DAYS_IN.size - 1)]) +
-            org.rxsync.ui.Tr.t(" в ") + time
-        else org.rxsync.ui.Tr.t("каждый день в ") + time
+        return if (row.weekly) ctx.getString(
+            R.string.sched_row_weekly,
+            ctx.getString(DAY_FULL_IDS[(row.day - 1).coerceIn(0, DAY_FULL_IDS.size - 1)]),
+            time
+        ) else ctx.getString(R.string.sched_row_daily, time)
     }
 
     /** Разбирает сохранённое расписание; пустое или битое — одна строка «ежедневно в 08:00». */
@@ -119,7 +136,7 @@ object Schedule {
         val parts = ArrayList<String>()
         for (r in rows) {
             val time = String.format(java.util.Locale.US, "%02d:%02d", r.hour, r.minute)
-            parts.add(if (r.weekly) "${dayLabel(r.day)} $time" else time)
+            parts.add(if (r.weekly) "${DAY_SHORT[(r.day - 1).coerceIn(0, 6)]} $time" else time)
         }
         return parts.joinToString("; ")
     }

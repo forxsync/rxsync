@@ -1,11 +1,17 @@
 package org.rxsync.ui
 
 import android.app.Activity
+import org.rxsync.app.R
 import org.rxsync.net.FtpClient
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/** Диалог подтверждения сертификата нового FTPS-сервера (первое подключение к host:порт). */
+/**
+ * Диалог подтверждения сертификата нового FTPS-сервера (первое подключение к host:порт).
+ *
+ * Вызывается из сетевого потока и ждёт ответа, поэтому здесь не корутина: диалог
+ * показывается в главном потоке, а вызывающий поток ждёт на защёлке.
+ */
 object FtpPromptUi {
 
     fun create(activity: Activity): FtpClient.FingerprintPrompt = object : FtpClient.FingerprintPrompt {
@@ -16,18 +22,13 @@ object FtpPromptUi {
             activity.runOnUiThread {
                 try {
                     ThemedDialog.Builder(activity)
-                        .setTitle("Новый сервер FTPS")
-                        .setMessage(
-                            "Сервер $host:$port предъявил сертификат.\n\n" +
-                                "Отпечаток SHA-256:\n$fingerprint\n\n" +
-                                "Доверять этому серверу и запомнить сертификат? При следующих " +
-                                "подключениях он будет сверяться с сохранённым отпечатком."
-                        )
-                        .setPositiveButton("Доверять") { _, _ ->
+                        .setTitle(R.string.ftp_new_title)
+                        .setMessage(activity.getString(R.string.ftp_new_msg, host, port, fingerprint))
+                        .setPositiveButton(R.string.prompt_trust) { _, _ ->
                             accepted = true
                             latch.countDown()
                         }
-                        .setNegativeButton("Отмена") { _, _ -> latch.countDown() }
+                        .setNegativeButton(R.string.common_cancel) { _, _ -> latch.countDown() }
                         .setOnCancelListener { latch.countDown() }
                         // Диалог закрылся без ответа (экран выключили, активность ушла) —
                         // не держим подключение до таймаута: отказ безопасен.

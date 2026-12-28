@@ -7,14 +7,16 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.security.PublicKey
 import java.security.Security
+import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.TimeoutException
 import net.schmizz.sshj.DefaultConfig
 import net.schmizz.sshj.SSHClient
+import net.schmizz.sshj.common.Factory
 import net.schmizz.sshj.common.KeyType
+import net.schmizz.sshj.transport.kex.KeyExchange
 import net.schmizz.sshj.transport.verification.HostKeyVerifier
 import net.schmizz.sshj.userauth.UserAuthException
 import org.rxsync.crypto.KeystoreSecret
-import org.rxsync.data.Diag
 import org.rxsync.data.Profile
 import org.rxsync.data.Secrets
 import org.rxsync.data.SshAuth
@@ -41,10 +43,7 @@ object Ssh {
         val newFingerprint: String,
         val keyType: String
     ) : Exception(
-        "Ключ сервера $host:$port изменился! Возможна подмена сервера.\n" +
-            "Было: $oldFingerprint\nСтало: $newFingerprint ($keyType)\n" +
-            "Подключение остановлено. Если сервер действительно переустановлен, сбросьте доверие " +
-            "в настройках SSH профиля и подключитесь снова."
+        org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err_hostkey_changed, host, port, oldFingerprint, newFingerprint, keyType)
     )
 
     /** Вопросы к пользователю во время проверки ключа сервера. Вызывается из рабочего потока. */
@@ -114,6 +113,22 @@ object Ssh {
         override fun findExistingAlgorithms(hostname: String, port: Int): List<String> = emptyList()
     }
 
+    /**
+     * Настройки sshj: к его списку обменов ключами добавляются гибриды с NTRU Prime
+     * (оба имени sntrup761x25519-sha512) сразу после mlkem768x25519-sha256, а если
+     * ML-KEM на устройстве недоступен — первыми. Порядок списка — порядок выбора.
+     */
+    private fun config(): DefaultConfig {
+        val config = DefaultConfig()
+        if (!Sntrup761X25519Sha512.isSupported()) return config
+        val algorithms = ArrayList<Factory.Named<KeyExchange>>(config.keyExchangeFactories)
+        val at = if (algorithms.firstOrNull()?.name == SshKex.HYBRID) 1 else 0
+        algorithms.add(at, Sntrup761X25519Sha512Factory(Sntrup761X25519Sha512.IANA_NAME))
+        algorithms.add(at + 1, Sntrup761X25519Sha512Factory(Sntrup761X25519Sha512.OPENSSH_NAME))
+        config.keyExchangeFactories = algorithms
+        return config
+    }
+
     private fun keyTypeOf(key: PublicKey): String = try {
         KeyType.fromKey(key).toString()
     } catch (e: Exception) {
@@ -131,16 +146,22 @@ object Ssh {
     fun connect(ctx: Context, profile: Profile, conn: SshConfig.Conn, prompt: HostKeyPrompt): SSHClient {
         ensureProvider()
         val host = conn.host
-        if (host.isEmpty()) throw SshException("Не указан адрес сервера")
+        if (host.isEmpty()) throw SshException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err_no_host))
         val port = conn.port
         val user = conn.user
-        if (user.isEmpty()) throw SshException("Не указан логин SSH")
+        if (user.isEmpty()) throw SshException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err_no_user))
 
-        val ssh = SSHClient(DefaultConfig())
+        val ssh = SSHClient(config())
         ssh.connectTimeout = CONNECT_TIMEOUT_MS
         ssh.timeout = READ_TIMEOUT_MS
         val verifier = Verifier(ctx, host, port, prompt)
         ssh.addHostKeyVerifier(verifier)
+        // Обмен ключами, который выбрал сервер: sshj отдаёт его проверяющему алгоритмов.
+        val kex = AtomicReference("")
+        ssh.addAlgorithmsVerifier { alg ->
+            kex.set(alg.keyExchangeAlgorithm)
+            true
+        }
         try {
             ssh.connect(host, port)
         } catch (e: Exception) {
@@ -149,15 +170,15 @@ object Ssh {
             if (verifier.declined) {
                 throw SshException(
                     if (prompt.silent()) {
-                        "Ключ сервера не подтверждён: при запуске по расписанию подтвердить его нельзя. " +
-                            "Откройте Rxsync и один раз запустите профиль вручную"
+                        org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err_hostkey_sched)
                     } else {
-                        "Подключение отменено: ключ сервера не подтверждён"
+                        org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err_cancelled)
                     }
                 )
             }
             throw SshException(describe(e, host, port))
         }
+        SshKex.remember(ctx, profile.id, host, port, kex.get())
         try {
             ssh.connection.keepAlive.keepAliveInterval = KEEPALIVE_SEC
         } catch (ignored: Exception) {
@@ -167,16 +188,16 @@ object Ssh {
             if (conn.auth == SshAuth.PASSWORD) {
                 val pass = SshConfig.password(ctx, profile, conn)
                 try {
-                    if (pass.isEmpty()) throw SshException("Не указан пароль SSH")
+                    if (pass.isEmpty()) throw SshException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err_no_pass))
                     ssh.authPassword(user, pass)
                 } finally {
                     KeystoreSecret.wipe(pass)
                 }
             } else {
                 val key: SshKey = SshKeys.get(ctx, conn.keyId)
-                    ?: throw SshException("Ключ SSH не выбран или не найден")
+                    ?: throw SshException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_key_missing))
                 val pem = SshKeys.privatePem(ctx, key)
-                    ?: throw SshException("Не удалось расшифровать ключ SSH")
+                    ?: throw SshException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_key_decrypt))
                 val pass = Secrets.keyPassphrase(ctx, key.id)
                 val kp = try {
                     SshKeys.parse(pem, pass)
@@ -207,37 +228,37 @@ object Ssh {
         var depth = 0
         while (t != null && depth < 6) {
             when (t) {
-                is SocketTimeoutException -> return "Сервер $host:$port не отвечает (таймаут)"
-                is UnknownHostException -> return "Сервер не найден: $host"
-                is ConnectException -> return "Не удалось подключиться к $host:$port (соединение отклонено)"
-                is NoRouteToHostException -> return "Нет доступа к серверу $host:$port"
-                is TimeoutException -> return "Сервер $host:$port не отвечает (таймаут)"
+                is SocketTimeoutException -> return org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err_timeout, host, port)
+                is UnknownHostException -> return org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err_not_found, host)
+                is ConnectException -> return org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err_refused, host, port)
+                is NoRouteToHostException -> return org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err_no_route, host, port)
+                is TimeoutException -> return org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err_timeout, host, port)
             }
             t = t.cause
             depth++
         }
         val msg = (e.message ?: "").trim()
         if (msg.contains("Unable to reach a settlement", ignoreCase = true)) {
-            return "Не удалось договориться о шифровании с сервером: он слишком старый или использует отключённые алгоритмы"
+            return org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err_cipher)
         }
         if (msg.contains("Connection refused", ignoreCase = true)) {
-            return "Не удалось подключиться к $host:$port (соединение отклонено)"
+            return org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err_refused, host, port)
         }
         if (msg.contains("host key", ignoreCase = true) || msg.contains("HostKey", ignoreCase = true)) {
-            return "Ключ сервера не подтверждён"
+            return org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err_hostkey)
         }
-        return if (msg.isEmpty()) "Ошибка подключения к $host:$port" else trimMsg(msg)
+        return if (msg.isEmpty()) org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err_conn, host, port) else trimMsg(msg)
     }
 
     private fun describeAuth(e: Throwable, user: String, host: String): String {
         if (e is UserAuthException) {
-            return "Не удалось войти как $user@$host: неверный логин, ключ или пароль (или вход такой не разрешён)"
+            return org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err_login, user, host)
         }
         val msg = (e.message ?: "").trim()
         if (msg.contains("Auth", ignoreCase = true)) {
-            return "Не удалось войти как $user@$host: неверный логин, ключ или пароль (или вход такой не разрешён)"
+            return org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err_login, user, host)
         }
-        return if (msg.isEmpty()) "Ошибка SSH" else trimMsg(msg)
+        return if (msg.isEmpty()) org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err) else trimMsg(msg)
     }
 
     fun trimMsg(msg: String): String {

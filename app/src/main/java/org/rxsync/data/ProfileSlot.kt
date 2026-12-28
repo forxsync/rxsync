@@ -21,6 +21,8 @@ data class ProfileSlot(
     var ftpPort: Int = 21,
     var ftpsPort: Int = 21,
     var ftpSecure: Boolean = true,
+    /** Режим совместимости FTPS: предлагать только устаревшие TLS 1.1/1.0. */
+    var ftpCompatTls: Boolean = false,
     var access: String = Access.FTPS,
     var sshPort: Int = 22,
     var sshUser: String = "",
@@ -53,6 +55,7 @@ data class ProfileSlot(
         o.put("ftpPort", ftpPort)
         o.put("ftpsPort", ftpsPort)
         o.put("ftpSecure", ftpSecure)
+        o.put("ftpCompatTls", ftpCompatTls)
         o.put("access", access)
         o.put("sshPort", sshPort)
         o.put("sshUser", sshUser)
@@ -86,6 +89,7 @@ data class ProfileSlot(
             ftpPort = p.ftpPort,
             ftpsPort = p.ftpsPort,
             ftpSecure = p.ftpSecure,
+            ftpCompatTls = p.ftpCompatTls,
             access = p.access,
             sshPort = p.sshPort,
             sshUser = p.sshUser,
@@ -119,6 +123,7 @@ data class ProfileSlot(
                 ftpPort = o.optInt("ftpPort", 21),
                 ftpsPort = if (o.has("ftpsPort")) o.optInt("ftpsPort", 21) else o.optInt("ftpPort", 21),
                 ftpSecure = o.optBoolean("ftpSecure", true),
+                ftpCompatTls = o.optBoolean("ftpCompatTls", false),
                 access = o.optString("access", if (o.optBoolean("ftpSecure", true)) Access.FTPS else Access.FTP),
                 sshPort = o.optInt("sshPort", 22),
                 sshUser = o.optString("sshUser", ""),
@@ -158,6 +163,7 @@ data class ProfileSlot(
         p.ftpPort = ftpPort
         p.ftpsPort = ftpsPort
         p.ftpSecure = ftpSecure
+        p.ftpCompatTls = ftpCompatTls
         p.access = access
         p.sshPort = sshPort
         p.sshUser = sshUser

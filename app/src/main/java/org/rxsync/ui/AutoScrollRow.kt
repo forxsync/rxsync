@@ -1,5 +1,6 @@
 package org.rxsync.ui
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.SystemClock
 import android.util.AttributeSet
@@ -112,6 +113,11 @@ class AutoScrollRow @JvmOverloads constructor(
         }
     }
 
+    /** Нажатие на ряд не обрабатывается: он только прокручивается, но метод нужен для доступности. */
+    override fun performClick(): Boolean = super.performClick()
+
+    // Касание здесь — только пауза автопрокрутки; нажатия на карточку обрабатывает её корневой вид.
+    @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_MOVE) {
             touchingUntil = SystemClock.uptimeMillis() + 2500L

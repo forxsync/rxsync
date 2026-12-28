@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
@@ -44,7 +45,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Показывать файлы"
+            android:text="@string/browser_show_files"
             android:textSize="13sp" />
 
         <CheckBox
@@ -52,7 +53,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Не показывать скрытые"
+            android:text="@string/browser_hide_hidden"
             android:textSize="13sp" />
     </LinearLayout>
 
@@ -62,11 +63,18 @@
         android:layout_height="300dp"
         android:layout_marginTop="4dp" />
 
+    <!--
+        Своя панель кнопок: «Переключить», «Отмена», «Выбрать». Кнопки оформлены темой
+        приложения (tag themebg:theme_btn_bg), а не системной панелью диалога, поэтому
+        ButtonStyle и ButtonOrder здесь не применяются: «Отмена» стоит между переключателем
+        и выбором намеренно.
+    -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        tools:ignore="ButtonStyle,ButtonOrder">
 
         <Button
             android:tag="themebg:theme_btn_bg"
@@ -91,7 +99,7 @@
             android:paddingLeft="0dp"
             android:paddingRight="0dp"
             android:singleLine="true"
-            android:text="Отмена"
+            android:text="@string/common_cancel"
             android:textSize="12sp" />
 
         <Button
@@ -103,7 +111,7 @@
             android:paddingLeft="0dp"
             android:paddingRight="0dp"
             android:singleLine="true"
-            android:text="Выбрать"
+            android:text="@string/common_pick"
             android:textSize="12sp" />
     </LinearLayout>
 </LinearLayout>

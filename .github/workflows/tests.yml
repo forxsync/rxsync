@@ -4,57 +4,447 @@ on:
   push:
     branches: [ main ]
   pull_request:
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   unit-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: JDK 11
-        uses: actions/setup-java@v4
+      - name: JDK 17
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
-          java-version: '11'
+          java-version: '17'
 
       - name: Кэш Gradle
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
 
-      # На образе runner'а платформы android-28 и build-tools 30.0.3 нет,
-      # а проект собирается с compileSdk 28.
-      - name: Android SDK 28
+      # На образе runner'а нет платформы android-37.0 и build-tools 36.0.0,
+      # а проект собирается с compileSdk 37 (AGP 9).
+      - name: Android SDK 37
         run: |
-          # sdkmanager требует JDK 17+, а сборка идёт на JDK 11 — берём JDK 17
-          # из образа runner'а и задаём только для этого шага.
-          J17=""
-          for d in /usr/lib/jvm/temurin-17* /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17*/x64; do
-            if [ -x "$d/bin/java" ]; then J17="$d"; break; fi
-          done
-          if [ -z "$J17" ]; then echo "JDK 17 не найден"; ls /usr/lib/jvm; exit 1; fi
-          export JAVA_HOME="$J17"
-          export PATH="$JAVA_HOME/bin:$PATH"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platforms;android-28" "build-tools;30.0.3" | tail -5
+            "platforms;android-37.0" "build-tools;36.0.0" | tail -5
 
       # В репозитории у gradlew права 644 — на Linux так не запустить.
       - name: Права на gradlew
         run: chmod +x gradlew
 
+      # Необязательно: без библиотек FormatInteropTest пропускается (Assume),
+      # а с ними сверяет формат RXSE1/RXSI с tools/rxsync-decrypt.py.
+      - name: Библиотеки Python для FormatInteropTest
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-cryptography python3-argon2 || true
+
+      # Подпись не нужна: keystore.properties в репозитории нет, release-сборка
+      # без ключа не подписывается. Тесты собираются только в debug.
       - name: Юнит-тесты
         run: ./gradlew :app:testDebugUnitTest --no-daemon
 
       - name: Отчёт при падении
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: test-report
           path: app/build/reports/tests/testDebugUnitTest
+
+  lint-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: JDK 17
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK 37
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-37.0" "build-tools;36.0.0" | tail -5
+
+      - name: Права на gradlew
+        run: chmod +x gradlew
+
+      - name: Lint release
+        run: ./gradlew :app:lintRelease --no-daemon
+
+      - name: Отчёт lint
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-release.*
+
+  assemble-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: JDK 17
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK 37
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-37.0" "build-tools;36.0.0" | tail -5
+
+      - name: Права на gradlew
+        run: chmod +x gradlew
+
+      # Release-сборка подписывается эфемерным ключом, созданным в рантайме:
+      # продакшн-ключ в CI не попадает, ключ живёт только до конца job'а.
+      - name: Эфемерный ключ подписи
+        run: |
+          keytool -genkeypair -v -keystore /tmp/ci-release.jks -storepass android \
+            -keypass android -alias ci -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Rxsync CI" >/dev/null
+          printf 'storeFile=/tmp/ci-release.jks\nstorePassword=android\nkeyAlias=ci\nkeyPassword=android\n' \
+            > /tmp/keystore.properties
+          echo "RXSYNC_KEYSTORE_PROPS=/tmp/keystore.properties" >> "$GITHUB_ENV"
+
+      - name: Сборка release
+        run: ./gradlew :app:assembleRelease --no-daemon
+
+      - name: APK в артефакт
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: apk-release
+          path: app/build/outputs/apk/release/*.apk
+
+  versions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      # versionName/versionCode ↔ README×3, руководства×3; guide-*.txt
+      # пересобираются из docs/ и сравниваются с assets побайтово.
+      - name: Сверка версии и руководств
+        run: python3 tools/check_versions.py
+
+      # Ссылки в README×3 и руководствах: относительные пути ведут на существующие
+      # файлы, якоря оглавления — на заголовки руководства.
+      - name: Сверка ссылок в документации
+        run: python3 tools/check_docs.py
+
+      # Нативные библиотеки в jniLibs должны побайтово совпадать с эталоном
+      # (воспроизводимая сборка NDK r23b; с 0.8.138 не менялись).
+      - name: Сверка нативных библиотек
+        run: python3 tools/check_native_sha256.py
+
+      # В текстах кода, документации и tools не должно быть внутренних пометок
+      # (служебных кодов и ссылок на внутренние документы).
+      - name: Внутренние пометки в текстах
+        run: python3 tools/check_texts.py
+
+  # Интероп ML-KEM и sntrup с настоящим OpenSSH 9.9. Гибрид
+  # mlkem768x25519-sha256 требует JDK 21 (javax.crypto.KEM) и сервер OpenSSH
+  # 9.9+ — в образе runner'а OpenSSH старше, поэтому 9.9p1 собирается из
+  # portable-исходников в /tmp/openssh99. Путь к sshd тесты берут из
+  # RXSYNC_SSHD / OPENSSH99_DIR.
+  mlkem-interop:
+    # Тяжёлый job (сборка OpenSSH 9.9 из исходников, ~40 минут): не на каждый PR,
+    # а по кнопке (workflow_dispatch) и на push в main.
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      OPENSSH99_DIR: /tmp/openssh99
+      RXSYNC_SSHD: /tmp/openssh99/sbin/sshd
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: JDK 21
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Кэш Gradle
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Android SDK 37
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-37.0" "build-tools;36.0.0" | tail -5
+
+      - name: Права на gradlew
+        run: chmod +x gradlew
+
+      - name: OpenSSH 9.9p1 из исходников
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential zlib1g-dev libssl-dev
+          curl -fsSL -o /tmp/openssh99.tar.gz \
+            https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-9.9p1.tar.gz
+          tar -xzf /tmp/openssh99.tar.gz -C /tmp
+          cd /tmp/openssh-9.9p1
+          ./configure --prefix=/tmp/openssh99 \
+            --sysconfdir=/tmp/openssh99/etc/ssh \
+            --with-privsep-path=/tmp/openssh99/var/empty \
+            --without-pam --without-selinux > /tmp/openssh-configure.log
+          make -j"$(nproc)" > /tmp/openssh-make.log
+          make install > /tmp/openssh-install.log
+          ls -l /tmp/openssh99/sbin/sshd /tmp/openssh99/bin/ssh-keygen
+          /tmp/openssh99/sbin/sshd -h 2>&1 | head -1 || true
+
+      - name: Интероп ML-KEM и sntrup с OpenSSH 9.9
+        run: |
+          ./gradlew :app:testDebugUnitTest --no-daemon \
+            --tests 'org.rxsync.net.MlkemKexInteropTest' \
+            --tests 'org.rxsync.net.SntrupKexInteropTest'
+
+      # Assume при отсутствии sshd молча пропускает тест — здесь это ошибка.
+      - name: Интероп-тесты действительно выполнены
+        if: success()
+        run: |
+          for f in \
+            app/build/test-results/testDebugUnitTest/TEST-org.rxsync.net.MlkemKexInteropTest.xml \
+            app/build/test-results/testDebugUnitTest/TEST-org.rxsync.net.SntrupKexInteropTest.xml; do
+            [ -f "$f" ] || { echo "НЕТ отчёта: $f"; exit 1; }
+            grep -q 'skipped="0"' "$f" || { echo "тест пропущен: $f"; exit 1; }
+            grep -q 'failures="0"' "$f" || { echo "тест упал: $f"; exit 1; }
+            echo "OK: $f"
+          done
+
+      - name: Отчёт при падении
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: interop-report
+          path: app/build/reports/tests/testDebugUnitTest
+
+  smoke-build:
+    # Эмуляторный smoke — только по кнопке (workflow_dispatch): на hosted-раннере
+    # без KVM он всё равно даёт BLOCKED и висит ~10 минут.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: JDK 17
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK 37
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-37.0" "build-tools;36.0.0" | tail -5
+
+      - name: Права на gradlew
+        run: chmod +x gradlew
+
+      - name: Эфемерный ключ подписи
+        run: |
+          keytool -genkeypair -v -keystore /tmp/ci-release.jks -storepass android \
+            -keypass android -alias ci -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Rxsync CI" >/dev/null
+          printf 'storeFile=/tmp/ci-release.jks\nstorePassword=android\nkeyAlias=ci\nkeyPassword=android\n' \
+            > /tmp/keystore.properties
+          echo "RXSYNC_KEYSTORE_PROPS=/tmp/keystore.properties" >> "$GITHUB_ENV"
+
+      - name: Сборка release
+        run: ./gradlew :app:assembleRelease --no-daemon
+
+      - name: APK в артефакт
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: apk-smoke
+          path: app/build/outputs/apk/release/*.apk
+
+  smoke:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    needs: smoke-build
+    strategy:
+      fail-fast: false
+      matrix:
+        # Android 12 (API 31) и 16 (API 36): крайние из поддерживаемых эмулятором
+        # платформ. API 26 (Android 8, minSdk) в CI недоступен — в x86_64-образе
+        # нет ARM-трансляции, а APK содержит только arm64-v8a.
+        api-level: [31, 36]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: APK из сборки
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: apk-smoke
+
+      - name: Проверка KVM
+        id: kvm
+        run: |
+          # На hosted-раннере /dev/kvm может существовать, но быть недоступным
+          # для записи — тогда QEMU отключает ускорение, а программная эмуляция
+          # (TCG) запрещена. Проверяем именно запись.
+          if [ -w /dev/kvm ]; then
+            echo "kvm=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "kvm=no" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Эмулятор BLOCKED (нет доступного KVM)
+        if: steps.kvm.outputs.kvm == 'no'
+        run: echo "KVM недоступен на runner'е (нет /dev/kvm или нет прав на запись) — эмулятор невозможен (BLOCKED)" | tee smoke-blocked.txt
+
+      - name: Smoke API ${{ matrix.api-level }}
+        if: steps.kvm.outputs.kvm == 'yes'
+        uses: reactivecircus/android-emulator-runner@9b78b339fcface67c267bcf3f3af3fd5430c6401 # v2.33.0
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          script: |
+            A=${{ matrix.api-level }}
+            APK=$(ls *.apk | head -1)
+            mkdir -p out
+            fatal=0
+            res() { echo "$1: $2" | tee -a out/results.txt; }
+
+            # S1: установка и запуск главного экрана
+            adb install -r "$APK" >/dev/null || { res S1 FAIL install; exit 1; }
+            adb shell am start -n org.rxsync.app/org.rxsync.ui.MainActivity
+            sleep 15
+            adb logcat -d > out/logcat-s1.txt
+            if grep -qE 'FATAL EXCEPTION|ClassNotFoundException|NoSuchMethodError|ProviderException' out/logcat-s1.txt; then
+              res S1 FAIL
+              grep -m3 -E 'FATAL EXCEPTION|ClassNotFoundException|NoSuchMethodError|ProviderException' out/logcat-s1.txt
+              fatal=1
+            else
+              res S1 PASS
+            fi
+            adb shell pidof org.rxsync.app >/dev/null && res S1PID PASS || { res S1PID FAIL "нет процесса"; fatal=1; }
+
+            # S2: экраны настроек, о программе, восстановления, журнала, редактора, руководства
+            for act in org.rxsync.ui.SettingsActivity org.rxsync.ui.AboutActivity \
+                       org.rxsync.ui.RestoreActivity org.rxsync.ui.LogActivity \
+                       org.rxsync.ui.EditProfileActivity; do
+              adb shell am start -n org.rxsync.app/$act >/dev/null 2>&1 || true
+              sleep 6
+            done
+            adb shell am start -n org.rxsync.app/org.rxsync.ui.TextPageActivity \
+              --es asset guide-ru.txt --es title Guide >/dev/null 2>&1 || true
+            sleep 8
+            adb logcat -d > out/logcat-s2.txt
+            if grep -qE 'FATAL EXCEPTION' out/logcat-s2.txt; then
+              res S2 FAIL
+              grep -m3 'FATAL EXCEPTION' out/logcat-s2.txt
+              fatal=1
+            else
+              res S2 PASS
+            fi
+
+            # S3: будильник после принудительной остановки — процесс поднимается без Activity.
+            # Приёмник расписания не экспортирован (exported=false), поэтому широковещательный
+            # вызов отправляем под root: adb root перезапускает adbd с uid 0.
+            adb root >/dev/null 2>&1 || true
+            sleep 5
+            adb shell am force-stop org.rxsync.app
+            sleep 3
+            adb logcat -c
+            adb shell am broadcast --include-stopped-packages \
+              -n org.rxsync.app/org.rxsync.sync.ScheduleReceiver \
+              -a org.rxsync.app.SCHEDULE_ALARM >/dev/null 2>&1 || true
+            sleep 12
+            adb logcat -d > out/logcat-s3.txt
+            P=$(adb shell pidof org.rxsync.app)
+            if [ -n "$P" ]; then res S3 PASS "pid=$P"; else res S3 FAIL "процесс не поднялся"; fatal=1; fi
+
+            # diag.log появляется только после предупреждений (Diag.warn) — его отсутствие не ошибка
+            if adb shell test -f /data/data/org.rxsync.app/files/diag.log 2>/dev/null; then
+              adb pull /data/data/org.rxsync.app/files/diag.log out/diag.log >/dev/null 2>&1
+              res S3DIAG PASS "$(wc -l < out/diag.log) строк"
+            else
+              res S3DIAG PASS "diag.log нет — предупреждений не было"
+            fi
+
+            # S4: язык — выбор «Русский» в настройках приложения (файл rxsync_lang.xml, ключ lang)
+            adb shell am start -n org.rxsync.app/org.rxsync.ui.SettingsActivity >/dev/null 2>&1 || true
+            sleep 5
+            adb shell am force-stop org.rxsync.app
+            UIDX=$(adb shell dumpsys package org.rxsync.app | grep -o 'userId=[0-9]*' | head -1 | cut -d= -f2)
+            printf '%s\n' \
+              '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>' \
+              '<map>' \
+              '    <string name="lang">ru</string>' \
+              '</map>' > out/rxsync_lang.xml
+            adb push out/rxsync_lang.xml /data/local/tmp/rxsync_lang.xml >/dev/null
+            adb shell "mkdir -p /data/data/org.rxsync.app/shared_prefs"
+            adb shell "cp /data/local/tmp/rxsync_lang.xml /data/data/org.rxsync.app/shared_prefs/rxsync_lang.xml"
+            adb shell "chown $UIDX:$UIDX /data/data/org.rxsync.app/shared_prefs/rxsync_lang.xml"
+            adb shell "chmod 660 /data/data/org.rxsync.app/shared_prefs/rxsync_lang.xml"
+            adb shell am start -n org.rxsync.app/org.rxsync.ui.MainActivity
+            sleep 10
+            adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+            adb pull /sdcard/ui.xml out/ui-ru.xml >/dev/null 2>&1 || true
+            # На главном экране «Настройки» нет (это пункт меню ⋮); признак русского языка —
+            # подпись кнопки добавления профиля.
+            if grep -q 'Добавить профиль' out/ui-ru.xml; then res S4 PASS; else res S4 FAIL "нет русских строк"; fatal=1; fi
+
+            # S5: скриншоты + проверка, что разметка не пуста
+            adb shell screencap -p /sdcard/main.png
+            adb pull /sdcard/main.png out/main-api$A.png >/dev/null
+            adb shell am start -n org.rxsync.app/org.rxsync.ui.SettingsActivity >/dev/null 2>&1 || true
+            sleep 6
+            adb shell screencap -p /sdcard/settings.png
+            adb pull /sdcard/settings.png out/settings-api$A.png >/dev/null
+            adb shell uiautomator dump /sdcard/ui2.xml >/dev/null 2>&1 || true
+            adb pull /sdcard/ui2.xml out/ui-settings.xml >/dev/null 2>&1 || true
+            N=$(grep -c '<node' out/ui-settings.xml || true)
+            if [ "${N:-0}" -gt 3 ]; then res S5 PASS "узлов UI: $N"; else res S5 FAIL "разметка пуста"; fatal=1; fi
+
+            # S6: dumpsys
+            adb shell dumpsys activity services org.rxsync.app > out/services.txt || true
+            adb shell dumpsys alarm | grep -i rxsync > out/alarm.txt || true
+            res S6 PASS "alarm строк: $(wc -l < out/alarm.txt)"
+
+            cat out/results.txt
+            exit $fatal
+
+      - name: Артефакты smoke
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: smoke-api${{ matrix.api-level }}
+          path: |
+            out/
+            smoke-blocked.txt
+          if-no-files-found: warn

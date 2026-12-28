@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="fmt_files">
+        <item quantity="one">%d file</item>
+        <item quantity="other">%d files</item>
+    </plurals>
+    <plurals name="fmt_transferred">
+        <item quantity="one">Transferred %d file</item>
+        <item quantity="other">Transferred %d files</item>
+    </plurals>
+    <plurals name="fmt_encrypted">
+        <item quantity="one">Encrypted %d file</item>
+        <item quantity="other">Encrypted %d files</item>
+    </plurals>
+    <plurals name="fmt_deleted_files">
+        <item quantity="one">Deleted %d file</item>
+        <item quantity="other">Deleted %d files</item>
+    </plurals>
+    <plurals name="enc_log_gone_kept">
+        <item quantity="one">Source %1$s: the %2$d file deleted by us earlier stays in the archive.</item>
+        <item quantity="other">Source %1$s: the %2$d files deleted by us earlier stay in the archive.</item>
+    </plurals>
+    <plurals name="enc_log_gone_user">
+        <item quantity="one">Source %1$s: the %2$d file deleted on the source server is gone — removed from the archive.</item>
+        <item quantity="other">Source %1$s: the %2$d files deleted on the source server are gone — removed from the archive.</item>
+    </plurals>
+    <plurals name="enc_log_index_got">
+        <item quantity="one">Index received from the destination: %1$d file.</item>
+        <item quantity="other">Index received from the destination: %1$d files.</item>
+    </plurals>
+    <plurals name="enc_log_no_objects">
+        <item quantity="one">The archive has no objects for %1$d file — no entries will be written.</item>
+        <item quantity="other">The archive has no objects for %1$d files — no entries will be written.</item>
+    </plurals>
+    <plurals name="enc_log_plan">
+        <item quantity="one">Source %1$s: %2$d file, %3$d changed.</item>
+        <item quantity="other">Source %1$s: %2$d files, %3$d changed.</item>
+    </plurals>
+</resources>

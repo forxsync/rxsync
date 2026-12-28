@@ -1,6 +1,5 @@
 package org.rxsync.ui
 
-import android.app.AlertDialog
 import android.content.Context
 import android.util.TypedValue
 import android.view.Gravity
@@ -18,8 +17,24 @@ import org.rxsync.app.R
  */
 object InfoTipUi {
 
-    /** Пояснение к настройке: [viewId] — подпись или само поле, у которого ставится значок. */
-    data class Tip(val viewId: Int, val title: String, val text: String)
+    /**
+     * Пояснение к настройке: [viewId] — подпись или само поле, у которого ставится значок;
+     * заголовок и текст — строковые ресурсы (перевод дают ресурсы Android).
+     */
+    data class Tip(val viewId: Int, val title: Int, val text: Int)
+
+    /** Метка строки-обёртки «поле + значок»: по ней [setVisible] находит обёртку. */
+    private val ROW_TAG = Any()
+
+    /**
+     * Показывает или скрывает поле вместе со значком «i»: значок живёт в строке-обёртке,
+     * поэтому при скрытии одного только поля обёртка осталась бы висеть пустой с кружком.
+     */
+    fun setVisible(view: View, visible: Boolean) {
+        view.visibility = if (visible) View.VISIBLE else View.GONE
+        val parent = view.parent as? View
+        if (parent != null && parent.tag === ROW_TAG) parent.visibility = view.visibility
+    }
 
     fun attach(activity: AppCompatActivity, tips: List<Tip>) {
         val density = activity.resources.displayMetrics.density
@@ -36,6 +51,7 @@ object InfoTipUi {
             val lp = view.layoutParams as? LinearLayout.LayoutParams ?: continue
 
             val row = LinearLayout(activity)
+            row.tag = ROW_TAG
             row.orientation = LinearLayout.HORIZONTAL
             row.gravity = Gravity.CENTER_VERTICAL
             val rowLp = LinearLayout.LayoutParams(lp.width, LinearLayout.LayoutParams.WRAP_CONTENT, lp.weight)
@@ -61,8 +77,9 @@ object InfoTipUi {
             icon.background = makeRipple(rippleColor)
             icon.isFocusable = false
             icon.isFocusableInTouchMode = false
-            icon.contentDescription = Tr.t("Пояснение: ") + Tr.t(tip.title)
-            icon.setOnClickListener { show(activity, tip.title, tip.text) }
+            val title = activity.getString(tip.title)
+            icon.contentDescription = activity.getString(R.string.tip_explanation, title)
+            icon.setOnClickListener { show(activity, title, activity.getString(tip.text)) }
             row.addView(icon)
 
             parent.addView(row, index)
@@ -71,9 +88,10 @@ object InfoTipUi {
 
     /**
      * Значок «i» для настройки, которая собрана в коде, а не в разметке
-     * (блок «Внешний вид» на экране настроек). Размер — 26 dp вместе с полем нажатия.
+     * (блок «Внешний вид» на экране настроек). Заголовок и текст — строковые ресурсы.
+     * Размер — 26 dp вместе с полем нажатия.
      */
-    fun makeIcon(activity: AppCompatActivity, title: String, text: String): ImageView {
+    fun makeIcon(activity: AppCompatActivity, title: Int, text: Int): ImageView {
         val density = activity.resources.displayMetrics.density
         val iconSize = (26 * density).toInt()
         val iconPad = (6 * density).toInt()
@@ -89,19 +107,18 @@ object InfoTipUi {
         icon.background = makeRipple(rippleColor)
         icon.isFocusable = false
         icon.isFocusableInTouchMode = false
-        icon.contentDescription = Tr.t("Пояснение: ") + Tr.t(title)
-        icon.setOnClickListener { show(activity, title, text) }
+        val titleText = activity.getString(title)
+        icon.contentDescription = activity.getString(R.string.tip_explanation, titleText)
+        icon.setOnClickListener { show(activity, titleText, activity.getString(text)) }
         return icon
     }
 
     /** Окно с пояснением: текст можно выделить, отдельной кнопки копирования нет. */
-    fun show(activity: AppCompatActivity, rawTitle: String, rawText: String) {
-        val title = Tr.t(rawTitle)
-        val text = Tr.t(rawText)
+    fun show(activity: AppCompatActivity, title: String, text: String) {
         val density = activity.resources.displayMetrics.density
         val tv = TextView(activity)
         tv.text = text
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         tv.setTextIsSelectable(true)
         tv.setLineSpacing(0f, 1.15f)
         tv.setTextColor(resolveColor(activity, android.R.attr.textColorPrimary))
@@ -113,7 +130,7 @@ object InfoTipUi {
         ThemedDialog.Builder(activity)
             .setTitle(title)
             .setView(box)
-            .setPositiveButton(Tr.t("Закрыть"), null)
+            .setPositiveButton(R.string.common_close, null)
             .show()
     }
 

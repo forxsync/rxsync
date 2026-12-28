@@ -2,6 +2,10 @@
 .gradle/
 build/
 app/build/
+.kotlin/
+
+# Дамп памяти JVM (создаётся при нехватке памяти во время сборки)
+*.hprof
 
 # Локальные настройки машины
 local.properties
@@ -11,6 +15,10 @@ local.properties
 *.keystore
 keystore.properties
 *.pass
+
+# Кэш Python (служебные файлы скриптов)
+__pycache__/
+*.pyc
 
 # Файлы Android Studio
 .idea/

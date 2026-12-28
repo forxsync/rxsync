@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="fmt_files">
+        <item quantity="one">%d файл</item>
+        <item quantity="few">%d файла</item>
+        <item quantity="many">%d файлов</item>
+        <item quantity="other">%d файлов</item>
+    </plurals>
+    <plurals name="fmt_transferred">
+        <item quantity="one">Передан %d файл</item>
+        <item quantity="few">Передано %d файла</item>
+        <item quantity="many">Передано %d файлов</item>
+        <item quantity="other">Передано %d файлов</item>
+    </plurals>
+    <plurals name="fmt_encrypted">
+        <item quantity="one">Зашифрован %d файл</item>
+        <item quantity="few">Зашифровано %d файла</item>
+        <item quantity="many">Зашифровано %d файлов</item>
+        <item quantity="other">Зашифровано %d файлов</item>
+    </plurals>
+    <plurals name="fmt_deleted_files">
+        <item quantity="one">Удалён %d файл</item>
+        <item quantity="few">Удалено %d файла</item>
+        <item quantity="many">Удалено %d файлов</item>
+        <item quantity="other">Удалено %d файлов</item>
+    </plurals>
+    <plurals name="enc_log_gone_kept">
+        <item quantity="one">Источник %1$s: %2$d файл, удалённый нами ранее, остаётся в архиве.</item>
+        <item quantity="few">Источник %1$s: %2$d файла, удалённых нами ранее, остаются в архиве.</item>
+        <item quantity="many">Источник %1$s: %2$d файлов, удалённых нами ранее, остаются в архиве.</item>
+        <item quantity="other">Источник %1$s: %2$d файлов, удалённых нами ранее, остаются в архиве.</item>
+    </plurals>
+    <plurals name="enc_log_gone_user">
+        <item quantity="one">Источник %1$s: %2$d файл, удалённый на сервере-источнике, больше не существует — убирается из архива.</item>
+        <item quantity="few">Источник %1$s: %2$d файла, удалённых на сервере-источнике, больше не существуют — убираются из архива.</item>
+        <item quantity="many">Источник %1$s: %2$d файлов, удалённых на сервере-источнике, больше не существуют — убираются из архива.</item>
+        <item quantity="other">Источник %1$s: %2$d файлов, удалённых на сервере-источнике, больше не существуют — убираются из архива.</item>
+    </plurals>
+    <plurals name="enc_log_index_got">
+        <item quantity="one">Индекс с назначения получен: %1$d файл.</item>
+        <item quantity="few">Индекс с назначения получен: %1$d файла.</item>
+        <item quantity="many">Индекс с назначения получен: %1$d файлов.</item>
+        <item quantity="other">Индекс с назначения получен: %1$d файлов.</item>
+    </plurals>
+    <plurals name="enc_log_no_objects">
+        <item quantity="one">В архиве нет объектов для %1$d файла — записей не будет.</item>
+        <item quantity="few">В архиве нет объектов для %1$d файлов — записей не будет.</item>
+        <item quantity="many">В архиве нет объектов для %1$d файлов — записей не будет.</item>
+        <item quantity="other">В архиве нет объектов для %1$d файлов — записей не будет.</item>
+    </plurals>
+    <plurals name="enc_log_plan">
+        <item quantity="one">Источник %1$s: %2$d файл, изменилось %3$d.</item>
+        <item quantity="few">Источник %1$s: %2$d файла, изменилось %3$d.</item>
+        <item quantity="many">Источник %1$s: %2$d файлов, изменилось %3$d.</item>
+        <item quantity="other">Источник %1$s: %2$d файлов, изменилось %3$d.</item>
+    </plurals>
+</resources>

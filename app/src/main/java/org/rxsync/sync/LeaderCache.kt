@@ -9,6 +9,7 @@ import org.rxsync.data.Diag
 import org.rxsync.data.Direction
 import org.rxsync.data.Links
 import org.rxsync.data.Profile
+import androidx.core.content.edit
 
 /**
  * Кэш списка файлов ведущего профиля для случая, когда связанный профиль шифрует данные
@@ -45,7 +46,7 @@ object LeaderCache {
 
     private fun saveSignature(context: Context, profileId: String, sig: String) {
         try {
-            sigPrefs(context).edit().putString("sig_$profileId", sig).apply()
+            sigPrefs(context).edit { putString("sig_$profileId", sig) }
         } catch (e: Exception) {
             Diag.warn("LeaderCache", e)
         }
@@ -156,7 +157,7 @@ object LeaderCache {
             val f = file(context, profileId)
             f.delete()
             File(f.parentFile, f.name + ".part").delete()
-            sigPrefs(context).edit().remove("sig_$profileId").apply()
+            sigPrefs(context).edit { remove("sig_$profileId") }
         } catch (e: Exception) {
             Diag.warn("LeaderCache", e)
         }

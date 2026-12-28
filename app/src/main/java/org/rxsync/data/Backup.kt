@@ -22,7 +22,8 @@ object Backup {
     const val VERSION = 2
     const val EXT_ENCRYPTED = "rxsb"
     const val EXT_PLAIN = "json"
-    const val NOT_BACKUP = "Файл не является резервной копией Rxsync или повреждён"
+    /** Текст ошибки: не резервная копия или файл повреждён (строка ресурсов на языке приложения). */
+    val NOT_BACKUP: String get() = org.rxsync.ui.Str.get(org.rxsync.app.R.string.backup_not_backup)
 
     private val RUNTIME_KEYS = arrayOf(
         "lastStatus", "lastRun", "lastOk", "lastStopped", "lastOkRun",
@@ -43,19 +44,25 @@ object Backup {
         val wifiSsids: String = ""
     )
 
-    /** Профиль из копии вместе с паролями (пустая строка — пароля нет). */
-    data class Imported(
+    /**
+     * Профиль из копии вместе с паролями. Пароли и ключ данных — массивы, а не строки:
+     * после применения или отказа от импорта их затирает [Data.wipeSecrets]. Пустой
+     * массив — пароля нет. Обычный класс, а не data: сравнивать массивы по ссылке
+     * бессмысленно.
+     */
+    class Imported(
         val profile: Profile,
-        val rsyncPassword: String,
-        val ftpPassword: String,
-        val sshPassword: String,
-        val rsyncSshPassword: String,
-        val encPassword: String = "",
-        val encKey: String = ""
+        val rsyncPassword: CharArray,
+        val ftpPassword: CharArray,
+        val sshPassword: CharArray,
+        val rsyncSshPassword: CharArray,
+        val encPassword: CharArray,
+        /** Ключ данных шифрованного архива в Base64 (как в JSON) или пустой массив. */
+        val encKey: CharArray
     )
 
     /** Ключ SSH из копии: приватный материал в открытом виде (только внутри зашифрованного файла). */
-    data class ImportedKey(
+    class ImportedKey(
         val id: String,
         val name: String,
         val type: String,
@@ -63,7 +70,7 @@ object Backup {
         val fingerprint: String,
         val createdAt: Long,
         val privatePem: String,
-        val passphrase: String
+        val passphrase: CharArray
     )
 
     data class Data(
@@ -80,6 +87,22 @@ object Backup {
                     it.encPassword.isNotEmpty() || it.encKey.isNotEmpty()
             } ||
                 sshKeys.any { it.passphrase.isNotEmpty() }
+
+        /**
+         * Затирает пароли, парольные фразы и ключи копии в памяти. Вызывается, когда копия
+         * больше не нужна: после применения ([Backup.apply]) или при отказе от импорта.
+         */
+        fun wipeSecrets() {
+            for (p in profiles) {
+                KeystoreSecret.wipe(p.rsyncPassword)
+                KeystoreSecret.wipe(p.ftpPassword)
+                KeystoreSecret.wipe(p.sshPassword)
+                KeystoreSecret.wipe(p.rsyncSshPassword)
+                KeystoreSecret.wipe(p.encPassword)
+                KeystoreSecret.wipe(p.encKey)
+            }
+            for (k in sshKeys) KeystoreSecret.wipe(k.passphrase)
+        }
     }
 
     /** Собирает JSON резервной копии текущих настроек и профилей. */
@@ -190,7 +213,7 @@ object Backup {
         val version = root.optInt("version", -1)
         if (version > VERSION) {
             throw BackupFormatException(
-                "Файл создан более новой версией Rxsync (версия $version). Обновите приложение."
+                org.rxsync.ui.Str.get(org.rxsync.app.R.string.backup_newer, version)
             )
         }
         if (version < 1) throw BackupFormatException(NOT_BACKUP)
@@ -233,7 +256,7 @@ object Backup {
                     sshPassword = optSecret(o, "sshPassword"),
                     rsyncSshPassword = optSecret(o, "rsyncSshPassword"),
                     encPassword = optSecret(o, "encPassword"),
-                    encKey = o.optString("encKey", "")
+                    encKey = optSecret(o, "encKey")
                 )
             )
         }
@@ -267,7 +290,7 @@ object Backup {
                 keys.add(
                     ImportedKey(
                         id = o.optString("id", ""),
-                        name = o.optString("name", "Ключ"),
+                        name = o.optString("name", org.rxsync.ui.Str.get(org.rxsync.app.R.string.key_default_name)),
                         type = o.optString("type", ""),
                         publicKey = o.optString("publicKey", ""),
                         fingerprint = o.optString("fingerprint", ""),
@@ -282,8 +305,17 @@ object Backup {
         return Data(settings, list, hosts, keys)
     }
 
-    private fun optSecret(o: JSONObject, key: String): String =
-        if (o.has(key) && !o.isNull(key)) o.optString(key, "") else ""
+    /**
+     * Достаёт секрет из объекта JSON и удаляет его оттуда. org.json отдаёт только String,
+     * поэтому строка живёт до сборки мусора; дальше секрет хранится в CharArray, который
+     * можно затереть ([Data.wipeSecrets]).
+     */
+    private fun optSecret(o: JSONObject, key: String): CharArray {
+        if (!o.has(key) || o.isNull(key)) return CharArray(0)
+        val s = o.optString(key, "")
+        o.remove(key)
+        return s.toCharArray()
+    }
 
     /** Итог импорта: сколько профилей импортировано и у каких не удалось сохранить пароль. */
     data class ApplyResult(val profiles: Int, val passwordFailed: List<String>)
@@ -295,8 +327,17 @@ object Backup {
      * При добавлении совпадающий по id или имени профиль становится копией:
      * новый id, имя с «Дубль» (или «Дубль 2», …), сразу деактивирован.
      * Связи «ведущий → связанный» из копии переводятся на новые id.
+     * Пароли копии затираются в памяти после применения — и при успехе, и при ошибке.
      */
     fun apply(store: BackupStore, data: Data, replaceProfiles: Boolean, replaceSettings: Boolean): ApplyResult {
+        try {
+            return applyInner(store, data, replaceProfiles, replaceSettings)
+        } finally {
+            data.wipeSecrets()
+        }
+    }
+
+    private fun applyInner(store: BackupStore, data: Data, replaceProfiles: Boolean, replaceSettings: Boolean): ApplyResult {
         if (replaceSettings) store.saveSettings(data.settings)
 
         // Ключи SSH: добавляем в локальное хранилище (с перешифровкой под этот Android Keystore).
@@ -304,18 +345,13 @@ object Backup {
         val keyMap = HashMap<String, String>()
         for (k in data.sshKeys) {
             try {
-                val pass = if (k.passphrase.isEmpty()) null else k.passphrase.toCharArray()
-                val kp = SshKeys.parse(k.privatePem, pass)
-                if (pass != null) KeystoreSecret.wipe(pass)
+                val hasPass = k.passphrase.isNotEmpty()
+                val kp = SshKeys.parse(k.privatePem, if (hasPass) k.passphrase else null)
                 val fp = SshKeys.fingerprint(kp.public)
                 val existing = store.findSshKey(fp)
                 if (existing != null) {
                     if (k.id.isNotEmpty()) keyMap[k.id] = existing.id
-                    if (k.passphrase.isNotEmpty()) {
-                        val c = k.passphrase.toCharArray()
-                        store.setKeyPassphrase(existing.id, c)
-                        KeystoreSecret.wipe(c)
-                    }
+                    if (hasPass) store.setKeyPassphrase(existing.id, k.passphrase)
                     continue
                 }
                 var newId = k.id
@@ -324,15 +360,11 @@ object Backup {
                 }
                 if (k.id.isNotEmpty()) keyMap[k.id] = newId
                 val sealed = store.sealPrivateKey(k.privatePem, newId)
-                if (k.passphrase.isNotEmpty()) {
-                    val c = k.passphrase.toCharArray()
-                    store.setKeyPassphrase(newId, c)
-                    KeystoreSecret.wipe(c)
-                }
+                if (hasPass) store.setKeyPassphrase(newId, k.passphrase)
                 store.saveSshKey(
                     SshKey(
                         id = newId,
-                        name = k.name.ifBlank { "Ключ" },
+                        name = k.name.ifBlank { org.rxsync.ui.Str.get(org.rxsync.app.R.string.key_default_name) },
                         type = k.type.ifEmpty { SshKeys.publicLine(kp.public).substringBefore(' ') },
                         publicKey = k.publicKey.ifEmpty { SshKeys.publicLine(kp.public) },
                         fingerprint = fp,
@@ -342,6 +374,8 @@ object Backup {
                 )
             } catch (e: Exception) {
                 // Повреждённый ключ пропускаем: профиль покажет «ключ не найден».
+            } finally {
+                KeystoreSecret.wipe(k.passphrase)
             }
         }
 
@@ -376,7 +410,7 @@ object Backup {
                 try {
                     applyPasswords(store, p.id, data.profiles[i])
                 } catch (e: Exception) {
-                    passFailed.add(p.name.ifBlank { "Профиль" })
+                    passFailed.add(p.name.ifBlank { org.rxsync.ui.Str.get(org.rxsync.app.R.string.main_profile_base) })
                 }
             }
             // Старые пароли и рабочие файлы убираем только после того, как новые сохранены.
@@ -404,7 +438,7 @@ object Backup {
                 val nid = store.newProfileId()
                 p = p.copy(
                     id = nid,
-                    name = uniqueName(p.name.ifBlank { "Профиль" }, usedNames),
+                    name = uniqueName(p.name.ifBlank { org.rxsync.ui.Str.get(org.rxsync.app.R.string.main_profile_base) }, usedNames),
                     active = false
                 )
             }
@@ -418,7 +452,7 @@ object Backup {
             try {
                 applyPasswords(store, p.id, data.profiles[i])
             } catch (e: Exception) {
-                passFailed.add(p.name.ifBlank { "Профиль" })
+                passFailed.add(p.name.ifBlank { org.rxsync.ui.Str.get(org.rxsync.app.R.string.main_profile_base) })
             }
         }
         store.addProfiles(linked)
@@ -428,7 +462,7 @@ object Backup {
 
     /** Имя для копии: «X Дубль», «X Дубль 2», … — первое свободное. */
     private fun uniqueName(base: String, used: Set<String>): String {
-        val dup = org.rxsync.ui.Tr.t("Дубль")
+        val dup = org.rxsync.ui.Str.get(org.rxsync.app.R.string.backup_dup)
         var name = "$base $dup"
         var n = 2
         while (used.contains(name)) {
@@ -492,28 +526,27 @@ object Backup {
         // Пароль шифрования архива короче 8 знаков не сохраняем; ключ данных без
         // действительного пароля тоже не сохраняем — иначе профиль «шифрует» без пароля
         // и каждый запуск падает с «Не задан пароль шифрования».
-        val encPassOk = item.encPassword.length >= 8
+        val encPassOk = item.encPassword.size >= 8
         if (encPassOk) {
             setSecret(store, profileId, item.encPassword, BackupStore.Secret.ENC)
         }
         if (encPassOk && item.encKey.isNotEmpty()) {
+            // Ключ в Base64 — переводим в байты без промежуточной строки.
+            val raw = ByteArray(item.encKey.size) { item.encKey[it].code.toByte() }
             try {
-                val key = java.util.Base64.getDecoder().decode(item.encKey)
+                val key = java.util.Base64.getDecoder().decode(raw)
                 if (key.size == 32) store.setEncKey(profileId, key)
                 org.rxsync.crypto.TransitCrypto.wipe(key)
             } catch (e: Exception) {
                 Diag.warn("Backup", e)
+            } finally {
+                org.rxsync.crypto.TransitCrypto.wipe(raw)
             }
         }
     }
 
-    private fun setSecret(store: BackupStore, profileId: String, value: String, kind: BackupStore.Secret) {
+    private fun setSecret(store: BackupStore, profileId: String, value: CharArray, kind: BackupStore.Secret) {
         if (value.isEmpty()) return
-        val chars = value.toCharArray()
-        try {
-            store.setSecret(profileId, kind, chars)
-        } finally {
-            KeystoreSecret.wipe(chars)
-        }
+        store.setSecret(profileId, kind, value)
     }
 }

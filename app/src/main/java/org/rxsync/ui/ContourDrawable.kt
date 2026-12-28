@@ -17,7 +17,7 @@ import kotlin.math.min
  *
  * Всё рисуется внутри границ вида: система обрезает фон по границам вида, поэтому
  * основная фигура ужимается на [padLeft]/[padTop]/[padRight]/[padBottom], а выступ
- * занимает освободившееся место. Вид получает те же отступы (см. AppTheme.applyContour),
+ * занимает освободившееся место. Вид получает те же отступы (см. ThemePaint.applyContour),
  * так что содержимое остаётся на месте относительно основной фигуры.
  */
 class ContourDrawable(
@@ -42,7 +42,7 @@ class ContourDrawable(
     private val main = Path()
     private val back = Path()
 
-    val base: Drawable
+    val base: Drawable?
         get() = drawable
 
     override fun draw(canvas: Canvas) {
