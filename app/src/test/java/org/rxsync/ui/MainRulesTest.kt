@@ -125,6 +125,8 @@ class MainRulesTest {
     fun pickTitle_by_side_and_access() {
         assertEquals(PickTitle.DEVICE, MainRules.pickTitle(true, Direction.TO_SERVER, Access.SFTP, true))
         assertEquals(PickTitle.DEVICE, MainRules.pickTitle(false, Direction.LOCAL, Access.FTP, false))
+        assertEquals(PickTitle.RSYNC, MainRules.pickTitle(false, Direction.TO_SERVER, Access.RSYNC, true))
+        assertEquals(PickTitle.DEVICE, MainRules.pickTitle(true, Direction.TO_SERVER, Access.RSYNC, true))
         assertEquals(PickTitle.SFTP, MainRules.pickTitle(false, Direction.TO_SERVER, Access.SFTP, true))
         assertEquals(PickTitle.FTPS, MainRules.pickTitle(false, Direction.TO_SERVER, Access.FTPS, true))
         assertEquals(PickTitle.FTP, MainRules.pickTitle(false, Direction.TO_SERVER, Access.FTP, false))

@@ -15,6 +15,9 @@ object Access {
     const val FTP = "ftp"
     const val FTPS = "ftps"
     const val SFTP = "sftp"
+
+    /** Обзор по rsync-демону: сверху модули, внутри модуля — папки и файлы. */
+    const val RSYNC = "rsync"
 }
 
 /** Как входить в rsync-демон: по логину с паролем или анонимно (модуль без auth users). */
@@ -63,7 +66,7 @@ data class Profile(
     var ftpSecure: Boolean = true,
     /** Режим совместимости FTPS: предлагать только устаревшие TLS 1.1/1.0 (старые серверы). */
     var ftpCompatTls: Boolean = false,
-    /** Тип доступа для обзора папок: ftp / ftps / sftp. Старые профили — по ftpSecure. */
+    /** Тип доступа для обзора папок: ftp / ftps / sftp / rsync. Старые профили — по ftpSecure. */
     var access: String = Access.FTPS,
     /** Порт SSH (SFTP-обзор; позже — rsync через SSH). */
     var sshPort: Int = 22,
@@ -144,70 +147,6 @@ data class Profile(
     /** Настройки других направлений и сетей этого профиля (ключ — см. [slotKey]). */
     var slots: Map<String, ProfileSlot> = emptyMap()
 ) {
-    fun toJson(): JSONObject {
-        val o = JSONObject()
-        o.put("id", id)
-        o.put("name", name)
-        o.put("direction", direction)
-        o.put("network", network)
-        o.put("host", host)
-        o.put("port", port)
-        o.put("rsyncUser", rsyncUser)
-        o.put("rsyncAuth", rsyncAuth)
-        o.put("protocol", protocol)
-        o.put("ftpUser", ftpUser)
-        o.put("ftpPort", ftpPort)
-        o.put("ftpsPort", ftpsPort)
-        o.put("ftpSecure", access == Access.FTPS)
-        o.put("ftpCompatTls", ftpCompatTls)
-        o.put("access", access)
-        o.put("sshPort", sshPort)
-        o.put("sshUser", sshUser)
-        o.put("sshAuth", sshAuth)
-        o.put("sshKeyId", sshKeyId)
-        o.put("sshRsyncPath", sshRsyncPath)
-        o.put("sshRoot", sshRoot)
-        o.put("rsyncSshUseBrowseLogin", rsyncSshUseBrowseLogin)
-        o.put("rsyncSshUseBrowseAuth", rsyncSshUseBrowseAuth)
-        // Совместимость с 0.8.1: старый общий флаг = оба новых включены.
-        o.put("sshRsyncSame", rsyncSshUseBrowseLogin && rsyncSshUseBrowseAuth)
-        o.put("rsyncSshPort", rsyncSshPort)
-        o.put("rsyncSshUser", rsyncSshUser)
-        o.put("rsyncSshAuth", rsyncSshAuth)
-        o.put("rsyncSshKeyId", rsyncSshKeyId)
-        o.put("rsyncSshRoot", rsyncSshRoot)
-        o.put("sshPassWarned", sshPassWarned)
-        o.put("ftpFingerprint", ftpFingerprint)
-        o.put("sources", JSONArray(sources))
-        o.put("destination", destination)
-        o.put("options", JSONArray(options))
-        o.put("optionsSet", optionsSet)
-        o.put("deleteWarned", deleteWarned)
-        o.put("schedEnabled", schedEnabled)
-        o.put("schedOwn", schedOwn)
-        o.put("schedRows", schedRows)
-        o.put("active", active)
-        o.put("lastStatus", lastStatus)
-        o.put("lastRun", lastRun)
-        o.put("lastOk", lastOk)
-        o.put("lastStopped", lastStopped)
-        o.put("lastOkRun", lastOkRun)
-        o.put("lastFiles", lastFiles)
-        o.put("lastDeleted", lastDeleted)
-        o.put("lastBytes", lastBytes)
-        o.put("linkLeaderId", linkLeaderId)
-        o.put("runAfterLeader", runAfterLeader)
-        o.put("lastOkDest", lastOkDest)
-        o.put("encrypt", encrypt)
-        o.put("deletePlain", deletePlain)
-        o.put("plainWarn", plainWarn)
-        o.put("plainDeleted", plainDeleted)
-        val sl = JSONObject()
-        for ((k, v) in slots) sl.put(k, v.toJson())
-        o.put("slots", sl)
-        return o
-    }
-
     companion object {
         /** Опции rsync по умолчанию. */
         val DEFAULT_OPTIONS = listOf("-v", "-r", "-t", "--no-perms")
@@ -230,103 +169,8 @@ data class Profile(
             return slot
         }
 
-        fun fromJson(o: JSONObject): Profile = Profile(
-            id = o.optString("id"),
-            name = o.optString("name"),
-            direction = o.optString("direction", Direction.TO_SERVER),
-            network = o.optString("network", Network.LAN),
-            host = o.optString("host"),
-            port = o.optInt("port", 873),
-            rsyncUser = o.optString("rsyncUser"),
-            rsyncAuth = o.optString("rsyncAuth", RsyncAuth.LOGIN),
-            protocol = o.optString("protocol", Protocol.DAEMON),
-            ftpUser = o.optString("ftpUser"),
-            ftpPort = o.optInt("ftpPort", 21),
-            ftpsPort = if (o.has("ftpsPort")) o.optInt("ftpsPort", 21) else o.optInt("ftpPort", 21),
-            ftpSecure = o.optBoolean("ftpSecure", true),
-            ftpCompatTls = o.optBoolean("ftpCompatTls", false),
-            access = o.optString("access", if (o.optBoolean("ftpSecure", true)) Access.FTPS else Access.FTP),
-            sshPort = o.optInt("sshPort", 22),
-            sshUser = o.optString("sshUser", ""),
-            sshAuth = o.optString("sshAuth", SshAuth.KEY),
-            sshKeyId = o.optString("sshKeyId", ""),
-            sshRsyncPath = o.optString("sshRsyncPath", "rsync"),
-            sshRoot = o.optString("sshRoot", "/"),
-            rsyncSshUseBrowseLogin = legacyUseBrowseLogin(o),
-            rsyncSshUseBrowseAuth = legacyUseBrowseAuth(o),
-            rsyncSshPort = o.optInt("rsyncSshPort", 22),
-            rsyncSshUser = o.optString("rsyncSshUser", ""),
-            rsyncSshAuth = o.optString("rsyncSshAuth", SshAuth.KEY),
-            rsyncSshKeyId = o.optString("rsyncSshKeyId", ""),
-            rsyncSshRoot = o.optString("rsyncSshRoot", "/"),
-            sshPassWarned = o.optBoolean("sshPassWarned", false),
-            ftpFingerprint = o.optString("ftpFingerprint", ""),
-            sources = o.optJSONArray("sources").toStringList(),
-            destination = o.optString("destination"),
-            options = o.optJSONArray("options").toStringList(),
-            optionsSet = o.optBoolean("optionsSet", false),
-            deleteWarned = o.optBoolean("deleteWarned", false),
-            // Старые профили со своим расписанием считались участвующими в расписании.
-            schedEnabled = o.optBoolean("schedEnabled", o.optBoolean("schedOwn", false)),
-            schedOwn = o.optBoolean("schedOwn", false),
-            schedRows = o.optString("schedRows", ""),
-            active = o.optBoolean("active", true),
-            lastStatus = o.optString("lastStatus", ""),
-            lastRun = o.optLong("lastRun", 0),
-            lastOk = o.optBoolean("lastOk", legacyOk(o)),
-            lastStopped = o.optBoolean("lastStopped", legacyStopped(o)),
-            lastOkRun = o.optLong("lastOkRun", 0),
-            lastFiles = o.optInt("lastFiles", -1),
-            lastDeleted = o.optInt("lastDeleted", 0),
-            lastBytes = o.optLong("lastBytes", -1),
-            linkLeaderId = o.optString("linkLeaderId", ""),
-            runAfterLeader = o.optBoolean("runAfterLeader", true),
-            lastOkDest = o.optString("lastOkDest", ""),
-            encrypt = o.optBoolean("encrypt", false),
-            deletePlain = o.optBoolean("deletePlain", false),
-            plainWarn = o.optBoolean("plainWarn", false),
-            plainDeleted = o.optInt("plainDeleted", 0),
-            slots = parseSlots(o.optJSONObject("slots"))
-        )
-
-        /** Старые версии хранили один флаг sshRsyncSame вместо двух; по умолчанию он был true. */
-        private fun legacyUseBrowseLogin(o: JSONObject): Boolean =
-            if (o.has("rsyncSshUseBrowseLogin")) o.optBoolean("rsyncSshUseBrowseLogin", false)
-            else o.optBoolean("sshRsyncSame", true)
-
-        private fun legacyUseBrowseAuth(o: JSONObject): Boolean =
-            if (o.has("rsyncSshUseBrowseAuth")) o.optBoolean("rsyncSshUseBrowseAuth", true)
-            else o.optBoolean("sshRsyncSame", true)
-
-        private fun parseSlots(o: JSONObject?): Map<String, ProfileSlot> {
-            if (o == null) return emptyMap()
-            val out = LinkedHashMap<String, ProfileSlot>()
-            val it = o.keys()
-            while (it.hasNext()) {
-                val k = it.next()
-                val v = o.optJSONObject(k) ?: continue
-                out[k] = ProfileSlot.fromJson(v)
-            }
-            return out
-        }
-
-        /** Файлы версии 0.6.0 и раньше хранили только текст итога — восстанавливаем по нему флаги. */
-        private fun legacyOk(o: JSONObject): Boolean {
-            if (o.has("lastRun")) return false
-            val s = o.optString("lastStatus", "")
-            return s == "Нет изменений" || s.startsWith("Готово")
-        }
-
-        private fun legacyStopped(o: JSONObject): Boolean {
-            if (o.has("lastRun")) return false
-            return o.optString("lastStatus", "") == "Остановлено"
-        }
+        /** Разбор профиля из JSON (см. ProfileJson). */
+        fun fromJson(o: JSONObject): Profile = ProfileJson.fromJson(o)
     }
 }
 
-private fun JSONArray?.toStringList(): List<String> {
-    if (this == null) return emptyList()
-    val out = ArrayList<String>(length())
-    for (i in 0 until length()) out.add(optString(i))
-    return out
-}

@@ -26,7 +26,7 @@ import androidx.core.net.toUri
 object Storage {
 
     /** Нужно ли системное разрешение «Доступ ко всем файлам» (Android 11 и новее). */
-    fun needsAllFiles(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+    fun needsAllFiles(): Boolean = StorageRules.needsAllFiles(Build.VERSION.SDK_INT)
 
     /** Есть ли доступ к папкам в общей памяти. */
     fun hasAccess(ctx: Context): Boolean {
@@ -54,17 +54,12 @@ object Storage {
      * приложения: …/Android/data/<пакет>/files. Если система свою папку не дала — пустая
      * строка.
      */
-    fun publicRoot(ctx: Context): String {
-        val own = ctx.getExternalFilesDir(null)?.absolutePath ?: return ""
-        val i = own.indexOf("/Android/data/")
-        return if (i > 0) own.substring(0, i) else ""
-    }
+    fun publicRoot(ctx: Context): String =
+        StorageRules.publicRoot(ctx.getExternalFilesDir(null)?.absolutePath)
 
     /** Верхняя папка обзора: корень общей памяти при доступе, иначе своя папка приложения. */
-    fun topDir(ctx: Context): String {
-        val root = publicRoot(ctx)
-        return if (root.isNotEmpty() && hasAccess(ctx)) root else appDir(ctx).absolutePath
-    }
+    fun topDir(ctx: Context): String =
+        StorageRules.topDir(publicRoot(ctx), hasAccess(ctx), appDir(ctx).absolutePath)
 
     /** Начальная папка обзора и путей по умолчанию — то же, что [topDir]. */
     fun startDir(ctx: Context): String = topDir(ctx)

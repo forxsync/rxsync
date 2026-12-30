@@ -1,6 +1,8 @@
 package org.rxsync.ui
 
+import android.app.Dialog
 import android.content.Context
+import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -8,6 +10,8 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.fragment.app.DialogFragment
+import androidx.fragment.app.FragmentActivity
 import org.rxsync.app.R
 
 /**
@@ -113,26 +117,25 @@ object InfoTipUi {
         return icon
     }
 
-    /** Окно с пояснением: текст можно выделить, отдельной кнопки копирования нет. */
-    fun show(activity: AppCompatActivity, title: String, text: String) {
-        val density = activity.resources.displayMetrics.density
-        val tv = TextView(activity)
-        tv.text = text
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        tv.setTextIsSelectable(true)
-        tv.setLineSpacing(0f, 1.15f)
-        tv.setTextColor(resolveColor(activity, android.R.attr.textColorPrimary))
-        val pad = (20 * density).toInt()
-        val box = LinearLayout(activity)
-        box.setPadding(pad, (8 * density).toInt(), pad, 0)
-        box.addView(tv, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        ThemedDialog.Builder(activity)
-            .setTitle(title)
-            .setView(box)
-            .setPositiveButton(R.string.common_close, null)
-            .show()
+    /**
+     * Окно с пояснением: текст можно выделить, отдельной кнопки копирования нет.
+     * Окно живёт как фрагмент экрана и переживает поворот (см. [InfoTipFragment]).
+     */
+    fun show(activity: FragmentActivity, title: String, text: String) {
+        if (activity.isFinishing || activity.isDestroyed) return
+        val fm = activity.supportFragmentManager
+        if (fm.isDestroyed || fm.findFragmentByTag(TAG) != null) return
+        val args = Bundle()
+        args.putString(ARG_TITLE, title)
+        args.putString(ARG_TEXT, text)
+        val f = InfoTipFragment()
+        f.arguments = args
+        f.show(fm, TAG)
     }
+
+    internal const val TAG = "rx_info_tip"
+    internal const val ARG_TITLE = "arg_title"
+    internal const val ARG_TEXT = "arg_text"
 
     /** Круглый отклик на нажатие ровно по размеру значка, без постоянной подложки. */
     private fun makeRipple(color: Int): android.graphics.drawable.Drawable {
@@ -141,6 +144,43 @@ object InfoTipUi {
         mask.setColor(0xFFFFFFFF.toInt())
         return android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(color), null, mask)
+    }
+
+    private fun resolveColor(context: Context, attr: Int): Int {
+        val tv = TypedValue()
+        if (!context.theme.resolveAttribute(attr, tv, true)) return 0
+        return if (tv.resourceId != 0) context.getColor(tv.resourceId) else tv.data
+    }
+}
+
+/**
+ * Окно с пояснением к настройке (см. [InfoTipUi.show]): заголовок и текст берутся
+ * из аргументов, поэтому после поворота окно показывает то же пояснение.
+ */
+class InfoTipFragment : DialogFragment() {
+
+    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
+        val a = requireArguments()
+        val ctx = requireContext()
+        val title = a.getString(InfoTipUi.ARG_TITLE).orEmpty()
+        val text = a.getString(InfoTipUi.ARG_TEXT).orEmpty()
+        val density = ctx.resources.displayMetrics.density
+        val tv = TextView(ctx)
+        tv.text = text
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        tv.setTextIsSelectable(true)
+        tv.setLineSpacing(0f, 1.15f)
+        tv.setTextColor(resolveColor(ctx, android.R.attr.textColorPrimary))
+        val pad = (20 * density).toInt()
+        val box = LinearLayout(ctx)
+        box.setPadding(pad, (8 * density).toInt(), pad, 0)
+        box.addView(tv, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        val b = ThemedDialog.Builder(ctx)
+        b.setTitle(title)
+        b.setView(box)
+        b.setPositiveButton(R.string.common_close, null)
+        return b.create()
     }
 
     private fun resolveColor(context: Context, attr: Int): Int {

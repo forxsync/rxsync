@@ -36,9 +36,6 @@ object Schedule {
     /** Короткие названия дней недели для списка выбора: 1 → «Пн». */
     fun dayLabels(ctx: Context): Array<String> = Array(7) { ctx.getString(DAY_IDS[it]) }
 
-    /** Короткие названия дней недели для строки описания без экрана (русские). */
-    private val DAY_SHORT = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
-
     /** Короткое название дня недели: 1 → «Пн». */
     fun dayLabel(ctx: Context, day: Int): String =
         ctx.getString(DAY_IDS[(day - 1).coerceIn(0, DAY_IDS.size - 1)])
@@ -129,15 +126,5 @@ object Schedule {
         if (rows.isEmpty()) return false
         val t = nextTime(rows, from)
         return t > 0 && t <= to
-    }
-
-    /** Короткое описание строк для подсказок: «08:00; Пн 10:30». */
-    fun describe(rows: List<Row>): String {
-        val parts = ArrayList<String>()
-        for (r in rows) {
-            val time = String.format(java.util.Locale.US, "%02d:%02d", r.hour, r.minute)
-            parts.add(if (r.weekly) "${DAY_SHORT[(r.day - 1).coerceIn(0, 6)]} $time" else time)
-        }
-        return parts.joinToString("; ")
     }
 }

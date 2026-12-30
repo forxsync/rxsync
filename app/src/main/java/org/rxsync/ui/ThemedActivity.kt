@@ -52,7 +52,7 @@ open class ThemedActivity : AppCompatActivity() {
     }
 
     /** Ставит окну фон из текущей темы и красит системные поля. */
-    protected fun applyBackground() {
+    internal fun applyBackground() {
         try {
             val bg = ThemeBackgroundDrawable.create(this, AppTheme.theme(), AppTheme.palette())
             labBackground = bg
@@ -136,7 +136,7 @@ open class ThemedActivity : AppCompatActivity() {
     }
 
     /** Тень текста из темы на все надписи экрана (кроме лицензии и руководства). */
-    protected fun applyShadowsToContent() {
+    internal fun applyShadowsToContent() {
         val root = findViewById<android.view.View>(android.R.id.content) ?: return
         ThemePaint.applyShadows(root, resources.displayMetrics.density, textShadowAllowed())
     }
@@ -146,9 +146,18 @@ open class ThemedActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Экран на переднем плане: в нём показываются окна подтверждения ключа и сертификата.
+        PendingPrompts.onResumed(this)
+        OpsDialogs.onResumed(this)
         if (recreateOnLabChange() && shownSig != null && shownSig != AppTheme.sig()) {
             recreate()
         }
+    }
+
+    override fun onPause() {
+        PendingPrompts.onPaused(this)
+        OpsDialogs.onPaused(this)
+        super.onPause()
     }
 
     /** Нужно ли перерисовывать экран при смене параметров темы. */

@@ -1,7 +1,5 @@
 package org.rxsync.ui
 
-import android.app.TimePickerDialog
-import android.content.Context
 import android.graphics.Typeface
 import android.view.Gravity
 import android.view.View
@@ -10,6 +8,7 @@ import android.widget.AdapterView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import org.rxsync.app.R
 import org.rxsync.data.Schedule
 import java.util.Locale
@@ -20,11 +19,32 @@ import java.util.Locale
  * Нажатие на время открывает выбор времени, на день — выбор дня недели.
  * Крестик у строки (когда строк больше одной) убирает её.
  * После каждого изменения вызывается [onChange] — вызывающая сторона перерисовывает список.
+ *
+ * Выбор дня недели и выбор времени — окна-фрагменты ([ListDialog], [TimePickDialog]):
+ * переживают поворот экрана, ответ приходит экрану в общем слушателе
+ * [ConfirmDialog.listen]. Номер сценария содержит номер строки расписания
+ * ([dayId], [timeId]).
  */
 object ScheduleEditorUi {
 
+    /** Начало номера сценария «выбор дня недели» строки расписания. */
+    const val DAY_PREFIX = "sched:day:"
+
+    /** Начало номера сценария «выбор времени» строки расписания. */
+    const val TIME_PREFIX = "sched:time:"
+
+    /** Номер сценария выбора дня недели для строки [index]. */
+    fun dayId(index: Int): String = DAY_PREFIX + index
+
+    /** Номер сценария выбора времени для строки [index]. */
+    fun timeId(index: Int): String = TIME_PREFIX + index
+
+    /** Номер строки расписания из номера сценария; -1, если номер не подходит. */
+    fun rowIndexOf(id: String, prefix: String): Int =
+        if (id.startsWith(prefix)) id.removePrefix(prefix).toIntOrNull() ?: -1 else -1
+
     fun build(
-        ctx: Context,
+        ctx: FragmentActivity,
         box: LinearLayout,
         rows: MutableList<Schedule.Row>,
         onChange: () -> Unit
@@ -85,25 +105,21 @@ object ScheduleEditorUi {
 
             val time = chip(String.format(Locale.US, "%02d:%02d", row.hour, row.minute), 8)
             time.setOnClickListener {
-                TimePickerDialog(ctx, { _, hour, minute ->
-                    rows[i] = rows[i].copy(hour = hour, minute = minute)
-                    onChange()
-                }, row.hour, row.minute, true).show()
+                TimePickDialog.show(ctx, timeId(i), row.hour, row.minute)
             }
             line.addView(time)
 
             if (row.weekly) {
                 val day = chip(Schedule.dayLabel(ctx, row.day), 6)
                 day.setOnClickListener {
-                    ThemedDialog.Builder(ctx)
-                        .setTitle(R.string.sched_day_title)
-                        .setSingleChoiceItems(Schedule.dayLabels(ctx), row.day - 1) { dialog, which ->
-                            dialog.dismiss()
-                            rows[i] = rows[i].copy(day = which + 1)
-                            onChange()
-                        }
-                        .setNegativeButton(R.string.common_cancel, null)
-                        .show()
+                    ListDialog.show(
+                        ctx,
+                        dayId(i),
+                        title = ctx.getString(R.string.sched_day_title),
+                        items = Schedule.dayLabels(ctx).toList(),
+                        selected = row.day - 1,
+                        cancel = ctx.getString(R.string.common_cancel)
+                    )
                 }
                 line.addView(day)
             }

@@ -89,4 +89,18 @@ class ArchivePathsTest {
         assertEquals("", ArchivePaths.baseName("/"))
         assertEquals("b", ArchivePaths.baseName(" /a/b "))
     }
+
+    @Test
+    fun sourceNameGivesRootForServerRootAndKeepsFolderName() {
+        assertEquals("Download", ArchivePaths.sourceName("/storage/Download"))
+        assertEquals("sub", ArchivePaths.sourceName("ro/sub"))
+        assertEquals("root", ArchivePaths.sourceName("/"))
+        assertEquals("root", ArchivePaths.sourceName("///"))
+        assertEquals("root", ArchivePaths.sourceName(" / "))
+        assertEquals("", ArchivePaths.sourceName(""))
+        assertTrue(ArchivePaths.isRoot("/"))
+        assertTrue(ArchivePaths.isRoot(" // "))
+        assertFalse(ArchivePaths.isRoot(""))
+        assertFalse(ArchivePaths.isRoot("/a"))
+    }
 }

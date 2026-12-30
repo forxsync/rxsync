@@ -32,7 +32,7 @@ class SshTransport(
     private val context: Context,
     private val profile: Profile,
     private val prompt: Ssh.HostKeyPrompt,
-    private val log: (String) -> Unit
+    internal val log: (String) -> Unit
 ) {
     private val sockName: String
     private val token: String
@@ -65,7 +65,7 @@ class SshTransport(
     fun start() {
         val conn = SshConfig.rsync(profile)
         ssh = Ssh.connect(context, profile, conn, prompt)
-        SshKex.logLine(context, profile.id, conn.host, conn.port)?.let(log)
+        SshKex.logLine(context, profile.id, conn.host)?.let(log)
         server = try {
             LocalServerSocket(sockName)
         } catch (e: Exception) {
@@ -179,98 +179,7 @@ class SshTransport(
         }
     }
 
-    private fun pumpToRemote(input: InputStream, remoteIn: OutputStream) {
-        val buf = ByteArray(32768)
-        try {
-            while (true) {
-                val n = input.read(buf)
-                if (n < 0) break
-                if (n > 0) {
-                    remoteIn.write(buf, 0, n)
-                    remoteIn.flush()
-                }
-            }
-        } catch (ignored: Exception) {
-            // Поток закрылся — передача по каналу завершена.
-        }
-        Io.close { remoteIn.flush() }
-        Io.close(remoteIn)
-    }
-
-    private fun pumpFromRemote(remoteOut: InputStream, sock: LocalSocket, output: OutputStream) {
-        val buf = ByteArray(32768)
-        try {
-            while (true) {
-                val n = remoteOut.read(buf)
-                if (n < 0) break
-                if (n > 0) {
-                    output.write(buf, 0, n)
-                    output.flush()
-                }
-            }
-        } catch (ignored: Exception) {
-            // Поток закрылся — передача по каналу завершена.
-        }
-        // Конец данных от сервера: helper должен увидеть EOF на сокете (stdout rsync закрыт).
-        try {
-            output.flush()
-            sock.shutdownOutput()
-        } catch (ignored: Exception) {
-            // Конец данных: helper должен увидеть закрытие вывода.
-        }
-    }
-
-    private fun pumpStderr(err: InputStream) {
-        try {
-            val reader = err.bufferedReader(Charsets.UTF_8)
-            while (true) {
-                val line = reader.readLine() ?: break
-                val t = line.trim()
-                if (t.isEmpty()) continue
-                log("ssh: " + t)
-                if (t.contains("does not run rsync")) {
-                    log(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err_rrsync))
-                }
-            }
-        } catch (ignored: Exception) {
-            // Поток stderr закрылся — читать больше нечего.
-        }
-    }
-
-    private fun readHeader(input: InputStream): String? {
-        val sb = StringBuilder()
-        while (sb.length <= 128) {
-            val b = input.read()
-            if (b < 0) return null
-            if (b == '\n'.code) return sb.toString().trimEnd('\r')
-            sb.append(b.toChar())
-        }
-        return null
-    }
-
-    private fun readArgs(input: InputStream): List<String>? {
-        val din = DataInputStream(input)
-        val out = ArrayList<String>()
-        while (true) {
-            val len = try {
-                din.readInt()
-            } catch (e: Exception) {
-                return null
-            }
-            if (len == 0) break
-            if (len < 0 || len > 65536 || out.size > 1024) return null
-            val bytes = ByteArray(len)
-            try {
-                din.readFully(bytes)
-            } catch (e: Exception) {
-                return null
-            }
-            out.add(String(bytes, Charsets.UTF_8))
-        }
-        return out
-    }
-
-    private fun fail(message: String) {
+    internal fun fail(message: String) {
         if (failure == null) failure = message
         log("SSH: " + message)
     }

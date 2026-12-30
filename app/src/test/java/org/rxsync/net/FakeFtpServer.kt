@@ -59,6 +59,39 @@ class FakeFtpServer(
          */
         fun listing(s: ServerSocket, text: String) {
             reply("150 Opening data connection")
+            val channel = acceptData(s)
+            channel.getOutputStream().write(text.toByteArray(Charsets.UTF_8))
+            channel.getOutputStream().flush()
+            channel.close()
+            reply("226 Done")
+        }
+
+        /**
+         * Приём файла: 150 → принимает соединение данных → читает всё до закрытия
+         * клиентом → закрывает канал → 226. Возвращает принятые байты.
+         */
+        fun store(s: ServerSocket): ByteArray {
+            reply("150 Ready for transfer")
+            val channel = acceptData(s)
+            val out = java.io.ByteArrayOutputStream()
+            val inp = channel.getInputStream()
+            val buf = ByteArray(8192)
+            while (true) {
+                val n = try {
+                    inp.read(buf)
+                } catch (e: Exception) {
+                    -1
+                }
+                if (n < 0) break
+                out.write(buf, 0, n)
+            }
+            channel.close()
+            reply("226 Done")
+            return out.toByteArray()
+        }
+
+        /** Принимает соединение данных на пассивном порту; при активном TLS — оборачивает в TLS. */
+        private fun acceptData(s: ServerSocket): Socket {
             val d = try {
                 s.soTimeout = 5000
                 s.accept()
@@ -68,21 +101,14 @@ class FakeFtpServer(
                 owner.passiveSockets.remove(s)
                 s.close()
             }
-            val channel = if (tlsActive) {
-                val ssl = tlsContext!!.socketFactory.createSocket(d, null, d.port, false) as SSLSocket
-                ssl.useClientMode = false
-                ssl.enabledProtocols = tlsProtocols
-                ssl.enabledCipherSuites = ssl.supportedCipherSuites
-                ssl.soTimeout = 10000
-                ssl.startHandshake()
-                ssl
-            } else {
-                d
-            }
-            channel.getOutputStream().write(text.toByteArray(Charsets.UTF_8))
-            channel.getOutputStream().flush()
-            channel.close()
-            reply("226 Done")
+            if (!tlsActive) return d
+            val ssl = tlsContext!!.socketFactory.createSocket(d, null, d.port, false) as SSLSocket
+            ssl.useClientMode = false
+            ssl.enabledProtocols = tlsProtocols
+            ssl.enabledCipherSuites = ssl.supportedCipherSuites
+            ssl.soTimeout = 10000
+            ssl.startHandshake()
+            return ssl
         }
 
         /** AUTH TLS: отвечает 234 и переводит управляющее соединение на TLS. */

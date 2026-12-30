@@ -148,6 +148,67 @@ class RsyncRulesTest {
     }
 
     @Test
+    fun localRootSourceToServerAlsoReportsSourceName() {
+        val p = profile {
+            direction = Direction.TO_SERVER
+            host = "h"
+            rsyncAuth = RsyncAuth.ANONYMOUS
+            sources = listOf("/")
+            destination = "/b"
+        }
+        assertEquals(RsyncRules.Problem(RsyncRules.Error.SOURCE_NAME), RsyncRules.firstProblem(p, avail()))
+    }
+
+    @Test
+    fun fromServerRootSourceOverSshIsAllowed() {
+        val p = profile {
+            direction = Direction.FROM_SERVER
+            host = "h"
+            protocol = Protocol.SSH
+            rsyncSshUser = "u"
+            rsyncSshKeyId = "k1"
+            sources = listOf("/")
+            destination = "/b"
+        }
+        assertNull(RsyncRules.firstProblem(p, avail(hasSshKey = true)))
+    }
+
+    @Test
+    fun fromServerRootSourceOverSshOutsideRootReportsPathOutside() {
+        val p = profile {
+            direction = Direction.FROM_SERVER
+            host = "h"
+            protocol = Protocol.SSH
+            rsyncSshUser = "u"
+            rsyncSshKeyId = "k1"
+            rsyncSshRoot = "/home/user"
+            sources = listOf("/")
+            destination = "/b"
+        }
+        assertEquals(
+            RsyncRules.Problem(RsyncRules.Error.PATH_OUTSIDE, "/"),
+            RsyncRules.firstProblem(p, avail(hasSshKey = true))
+        )
+    }
+
+    @Test
+    fun daemonRootSourceReportsNoModule() {
+        val p = profile {
+            direction = Direction.FROM_SERVER
+            host = "h"
+            protocol = Protocol.DAEMON
+            rsyncAuth = RsyncAuth.ANONYMOUS
+            sources = listOf("/")
+            destination = "/b"
+        }
+        assertEquals(RsyncRules.Problem(RsyncRules.Error.NO_MODULE), RsyncRules.firstProblem(p, avail()))
+        p.sources = listOf("ro")
+        assertNull(RsyncRules.firstProblem(p, avail()))
+        p.sources = listOf("ro/sub")
+        assertNull(RsyncRules.firstProblem(p, avail()))
+    }
+
+    @Test
     fun encryptionFromServerReportsEncryptDirection() {
         val p = profile {
             direction = Direction.FROM_SERVER

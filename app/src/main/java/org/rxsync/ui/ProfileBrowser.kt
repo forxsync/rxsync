@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.pm.PackageManager
 import android.widget.EditText
 import android.widget.Toast
+import androidx.fragment.app.FragmentActivity
 import org.rxsync.app.R
 import org.rxsync.data.Access
 import org.rxsync.data.Direction
@@ -92,12 +93,14 @@ class ProfileBrowser(
         val prof = profile()
         val title = when {
             local || localMode -> activity.getString(R.string.main_pick_title)
+            prof.access == Access.RSYNC -> activity.getString(R.string.main_pick_rsync)
             prof.access == Access.SFTP -> activity.getString(R.string.main_pick_sftp)
             prof.ftpSecure -> activity.getString(R.string.main_pick_ftps)
             else -> activity.getString(R.string.main_pick_ftp)
         }
         BrowserDialog.show(
             activity = activity,
+            id = idOf(isSource),
             profile = prof,
             local = local,
             title = title,
@@ -105,12 +108,31 @@ class ProfileBrowser(
             switchLabel = switchLabel,
             otherPath = otherPath,
             otherMissingMessage = missing,
-            onPick = { path -> applyPick(isSource, path) },
-            onSwitch = { path -> show(!isSource, path) },
-            serverRoot = SshPaths.normalize(prof.sshRoot),
-            onClosed = { onClosed() },
-            onFingerprint = { fp -> onFingerprint(fp) }
+            serverRoot = SshPaths.normalize(prof.sshRoot)
         )
+    }
+
+    /** Номер окна обзора: сторона профиля (источник или назначение). */
+    private fun idOf(isSource: Boolean): String = if (isSource) ID_SOURCE else ID_DEST
+
+    /** Ответ окна обзора: выбрана папка. */
+    fun onPick(id: String, path: String) {
+        applyPick(id == ID_SOURCE, path)
+    }
+
+    /** Ответ окна обзора: переключение на другую сторону профиля. */
+    fun onSwitch(id: String, path: String) {
+        show(id == ID_SOURCE, path)
+    }
+
+    /** Окно обзора закрыто без выбора: экран перечитывает доверие к ключу и сертификату. */
+    fun onClosed(id: String) {
+        onClosed()
+    }
+
+    /** В обзоре подтверждён отпечаток сертификата FTPS. */
+    fun onFingerprint(id: String, fp: String) {
+        onFingerprint(fp)
     }
 
     /** Выбранный путь: в источник — новой строкой (без повторов), в назначение — заменой. */
@@ -142,13 +164,21 @@ class ProfileBrowser(
      */
     private fun requestStorage() {
         if (Storage.needsAllFiles()) {
-            StoragePrompt.open(activity) {
-                pendingSource = null
-                Toast.makeText(activity, activity.getString(R.string.edit_need_storage), Toast.LENGTH_LONG).show()
+            val act = activity as? FragmentActivity
+            if (act == null) {
+                onStorageCancelled()
+            } else {
+                StoragePrompt.show(act, ID_STORAGE)
             }
         } else {
             Storage.requestLegacy(activity, REQ_STORAGE)
         }
+    }
+
+    /** Отказ от перехода в системные настройки: отложенный обзор сбрасывается. */
+    fun onStorageCancelled() {
+        pendingSource = null
+        Toast.makeText(activity, activity.getString(R.string.edit_need_storage), Toast.LENGTH_LONG).show()
     }
 
     private fun EditText.firstOrNullLine(): String? =
@@ -156,5 +186,10 @@ class ProfileBrowser(
 
     companion object {
         private const val REQ_STORAGE = 2
+        const val ID_SOURCE = "edit:s"
+        const val ID_DEST = "edit:d"
+
+        /** Окно перехода в системные настройки «Доступ ко всем файлам». */
+        const val ID_STORAGE = "edit:storage"
     }
 }

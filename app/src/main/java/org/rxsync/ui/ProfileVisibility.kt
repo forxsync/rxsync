@@ -13,6 +13,9 @@ object ProfileVisibility {
     const val ACCESS_FTPS = 1
     const val ACCESS_SFTP = 2
 
+    /** Обзор по rsync-демону: лишние поля скрыты, остаются настройки демона. */
+    const val ACCESS_RSYNC = 3
+
     /** Положение в списке протокола: rsync-демон или rsync через SSH. */
     const val PROTO_DAEMON = 0
     const val PROTO_SSH = 1
@@ -34,12 +37,14 @@ object ProfileVisibility {
         val advanced: Boolean,
         val sshRoot: Boolean,
         val rsshRoot: Boolean,
-        val remoteRsync: Boolean
+        val remoteRsync: Boolean,
+        /** Блоки rsync-демона и опции rsync — выше выбора источника и назначения. */
+        val rsyncFirst: Boolean
     )
 
     /**
      * Видимость блоков: [serverVisible] — направление не «только на устройстве»;
-     * [access] — тип доступа (FTP/FTPS/SFTP); [protocolPos] — протокол;
+     * [access] — тип доступа (FTP/FTPS/SFTP/Rsync (демон)); [protocolPos] — протокол;
      * [rsshLoginChecked] / [rsshAuthChecked] — галочки «взять из SFTP-обзора».
      */
     fun plan(
@@ -50,19 +55,21 @@ object ProfileVisibility {
         rsshAuthChecked: Boolean
     ): Plan {
         val sftp = access == ACCESS_SFTP
-        val sshRsync = protocolPos == PROTO_SSH
+        // Обзор по rsync-демону: тип доступа сам задаёт протокол, выбор протокола скрыт.
+        val rsync = access == ACCESS_RSYNC
+        val sshRsync = protocolPos == PROTO_SSH && !rsync
         val useBrowseLogin = sftp && rsshLoginChecked
         val useBrowseAuth = sftp && rsshAuthChecked
         // Логин и вход взяты из обзора — отдельный корень путей для rsync не нужен.
         val sameConn = useBrowseLogin && useBrowseAuth
-        val ftps = serverVisible && !sftp && access == ACCESS_FTPS
+        val ftps = serverVisible && !sftp && !rsync && access == ACCESS_FTPS
         return Plan(
-            ftpAuth = serverVisible && !sftp,
+            ftpAuth = serverVisible && !sftp && !rsync,
             ftpCert = ftps,
             ftpCompatTip = ftps,
-            ftpPlainNote = serverVisible && !sftp && access == ACCESS_FTP,
+            ftpPlainNote = serverVisible && !sftp && !rsync && access == ACCESS_FTP,
             sshBlock = serverVisible && sftp,
-            protocolBlock = serverVisible,
+            protocolBlock = serverVisible && !rsync,
             rsyncAuthBlock = serverVisible && !sshRsync,
             rsshBlock = serverVisible && sshRsync,
             browseChecks = sftp,
@@ -72,7 +79,8 @@ object ProfileVisibility {
             advanced = serverVisible && (sftp || sshRsync),
             sshRoot = serverVisible && sftp,
             rsshRoot = serverVisible && sshRsync && !sameConn,
-            remoteRsync = serverVisible && sshRsync
+            remoteRsync = serverVisible && sshRsync,
+            rsyncFirst = serverVisible && rsync
         )
     }
 

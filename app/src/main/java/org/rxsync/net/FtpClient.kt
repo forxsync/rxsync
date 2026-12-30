@@ -1,29 +1,17 @@
 package org.rxsync.net
 
-import java.io.BufferedInputStream
-import java.io.BufferedOutputStream
-import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
-import java.net.InetSocketAddress
-import java.net.Socket
-import java.security.MessageDigest
-import java.security.cert.X509Certificate
 import javax.net.ssl.SSLContext
-import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLSocket
 import org.bouncycastle.jsse.BCExtendedSSLSession
 import org.bouncycastle.jsse.BCSSLSocket
-import org.bouncycastle.tls.AlertDescription
-import org.bouncycastle.tls.TlsFatalAlert
-import org.bouncycastle.tls.TlsFatalAlertReceived
-import org.bouncycastle.tls.TlsNoCloseNotifyException
 import org.rxsync.data.Diag
-import org.rxsync.util.Io
 
 /**
- * Небольшой FTP/FTPS-клиент только для просмотра каталогов.
+ * Небольшой FTP/FTPS-клиент: просмотр каталогов, удаление и переименование,
+ * чтение и запись файлов.
  *
  * Обычный FTP: пассивный режим (PASV, затем EPSV), листинг MLSD с откатом на LIST.
  * FTPS — явный режим (AUTH TLS, FTPES): после приветствия канал управления переводится
@@ -34,6 +22,9 @@ import org.rxsync.util.Io
  * возвращается в [fingerprint] и сохраняется в профиле; при следующих подключениях
  * он должен совпадать. Пароль передаётся в [login] массивом символов и не
  * превращается в строку.
+ *
+ * Обмен с сервером по каналу управления — в [FtpWire], канал данных — в [FtpData],
+ * разбор ошибок рукопожатия и отпечаток сертификата — в [FtpTlsSupport].
  */
 class FtpClient(
     private val ftps: Boolean,
@@ -68,12 +59,10 @@ class FtpClient(
     var tlsCipher: String? = null
         private set
 
-    private var socket: Socket? = null
-    private var input: InputStream? = null
-    private var output: OutputStream? = null
+    private val wire = FtpWire()
+    private val data = FtpData(wire, legacyOnly)
     private var host: String = ""
     private var serverPort: Int = 21
-    private var dataEncrypted: Boolean = false
     /** Контекст TLS на соединение: канал данных возобновляет сессию канала управления. */
     private var tlsContext: SSLContext? = null
     /** Версии TLS, предложенные при подключении: современные или устаревшие. */
@@ -85,85 +74,30 @@ class FtpClient(
         this.host = host
         this.serverPort = port
         tlsContext = null
-        openControl()
+        data.host = host
+        data.serverPort = port
+        wire.open(host, serverPort)
         if (!ftps) return
         // Режим совместимости: только устаревшие TLS 1.1/1.0 — современные не предлагаются.
         // Иначе только TLS 1.3/1.2; старый сервер получит понятную ошибку с подсказкой.
         tlsProtocols = if (legacyOnly) FtpTls.LEGACY else FtpTls.MODERN
+        data.protocols = tlsProtocols
         try {
             startTls()
         } catch (e: Exception) {
-            if (!legacyOnly && needsLegacy(e)) {
+            if (!legacyOnly && FtpTlsSupport.needsLegacy(e)) {
                 val msg = org.rxsync.ui.Str.get(org.rxsync.app.R.string.ftp_err_legacy_needed)
                 throw IOException(msg.ifEmpty { "Server does not support TLS 1.2/1.3 (enable compatibility mode)" })
             }
-            if (legacyOnly && handshakeRejected(e)) {
+            if (legacyOnly && FtpTlsSupport.handshakeRejected(e)) {
                 val msg = org.rxsync.ui.Str.get(org.rxsync.app.R.string.ftp_err_legacy_rejected)
                 throw IOException(
                     msg.ifEmpty { "The server did not accept the outdated TLS 1.0/1.1 (turn off compatibility mode)" } +
-                        " (" + causeText(e) + ")"
+                        " (" + FtpTlsSupport.causeText(e) + ")"
                 )
             }
             throw e
         }
-    }
-
-    /** TCP-соединение с сервером и приветствие 220. */
-    private fun openControl() {
-        val s = Socket()
-        s.connect(InetSocketAddress(host, serverPort), CONNECT_TIMEOUT)
-        s.soTimeout = READ_TIMEOUT
-        socket = s
-        input = BufferedInputStream(s.getInputStream())
-        output = BufferedOutputStream(s.getOutputStream())
-        val r = reply()
-        if (r.code !in 200..299) throw IOException(r.text)
-    }
-
-    /**
-     * Рукопожашение TLS не состоялось по вине выбранной версии или шифров: alert
-     * (в том числе internal_error — так отвечает OpenSSL на неподдерживаемую версию)
-     * или ошибка рукопожатия JSSE. В режиме совместимости это значит, что сервер
-     * устаревшие TLS 1.0/1.1 не принимает. Обрыв соединения — не повод так считать.
-     */
-    private fun handshakeRejected(e: Throwable): Boolean {
-        var t: Throwable? = e
-        while (t != null) {
-            if (t is SSLHandshakeException || t is TlsFatalAlertReceived || t is TlsFatalAlert) return true
-            t = t.cause
-        }
-        return false
-    }
-
-    /** Краткая причина для сообщения: класс и текст последнего звена цепочки причин. */
-    private fun causeText(e: Throwable): String {
-        var t: Throwable = e
-        while (t.cause != null && t.cause !== t) t = t.cause!!
-        val cls = t.javaClass.simpleName.ifEmpty { t.javaClass.name.substringAfterLast('.') }
-        val m = t.message?.trim()?.replace(Regex("\\s+"), " ")
-        val s = if (m.isNullOrEmpty()) cls else "$cls: $m"
-        return if (s.length > 140) s.take(140) + "…" else s
-    }
-
-    /**
-     * Сервер ответил TLS-alert'ом о неподходящей версии или не выбрал параметры:
-     * имеет смысл повторить с TLS 1.1/1.0. Обрыв связи и прочие ошибки — не повод.
-     */
-    private fun needsLegacy(e: Throwable): Boolean {
-        var t: Throwable? = e
-        var alert = false
-        while (t != null) {
-            if (t is TlsFatalAlertReceived || t is TlsFatalAlert) {
-                val d = (t as? TlsFatalAlertReceived)?.alertDescription ?: (t as TlsFatalAlert).alertDescription
-                if (d == AlertDescription.protocol_version || d == AlertDescription.handshake_failure ||
-                    d == AlertDescription.insufficient_security
-                ) {
-                    alert = true
-                }
-            }
-            t = t.cause
-        }
-        return alert || e is SSLHandshakeException && e.message?.contains("protocol", ignoreCase = true) == true
     }
 
     /**
@@ -175,10 +109,10 @@ class FtpClient(
         val anon = given.isEmpty() || given.equals("anonymous", ignoreCase = true) ||
             given.equals("ftp", ignoreCase = true)
         val u = given.ifEmpty { "anonymous" }
-        var r = command("USER " + u)
+        var r = wire.command("USER " + u)
         if (r.code == 331 || r.code == 332) {
-            r = if (anon && pass.isEmpty()) commandPassword(ANON_PASS.toCharArray())
-            else commandPassword(pass)
+            r = if (anon && pass.isEmpty()) wire.commandPassword(ANON_PASS.toCharArray())
+            else wire.commandPassword(pass)
         }
         // Отказ на USER/PASS (530 — неверный логин или пароль, 430 — нет ресурса для
         // входа, 503 — команда не по порядку) — это отказ входа, а не общий сбой.
@@ -186,7 +120,7 @@ class FtpClient(
             throw FtpException(r.code, lastLine(r.text))
         }
         if (r.code != 230 && r.code != 202 && r.code != 200) throw IOException(r.text)
-        val t = command("TYPE I")
+        val t = wire.command("TYPE I")
         if (t.code / 100 != 2) {
             // Ответ сервера — только в журнал диагностики: в сообщение пользователю
             // идёт свой текст с кодом, без сырой строки сервера.
@@ -197,15 +131,35 @@ class FtpClient(
     }
 
     fun cwd(path: String) {
-        val r = command("CWD " + path.ifEmpty { "/" })
+        val r = wire.command("CWD " + path.ifEmpty { "/" })
         if (r.code / 100 != 2) throw FtpException(r.code, r.text)
     }
 
     /** Создать папку [path] (абсолютный путь от корня). */
     fun makeDir(path: String) {
-        val r = command("MKD " + path)
+        val r = wire.command("MKD " + path)
         if (r.code / 100 != 2) throw FtpException(r.code, r.text)
     }
+
+    /** Удалить файл ([dir] = false) или пустую папку ([dir] = true). */
+    fun delete(path: String, dir: Boolean) {
+        val r = wire.command((if (dir) "RMD " else "DELE ") + path)
+        if (r.code / 100 != 2) throw FtpException(r.code, r.text)
+    }
+
+    /** Переименовать [from] в [to] (RNFR, затем RNTO). */
+    fun rename(from: String, to: String) {
+        val a = wire.command("RNFR " + from)
+        if (a.code != 350) throw FtpException(a.code, a.text)
+        val b = wire.command("RNTO " + to)
+        if (b.code / 100 != 2) throw FtpException(b.code, b.text)
+    }
+
+    /** Чтение файла [path] (RETR): поток данных; закрытие потока читает итоговый ответ. */
+    fun openRead(path: String): InputStream = data.receive("RETR " + path)
+
+    /** Запись файла [path] (STOR): поток данных; закрытие потока читает итоговый ответ. */
+    fun openWrite(path: String): OutputStream = data.send("STOR " + path)
 
     /** Полный листинг каталога: каталоги и файлы. */
     fun listEntries(path: String): List<Entry> {
@@ -220,7 +174,7 @@ class FtpClient(
         // дальше работаем по-старому: CWD, затем MLSD или LIST без пути.
         if (mlsdSupported[key] != false && mlsdPathOk[key] != false) {
             try {
-                for (line in transfer("MLSD $p")) FtpParsers.parseMlsx(line)?.let { out.add(it) }
+                for (line in data.transfer("MLSD $p")) FtpParsers.parseMlsx(line)?.let { out.add(it) }
                 mlsdSupported[key] = true
                 return out
             } catch (e: FtpException) {
@@ -231,11 +185,11 @@ class FtpClient(
         }
         cwd(p)
         if (mlsdSupported[key] == false) {
-            for (line in transfer("LIST")) FtpParsers.parseListLine(line)?.let { out.add(it) }
+            for (line in data.transfer("LIST")) FtpParsers.parseListLine(line)?.let { out.add(it) }
             return out
         }
         try {
-            for (line in transfer("MLSD")) FtpParsers.parseMlsx(line)?.let { out.add(it) }
+            for (line in data.transfer("MLSD")) FtpParsers.parseMlsx(line)?.let { out.add(it) }
             mlsdSupported[key] = true
             return out
         } catch (e: FtpException) {
@@ -243,7 +197,7 @@ class FtpClient(
             mlsdSupported[key] = false
             out.clear()
         }
-        for (line in transfer("LIST")) FtpParsers.parseListLine(line)?.let { out.add(it) }
+        for (line in data.transfer("LIST")) FtpParsers.parseListLine(line)?.let { out.add(it) }
         return out
     }
 
@@ -256,32 +210,20 @@ class FtpClient(
         e.code == 500 || e.code == 501 || e.code == 502 || e.code == 504 || e.code == 550
 
     fun close() {
-        try {
-            val out = output
-            if (out != null) {
-                out.write("QUIT\r\n".toByteArray(Charsets.US_ASCII))
-                out.flush()
-            }
-        } catch (ignored: IOException) {
-            // Прощание с сервером: соединение всё равно закрывается.
-        }
-        Io.close(socket)
-        socket = null
-        input = null
-        output = null
+        wire.close()
     }
 
     // ---------- TLS ----------
 
     private fun startTls() {
-        val r = command("AUTH TLS")
+        val r = wire.command("AUTH TLS")
         if (r.code != 234) throw IOException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ftp_err_no_ftps, r.code))
 
         val ctx = tlsContext ?: FtpTls.sharedContext(legacyOnly).also { tlsContext = it }
-        val plain = socket ?: throw IOException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ftp_err_no_conn))
+        val plain = wire.socket() ?: throw IOException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ftp_err_no_conn))
         val ssl = ctx.socketFactory.createSocket(plain, host, plain.port, true) as SSLSocket
         ssl.useClientMode = true
-        ssl.soTimeout = READ_TIMEOUT
+        ssl.soTimeout = FtpWire.READ_TIMEOUT
         ssl.enabledProtocols = tlsProtocols
         ssl.startHandshake()
 
@@ -290,7 +232,7 @@ class FtpClient(
         controlSession = (ssl as? BCSSLSocket)?.getBCSession()
         // Отпечаток берётся из сессии: при возобновлении сессии (канал данных)
         // проверяющий сертификат повторно не вызывается.
-        val fp = sessionFingerprint(ssl) ?: throw IOException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ftp_err_no_server_cert))
+        val fp = FtpTlsSupport.sessionFingerprint(ssl) ?: throw IOException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ftp_err_no_server_cert))
         if (!expectedFingerprint.isNullOrEmpty()) {
             if (!expectedFingerprint.equals(fp, true)) {
                 throw IOException(
@@ -303,203 +245,22 @@ org.rxsync.ui.Str.get(org.rxsync.app.R.string.ftp_err_cert_changed)
             if (!ok) throw IOException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ftp_err_not_confirmed))
         }
         fingerprint = fp
-        socket = ssl
-        input = BufferedInputStream(ssl.inputStream)
-        output = BufferedOutputStream(ssl.outputStream)
+        data.pinned = fp
+        data.controlSession = controlSession
+        wire.promote(ssl)
 
-        val pbsz = command("PBSZ 0")
+        val pbsz = wire.command("PBSZ 0")
         if (pbsz.code / 100 != 2) throw IOException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ftp_err_pbsz, pbsz.code))
-        val prot = command("PROT P")
+        val prot = wire.command("PROT P")
         if (prot.code / 100 != 2) throw IOException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ftp_err_prot, prot.code))
-        dataEncrypted = true
-    }
-
-    // ---------- обмен ----------
-
-    private fun reply(): Reply {
-        val inp = input ?: throw IOException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ftp_err_no_conn))
-        val all = StringBuilder()
-        while (true) {
-            val line = readLine(inp)
-            all.append(line).append('\n')
-            if (line.length >= 4 && line[0].isDigit() && line[1].isDigit() &&
-                line[2].isDigit() && line[3] == ' '
-            ) {
-                return Reply(line.substring(0, 3).toInt(), all.toString().trim())
-            }
-            if (line.length == 3 && line.all { it.isDigit() }) {
-                return Reply(line.toInt(), all.toString().trim())
-            }
-        }
-    }
-
-    private fun command(line: String): Reply {
-        val out = output ?: throw IOException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ftp_err_no_conn))
-        // Управляющие символы (в первую очередь перевод строки) недопустимы: иначе строка
-        // разорвёт команду на две, и сервер выполнит подставленную (логин или путь профиля).
-        if (line.any { it < ' ' || it == '\u007F' }) {
-            throw IOException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ftp_err_bad_cmd_char))
-        }
-        out.write(line.toByteArray(Charsets.UTF_8))
-        out.write(CRLF)
-        out.flush()
-        return reply()
-    }
-
-    /** Команда PASS: пароль кодируется в UTF-8 без создания строки, буфер затирается. */
-    private fun commandPassword(pass: CharArray): Reply {
-        val out = output ?: throw IOException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ftp_err_no_conn))
-        val enc = Charsets.UTF_8.newEncoder()
-            .onMalformedInput(java.nio.charset.CodingErrorAction.REPLACE)
-            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPLACE)
-        val cb = java.nio.CharBuffer.wrap(pass)
-        val bb = java.nio.ByteBuffer.allocate(pass.size * 4 + 8)
-        enc.encode(cb, bb, true)
-        enc.flush(bb)
-        bb.flip()
-        val bytes = ByteArray(bb.remaining())
-        bb.get(bytes)
-        // Управляющие символы в пароле тоже разорвали бы команду PASS.
-        if (bytes.any { it.toInt() and 0xFF < 0x20 || it.toInt() == 0x7F }) {
-            java.util.Arrays.fill(bytes, 0.toByte())
-            if (bb.hasArray()) java.util.Arrays.fill(bb.array(), 0.toByte())
-            throw IOException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ftp_err_bad_pass_char))
-        }
-        out.write("PASS ".toByteArray(Charsets.US_ASCII))
-        out.write(bytes)
-        java.util.Arrays.fill(bytes, 0.toByte())
-        if (bb.hasArray()) java.util.Arrays.fill(bb.array(), 0.toByte())
-        out.write(CRLF)
-        out.flush()
-        return reply()
-    }
-
-    private fun readLine(inp: InputStream): String {
-        val buf = ByteArrayOutputStream(64)
-        while (true) {
-            val b = inp.read()
-            if (b < 0) throw IOException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ftp_err_closed))
-            if (b == '\n'.code) break
-            if (b != '\r'.code) buf.write(b)
-            // Слишком длинная строка ответа — сломанный или чужой сервер, не читаем дальше.
-            if (buf.size() > MAX_LINE) throw IOException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ftp_err_long_line))
-        }
-        return String(buf.toByteArray(), Charsets.UTF_8)
-    }
-
-    // ---------- канал данных ----------
-
-    private fun transfer(cmd: String): List<String> {
-        val data = openData()
-        val r = command(cmd)
-        if (r.code != 150 && r.code != 125) {
-            Io.close(data)
-            throw FtpException(r.code, r.text)
-        }
-        val stream = protectData(data)
-        val text: String = try {
-            readAll(stream)
-        } finally {
-            Io.close(stream)
-        }
-        val fin = reply()
-        if (fin.code !in 200..299) throw FtpException(fin.code, fin.text)
-        return text.split('\n')
-    }
-
-    private fun protectData(plain: Socket): Socket {
-        if (!dataEncrypted) return plain
-        // Канал данных сверяем с отпечатком сертификата, закреплённым на канале управления:
-        // подменить канал данных другим сервером (MITM) не выйдет.
-        val pinned = fingerprint
-        if (pinned.isNullOrEmpty()) {
-            Io.close(plain)
-            throw IOException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ftp_err_not_confirmed))
-        }
-        val ctx = tlsContext ?: FtpTls.sharedContext(legacyOnly).also { tlsContext = it }
-        val ssl = try {
-            // Имя и порт в createSocket — это «адрес сервера» для поиска сессии в кэше
-            // контекста: указываем канал управления (host:serverPort), тогда канал данных
-            // с того же адреса возобновляет его TLS-сессию (require_ssl_reuse в vsftpd).
-            (ctx.socketFactory.createSocket(plain, host, serverPort, true) as SSLSocket).also {
-                it.useClientMode = true
-                it.soTimeout = DATA_TIMEOUT
-                // BCJSSE ищет сессию для возобновления по адресу сокета, а у канала данных
-                // адрес свой (порт PASV), поэтому сессию канала управления передаём явно.
-                val sess = controlSession
-                if (sess != null) (it as? BCSSLSocket)?.setBCSessionToResume(sess)
-                // Те же версии, что на канале управления: иначе сессия не возобновится.
-                it.enabledProtocols = tlsProtocols
-                it.startHandshake()
-            }
-        } catch (e: Exception) {
-            Io.close(plain)
-            throw e
-        }
-        val fp = sessionFingerprint(ssl)
-        if (fp == null || !pinned.equals(fp, true)) {
-            Io.close(ssl)
-            throw IOException(
-                org.rxsync.ui.Str.get(org.rxsync.app.R.string.ftp_err_data_cert)
-            )
-        }
-        return ssl
-    }
-
-    /** Отпечаток SHA-256 сертификата сервера из сессии TLS (есть и у возобновлённой). */
-    private fun sessionFingerprint(ssl: SSLSocket): String? = try {
-        val cert = ssl.session.peerCertificates.firstOrNull() as? X509Certificate
-        cert?.let { sha256Hex(it.encoded) }
-    } catch (e: Exception) {
-        null
-    }
-
-    private fun readAll(s: Socket): String {
-        val out = ByteArrayOutputStream(4096)
-        val inp = s.getInputStream()
-        val buf = ByteArray(8192)
-        while (true) {
-            val n = try {
-                inp.read(buf)
-            } catch (e: TlsNoCloseNotifyException) {
-                // Сервер закрыл канал данных без close_notify: данные уже получены.
-                break
-            }
-            if (n < 0) break
-            out.write(buf, 0, n)
-            if (out.size() > MAX_LISTING) throw IOException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ftp_err_big_listing))
-        }
-        return String(out.toByteArray(), Charsets.UTF_8)
-    }
-
-    private fun openData(): Socket {
-        var port = -1
-        val p = command("PASV")
-        if (p.code == 227) port = FtpParsers.parsePasv(p.text)
-        if (port <= 0) {
-            val e = command("EPSV")
-            if (e.code == 229) port = FtpParsers.parseEpsv(e.text)
-        }
-        if (port <= 0) throw IOException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ftp_err_passive))
-        val d = Socket()
-        // Адрес берём управляющего соединения: это работает и за NAT/пробросом портов.
-        d.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT)
-        d.soTimeout = DATA_TIMEOUT
-        return d
+        data.encrypted = true
     }
 
     companion object {
-        private val CRLF = byteArrayOf('\r'.code.toByte(), '\n'.code.toByte())
         /** Поддержка MLSD по серверам «host:port»: ответ сервера запоминается на время запуска. */
         private val mlsdSupported = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
         /** Принимает ли сервер путь в команде MLSD (если нет — листинг с CWD). */
         private val mlsdPathOk = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
-        /** Предел строки ответа сервера и объёма листинга — защита от вредного/сломанного сервера. */
-        private const val MAX_LINE = 8 * 1024
-        private const val MAX_LISTING = 64 * 1024 * 1024
-        private const val CONNECT_TIMEOUT = 12000
-        private const val READ_TIMEOUT = 20000
-        private const val DATA_TIMEOUT = 30000
         /** Условный пароль для анонимного входа, когда пароль не задан (RFC 1635: адрес почты). */
         private const val ANON_PASS = "rxsync@example.org"
 
@@ -507,15 +268,6 @@ org.rxsync.ui.Str.get(org.rxsync.app.R.string.ftp_err_cert_changed)
         private fun lastLine(text: String): String {
             val lines = text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
             return lines.lastOrNull() ?: text.trim()
-        }
-
-        private fun sha256Hex(data: ByteArray): String {
-            val d = MessageDigest.getInstance("SHA-256").digest(data)
-            val sb = StringBuilder(d.size * 2)
-            for (b in d) {
-                sb.append(String.format("%02x", b.toInt() and 0xFF))
-            }
-            return sb.toString()
         }
     }
 }

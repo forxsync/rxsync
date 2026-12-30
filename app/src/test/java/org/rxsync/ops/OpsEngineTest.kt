@@ -1,0 +1,259 @@
+package org.rxsync.ops
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class OpsEngineTest {
+
+    private fun item(path: String, dir: Boolean = false, size: Long = 0L): OpsItem =
+        OpsItem(path, OpsPath.name(path), dir, size)
+
+    @Test
+    fun copyFileIntoFolder() {
+        val ops = MemOps()
+        ops.file("/a/f.txt", "привет")
+        ops.dir("/b")
+        val ev = TestEvents { OpsChoice.SKIP }
+        val res = OpsEngine(ops, ops, ev).copy(listOf(item("/a/f.txt", size = 12L)), "/b")
+        assertEquals(1, res.done)
+        assertEquals(0, res.skipped)
+        assertTrue(res.failures.isEmpty())
+        assertEquals("привет", ops.text("/b/f.txt"))
+        assertTrue(ev.conflicts.isEmpty())
+    }
+
+    @Test
+    fun copyConflictSkip() {
+        val ops = MemOps()
+        ops.file("/a/f.txt", "новое")
+        ops.file("/b/f.txt", "старое")
+        val ev = TestEvents { OpsChoice.SKIP }
+        val res = OpsEngine(ops, ops, ev).copy(listOf(item("/a/f.txt")), "/b")
+        assertEquals(0, res.done)
+        assertEquals(1, res.skipped)
+        assertEquals("старое", ops.text("/b/f.txt"))
+        assertEquals(listOf("/b/f.txt"), ev.conflicts)
+    }
+
+    @Test
+    fun copyConflictReplaceAllAsksOnce() {
+        val ops = MemOps()
+        ops.file("/a/1.txt", "новая1")
+        ops.file("/a/2.txt", "новая2")
+        ops.file("/b/1.txt", "старая1")
+        ops.file("/b/2.txt", "старая2")
+        val ev = TestEvents { OpsChoice.REPLACE_ALL }
+        val res = OpsEngine(ops, ops, ev).copy(listOf(item("/a/1.txt"), item("/a/2.txt")), "/b")
+        assertEquals(2, res.done)
+        assertEquals(listOf("/b/1.txt"), ev.conflicts)
+        assertEquals("новая1", ops.text("/b/1.txt"))
+        assertEquals("новая2", ops.text("/b/2.txt"))
+    }
+
+    @Test
+    fun copyFolderRecursively() {
+        val ops = MemOps()
+        ops.file("/a/sub/x.txt", "икс")
+        ops.dir("/b")
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.SKIP })
+            .copy(listOf(item("/a", dir = true)), "/b")
+        assertEquals(1, res.done)
+        assertEquals("икс", ops.text("/b/a/sub/x.txt"))
+    }
+
+    @Test
+    fun copyFolderMergeKeepsOtherFiles() {
+        val ops = MemOps()
+        ops.file("/a/x.txt", "новый")
+        ops.file("/b/a/x.txt", "старый")
+        ops.file("/b/a/y.txt", "чужой")
+        val ev = TestEvents { OpsChoice.MERGE }
+        val res = OpsEngine(ops, ops, ev).copy(listOf(item("/a", dir = true)), "/b")
+        assertEquals(0, res.failures.size)
+        assertEquals("новый", ops.text("/b/a/x.txt"))
+        assertEquals("чужой", ops.text("/b/a/y.txt"))
+    }
+
+    @Test
+    fun copyFolderReplaceDropsOldFiles() {
+        val ops = MemOps()
+        ops.file("/a/x.txt", "новый")
+        ops.file("/b/a/x.txt", "старый")
+        ops.file("/b/a/y.txt", "чужой")
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.REPLACE })
+            .copy(listOf(item("/a", dir = true)), "/b")
+        assertEquals(1, res.done)
+        assertEquals("новый", ops.text("/b/a/x.txt"))
+        assertNull(ops.text("/b/a/y.txt"))
+    }
+
+    @Test
+    fun copyFolderIntoItselfFails() {
+        val ops = MemOps()
+        ops.file("/a/x.txt", "икс")
+        ops.dir("/a/sub")
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.SKIP })
+            .copy(listOf(item("/a", dir = true)), "/a/sub")
+        assertEquals(0, res.done)
+        assertEquals(1, res.failures.size)
+        assertEquals("/a", res.failures[0].path)
+        assertNull(ops.text("/a/sub/a/x.txt"))
+    }
+
+    @Test
+    fun copySameFolderSkips() {
+        val ops = MemOps()
+        ops.file("/a/f.txt", "текст")
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.SKIP })
+            .copy(listOf(item("/a/f.txt")), "/a")
+        assertEquals(0, res.done)
+        assertEquals(1, res.skipped)
+        assertEquals("текст", ops.text("/a/f.txt"))
+    }
+
+    @Test
+    fun moveSameSideRenames() {
+        val ops = MemOps()
+        ops.file("/a/f.txt", "текст")
+        ops.dir("/b")
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.SKIP })
+            .move(listOf(item("/a/f.txt")), "/b")
+        assertEquals(1, res.done)
+        assertNull(ops.text("/a/f.txt"))
+        assertEquals("текст", ops.text("/b/f.txt"))
+    }
+
+    @Test
+    fun moveSameSideReplacesExisting() {
+        val ops = MemOps()
+        ops.file("/a/f.txt", "новый")
+        ops.file("/b/f.txt", "старый")
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.REPLACE })
+            .move(listOf(item("/a/f.txt")), "/b")
+        assertEquals(1, res.done)
+        assertNull(ops.text("/a/f.txt"))
+        assertEquals("новый", ops.text("/b/f.txt"))
+    }
+
+    @Test
+    fun moveCrossSideCopiesThenDeletesSource() {
+        val src = MemOps()
+        val dst = MemOps()
+        src.file("/a/f.txt", "текст")
+        dst.dir("/b")
+        val res = OpsEngine(src, dst, TestEvents { OpsChoice.SKIP })
+            .move(listOf(item("/a/f.txt")), "/b")
+        assertEquals(1, res.done)
+        assertNull(src.text("/a/f.txt"))
+        assertEquals("текст", dst.text("/b/f.txt"))
+    }
+
+    @Test
+    fun moveCrossSideSkipKeepsSource() {
+        val src = MemOps()
+        val dst = MemOps()
+        src.file("/a/f.txt", "новый")
+        dst.file("/b/f.txt", "старый")
+        val res = OpsEngine(src, dst, TestEvents { OpsChoice.SKIP })
+            .move(listOf(item("/a/f.txt")), "/b")
+        assertEquals(0, res.done)
+        assertEquals(1, res.skipped)
+        assertEquals("новый", src.text("/a/f.txt"))
+        assertEquals("старый", dst.text("/b/f.txt"))
+    }
+
+    @Test
+    fun moveCrossSideCopyFailureKeepsSource() {
+        val src = MemOps()
+        val dst = MemOps()
+        src.file("/a/f.txt", "текст")
+        src.deny.add("/a/f.txt")
+        dst.dir("/b")
+        val res = OpsEngine(src, dst, TestEvents { OpsChoice.SKIP })
+            .move(listOf(item("/a/f.txt")), "/b")
+        assertEquals(0, res.done)
+        assertEquals(1, res.failures.size)
+        assertEquals("текст", src.text("/a/f.txt"))
+        assertNull(dst.text("/b/f.txt"))
+    }
+
+    @Test
+    fun deleteFolderRemovesTree() {
+        val ops = MemOps()
+        ops.file("/a/sub/x.txt", "икс")
+        ops.file("/a/y.txt", "игрек")
+        ops.file("/keep.txt", "остаётся")
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.SKIP })
+            .delete(listOf(item("/a", dir = true)))
+        assertEquals(1, res.done)
+        assertTrue(res.failures.isEmpty())
+        assertEquals(0, ops.list("/").size - 1)
+        assertEquals("остаётся", ops.text("/keep.txt"))
+    }
+
+    @Test
+    fun copyContinuesAfterFailure() {
+        val ops = MemOps()
+        ops.file("/a/1.txt", "один")
+        ops.file("/a/2.txt", "два")
+        ops.deny.add("/a/1.txt")
+        ops.dir("/b")
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.SKIP })
+            .copy(listOf(item("/a/1.txt"), item("/a/2.txt")), "/b")
+        assertEquals(1, res.done)
+        assertEquals(1, res.failures.size)
+        assertEquals("/a/1.txt", res.failures[0].path)
+        assertEquals("два", ops.text("/b/2.txt"))
+        assertNull(ops.text("/b/1.txt"))
+    }
+
+    @Test
+    fun copyStopsBetweenItems() {
+        val ops = MemOps()
+        ops.file("/a/1.txt", "один")
+        ops.file("/a/2.txt", "два")
+        ops.dir("/b")
+        var stop = false
+        ops.afterOpen = { stop = true }
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.SKIP }, { stop })
+            .copy(listOf(item("/a/1.txt"), item("/a/2.txt")), "/b")
+        assertEquals(0, res.done)
+        assertTrue(res.failures.isEmpty())
+        assertNull(ops.text("/b/1.txt"))
+        assertNull(ops.text("/b/2.txt"))
+        assertFalse(ops.files.containsKey("/b/1.txt"))
+    }
+
+    @Test
+    fun copyOneStreamAtATimeWritesFile() {
+        val ops = MemOps()
+        ops.dualStreams = false
+        ops.file("/a/f.txt", "привет")
+        ops.file("/b/f.txt", "старое")
+        val ev = TestEvents { OpsChoice.REPLACE }
+        val res = OpsEngine(ops, ops, ev).copy(listOf(item("/a/f.txt")), "/b")
+        assertEquals(1, res.done)
+        assertTrue(res.failures.isEmpty())
+        assertEquals("привет", ops.text("/b/f.txt"))
+        assertEquals(1, ops.maxOpen)
+        assertEquals(0, ops.openNow)
+    }
+
+    @Test
+    fun copyOneStreamAtATimeFailureLeavesNoDest() {
+        val ops = MemOps()
+        ops.dualStreams = false
+        ops.file("/a/f.txt", "привет")
+        ops.dir("/b")
+        var stop = false
+        ops.afterOpen = { stop = true }
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.SKIP }, { stop })
+            .copy(listOf(item("/a/f.txt")), "/b")
+        assertEquals(0, res.done)
+        assertNull(ops.text("/b/f.txt"))
+        assertEquals(0, ops.openNow)
+    }
+}

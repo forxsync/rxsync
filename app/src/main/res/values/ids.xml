@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Поле ввода в окне InputDialog: id нужен, чтобы введённый текст пережил поворот. -->
+    <item name="dialog_input" type="id" />
+</resources>

@@ -6,7 +6,6 @@ import android.content.Intent
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
-import java.util.concurrent.ConcurrentLinkedQueue
 import org.rxsync.data.Diag
 import org.rxsync.data.Links
 import org.rxsync.data.Profile
@@ -23,16 +22,12 @@ import org.rxsync.app.R
  */
 class SyncService : Service() {
 
-    private val queue = ConcurrentLinkedQueue<String>()
-    @Volatile
-    private var working = false
+    /** Очередь профилей и номер последнего запуска: что запускать и когда останавливаться. */
+    private val queue = SyncQueue()
 
     /** Профиль, который сейчас выполняется в очереди (для остановки по [onTimeout]). */
     @Volatile
     private var currentId: String? = null
-
-    /** Номер последнего запуска службы: stopSelf с ним не остановит службу, если пришёл новый. */
-    private var lastStartId = 0
 
     /** Ведущий пары, чей ведомый сейчас в очереди, и его итог — для общего уведомления. */
     private var pairLeader: Profile? = null
@@ -42,20 +37,23 @@ class SyncService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val ids = intent?.getStringArrayListExtra(EXTRA_IDS).orEmpty()
-        // Добавление в очередь, проверка пустоты и запуск потока — под одной блокировкой
-        // с workLoop: иначе профиль, добавленный в момент остановки, мог потеряться.
-        val startWorker = synchronized(this) {
-            lastStartId = startId
-            if (ids.isNotEmpty()) queue.addAll(ids)
-            if (!working && queue.isNotEmpty()) {
-                working = true
-                true
-            } else false
-        }
-        try {
+        // Добавление в очередь и запуск потока — под одной блокировкой с workLoop
+        // (внутри SyncQueue): иначе профиль, добавленный в момент остановки, мог потеряться.
+        val startWorker = queue.start(ids, startId)
+        val foreground = try {
             startForeground(FG_ID, Notifier.foreground(this, getString(R.string.profile_schedule_title)))
+            true
         } catch (e: Exception) {
             Diag.warn("SyncService", e)
+            false
+        }
+        if (!foreground && startWorker) {
+            // Без уведомления фоновая служба не имеет права работать: система
+            // останавливает её и завершает приложение. Синхронизацию не запускаем,
+            // снимаем отметку о работе и останавливаемся.
+            queue.clearWorking()
+            stopSelf(startId)
+            return START_NOT_STICKY
         }
         if (startWorker) {
             Thread { work() }.start()
@@ -95,21 +93,16 @@ class SyncService : Service() {
         while (true) {
             val id = queue.poll()
             if (id == null) {
-                synchronized(this) {
-                    if (queue.isEmpty()) {
-                        working = false
-                        try {
-                            stopForeground(STOP_FOREGROUND_REMOVE)
-                        } catch (ignored: Exception) {
-                            // Служба уже остановлена системой.
-                        }
-                        // stopSelf с номером последнего запуска: если в это время пришёл новый
-                        // onStartCommand, служба не останавливается и новый профиль не теряется.
-                        stopSelf(lastStartId)
-                        return
-                    }
+                val stopId = queue.finishIfEmpty() ?: continue
+                try {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                } catch (ignored: Exception) {
+                    // Служба уже остановлена системой.
                 }
-                continue
+                // stopSelf с номером последнего запуска: если в это время пришёл новый
+                // onStartCommand, служба не останавливается и новый профиль не теряется.
+                stopSelf(stopId)
+                return
             }
             ProfileStore.init(this)
             val profile = ProfileStore.get(id) ?: continue

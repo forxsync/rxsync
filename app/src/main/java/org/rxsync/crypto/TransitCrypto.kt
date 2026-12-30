@@ -36,17 +36,17 @@ import org.rxsync.data.Diag
 object TransitCrypto {
 
     const val CHUNK_SIZE = 256 * 1024
-    private const val TAG_BITS = 128
+    internal const val TAG_BITS = 128
     private const val DATA_KEY_LEN = 32
     private const val SALT_LEN = 16
     private const val IV_LEN = 12
-    private const val ID_LEN = 16
-    private const val PREFIX_LEN = 8
-    private const val OBJ_HEADER_LEN = 5 + 1 + ID_LEN + PREFIX_LEN + 4 + 1
+    internal const val ID_LEN = 16
+    internal const val PREFIX_LEN = 8
+    internal const val OBJ_HEADER_LEN = 5 + 1 + ID_LEN + PREFIX_LEN + 4 + 1
 
-    private val OBJ_MAGIC = "RXSE1".toByteArray(Charsets.US_ASCII)
+    internal val OBJ_MAGIC = "RXSE1".toByteArray(Charsets.US_ASCII)
     private val IDX_MAGIC = "RXSI".toByteArray(Charsets.US_ASCII)
-    private const val OBJ_VERSION: Byte = 1
+    internal const val OBJ_VERSION: Byte = 1
     private const val IDX_VERSION: Byte = 1
 
     // Argon2id: 64 МиБ, 3 прохода, 1 поток — как у зашифрованного экспорта настроек.
@@ -101,13 +101,13 @@ object TransitCrypto {
         return out
     }
 
-    private fun newCipher(): Cipher = Cipher.getInstance("AES/GCM/NoPadding")
+    internal fun newCipher(): Cipher = Cipher.getInstance("AES/GCM/NoPadding")
 
     /**
      * Шифрует или расшифровывает один чанк готовым [cipher]. Вызов init сбрасывает состояние
      * экземпляра, поэтому его можно переиспользовать от чанка к чанку.
      */
-    private fun gcmSeal(cipher: Cipher, key: SecretKeySpec, nonce: ByteArray, aad: ByteArray, plain: ByteArray): ByteArray {
+    internal fun gcmSeal(cipher: Cipher, key: SecretKeySpec, nonce: ByteArray, aad: ByteArray, plain: ByteArray): ByteArray {
         cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BITS, nonce))
         cipher.updateAAD(aad)
         return cipher.doFinal(plain)
@@ -119,14 +119,14 @@ object TransitCrypto {
         return cipher.doFinal(ct)
     }
 
-    private fun gcmSeal(key: ByteArray, nonce: ByteArray, aad: ByteArray, plain: ByteArray): ByteArray =
+    internal fun gcmSeal(key: ByteArray, nonce: ByteArray, aad: ByteArray, plain: ByteArray): ByteArray =
         gcmSeal(newCipher(), SecretKeySpec(key, "AES"), nonce, aad, plain)
 
     private fun gcmOpen(key: ByteArray, nonce: ByteArray, aad: ByteArray, ct: ByteArray): ByteArray =
         gcmOpen(newCipher(), SecretKeySpec(key, "AES"), nonce, aad, ct)
 
     /** Расшифровка чанка без исключения: null — тег не сошёлся. */
-    private fun gcmOpenOrNull(cipher: Cipher, key: SecretKeySpec, nonce: ByteArray, aad: ByteArray, ct: ByteArray): ByteArray? =
+    internal fun gcmOpenOrNull(cipher: Cipher, key: SecretKeySpec, nonce: ByteArray, aad: ByteArray, ct: ByteArray): ByteArray? =
         try {
             gcmOpen(cipher, key, nonce, aad, ct)
         } catch (e: Exception) {
@@ -211,239 +211,25 @@ object TransitCrypto {
         return json to key
     }
 
-    /** Длина заголовка объекта — для проверки файла. */
-    fun isObjectFile(file: File): Boolean {
-        if (file.length() < OBJ_HEADER_LEN) return false
-        return try {
-            FileInputStream(file).use { ins ->
-                val m = ByteArray(5)
-                if (ins.read(m) != 5) return false
-                m.contentEquals(OBJ_MAGIC)
-            }
-        } catch (e: Exception) {
-            false
-        }
-    }
+    // Объекты архива (шифрование и расшифровка файлов) — в TransitFile.
 
-    /**
-     * Размер зашифрованного объекта для файла размером [plainSize]: заголовок, у каждого
-     * чанка — поле длины (4 байта) и тег. Нужен, чтобы оценить ход скачивания объекта.
-     */
-    fun objectSize(plainSize: Long): Long {
-        if (plainSize < 0) return OBJ_HEADER_LEN.toLong()
-        // Пустой файл — один пустой чанк; полный чанк в конце не дополняется пустым.
-        val chunks = maxOf(1, (plainSize + CHUNK_SIZE - 1) / CHUNK_SIZE)
-        return OBJ_HEADER_LEN + plainSize + chunks * (TAG_BITS / 8 + 4)
-    }
+    /** Файл — объект архива RXSE1 (по заголовку). */
+    fun isObjectFile(file: File): Boolean = TransitFile.isObjectFile(file)
 
-    /**
-     * Шифрует файл [src] в объект [dst] (через .part + fsync + переименование).
-     * Возвращает SHA-256 открытого текста (hex). onProgress — сколько байт обработано.
-     */
-    fun encryptFile(src: File, dst: File, dataKey: ByteArray, fileId: ByteArray, onProgress: ((Long) -> Unit)? = null): String {
-        val prefix = randomBytes(PREFIX_LEN)
-        val header = ByteBuffer.allocate(OBJ_HEADER_LEN)
-            .put(OBJ_MAGIC).put(OBJ_VERSION).put(fileId).put(prefix)
-            .putInt(CHUNK_SIZE).put(0.toByte()).array()
-        val part = File(dst.parentFile, dst.name + ".part")
-        val digest = MessageDigest.getInstance("SHA-256")
-        var done = 0L
-        try {
-            BufferedInputStream(FileInputStream(src)).use { ins ->
-                FileOutputStream(part).use { fos ->
-                    val out = BufferedOutputStream(fos, 64 * 1024)
-                    out.write(header)
-                    val cipher = newCipher()
-                    val key = SecretKeySpec(dataKey, "AES")
-                    // Буферы общие на все чанки файла: по одному на файл вместо аллокации на чанк.
-                    val buf = ByteArray(CHUNK_SIZE)
-                    val lenField = ByteArray(4)
-                    var index = 0
-                    var pending = -1
-                    while (true) {
-                        var len = 0
-                        if (pending >= 0) {
-                            buf[0] = pending.toByte()
-                            len = 1
-                            pending = -1
-                        }
-                        while (len < CHUNK_SIZE) {
-                            val r = ins.read(buf, len, CHUNK_SIZE - len)
-                            if (r < 0) break
-                            len += r
-                        }
-                        // Чанк последний, если он неполный или за ним нет данных.
-                        var last = len < CHUNK_SIZE
-                        if (!last) {
-                            val b = ins.read()
-                            if (b < 0) last = true else pending = b
-                        }
-                        // Полный чанк шифруется прямо из буфера, неполный — короткой копией.
-                        val chunk = if (len == CHUNK_SIZE) buf else buf.copyOf(len)
-                        val ct = gcmSeal(cipher, key, nonceFor(prefix, index), chunkAad(header, index, last), chunk)
-                        ByteBuffer.wrap(lenField).putInt(ct.size)
-                        out.write(lenField)
-                        out.write(ct)
-                        if (len > 0) digest.update(chunk, 0, len)
-                        // Открытый текст чанка в куче больше не нужен — затираем.
-                        wipe(chunk)
-                        if (chunk !== buf) wipe(buf)
-                        done += len
-                        onProgress?.invoke(done)
-                        index++
-                        if (last) break
-                    }
-                    out.flush()
-                    fos.fd.sync()
-                }
-            }
-            if (!part.renameTo(dst)) {
-                dst.delete()
-                if (!part.renameTo(dst)) throw CryptoException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.tc_err_rename_obj))
-            }
-            return hex(digest.digest())
-        } catch (e: Exception) {
-            part.delete()
-            throw e
-        }
-    }
+    /** Размер зашифрованного объекта для файла размером [plainSize]. */
+    fun objectSize(plainSize: Long): Long = TransitFile.objectSize(plainSize)
 
-    private fun nonceFor(prefix: ByteArray, index: Int): ByteArray =
-        prefix + ByteBuffer.allocate(4).putInt(index).array()
+    /** Шифрует файл [src] в объект [dst]; возвращает SHA-256 открытого текста (hex). */
+    fun encryptFile(
+        src: File, dst: File, dataKey: ByteArray, fileId: ByteArray, onProgress: ((Long) -> Unit)? = null
+    ): String = TransitFile.encryptFile(src, dst, dataKey, fileId, onProgress)
 
-    private fun chunkAad(header: ByteArray, index: Int, last: Boolean): ByteArray =
-        header + ByteBuffer.allocate(5).putInt(index).put(if (last) 1.toByte() else 0.toByte()).array()
-
-    /**
-     * Расшифровывает объект в [dst] и возвращает SHA-256 открытого текста (hex).
-     * [onProgress] получает, сколько байт открытого текста уже расшифровано.
-     * Признак последнего чанка в AAD обязателен: после него не должно быть данных,
-     * а до него — обрыва. Если задан [expectedSha256], он сверяется с полученным —
-     * отрезанный хвост или подмена объекта обнаруживаются.
-     */
+    /** Расшифровывает объект в [dst]; возвращает SHA-256 открытого текста (hex). */
     fun decryptFile(
         src: File,
         dst: File,
         dataKey: ByteArray,
         expectedSha256: String? = null,
         onProgress: ((Long) -> Unit)? = null
-    ): String {
-        val part = File(dst.parentFile, dst.name + ".part")
-        try {
-            val digest = MessageDigest.getInstance("SHA-256")
-            BufferedInputStream(FileInputStream(src)).use { ins ->
-                val header = ByteArray(OBJ_HEADER_LEN)
-                readFully(ins, header)
-                if (!header.copyOfRange(0, 5).contentEquals(OBJ_MAGIC)) throw CryptoException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.tc_err_not_object))
-                if (header[5] != OBJ_VERSION) throw CryptoException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.tc_err_version))
-                val prefix = header.copyOfRange(6 + ID_LEN, 6 + ID_LEN + PREFIX_LEN)
-                var sawLast = false
-                BufferedOutputStream(FileOutputStream(part)).use { out ->
-                    val cipher = newCipher()
-                    val key = SecretKeySpec(dataKey, "AES")
-                    var index = 0
-                    var done = 0L
-                    while (true) {
-                        val lenBuf = ByteArray(4)
-                        val r = readUpTo(ins, lenBuf)
-                        if (r <= 0) break
-                        if (r < 4) throw CryptoException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.tc_err_truncated))
-                        val ctLen = ByteBuffer.wrap(lenBuf).int
-                        if (ctLen < 16 || ctLen > CHUNK_SIZE + 16) throw CryptoException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.tc_err_damaged))
-                        val ct = ByteArray(ctLen)
-                        readFully(ins, ct)
-                        val nonce = nonceFor(prefix, index)
-                        // Писатель всегда заполняет чанк до CHUNK_SIZE, поэтому неполный чанк может
-                        // быть только последним. Полный обычно не последний, но бывает и последним.
-                        val full = ctLen == CHUNK_SIZE + 16
-                        val plain: ByteArray
-                        val last: Boolean
-                        if (full) {
-                            val normal = gcmOpenOrNull(cipher, key, nonce, chunkAad(header, index, false), ct)
-                            if (normal != null) {
-                                plain = normal
-                                last = false
-                            } else {
-                                plain = gcmOpenOrNull(cipher, key, nonce, chunkAad(header, index, true), ct)
-                                    ?: throw CryptoException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.tc_err_decrypt))
-                                last = true
-                            }
-                        } else {
-                            plain = gcmOpenOrNull(cipher, key, nonce, chunkAad(header, index, true), ct)
-                                ?: throw CryptoException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.tc_err_decrypt))
-                            last = true
-                        }
-                        out.write(plain)
-                        digest.update(plain)
-                        done += plain.size.toLong()
-                        onProgress?.invoke(done)
-                        wipe(plain)
-                        wipe(ct)
-                        index++
-                        if (last) {
-                            sawLast = true
-                            break
-                        }
-                    }
-                    if (!sawLast) throw CryptoException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.tc_err_incomplete))
-                    if (ins.read() >= 0) throw CryptoException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.tc_err_extra))
-                }
-            }
-            val sha = hex(digest.digest())
-            if (expectedSha256 != null && !expectedSha256.equals(sha, ignoreCase = true)) {
-                throw CryptoException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.tc_err_sha))
-            }
-            if (!part.renameTo(dst)) {
-                dst.delete()
-                if (!part.renameTo(dst)) throw CryptoException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.tc_err_rename_dec))
-            }
-            return sha
-        } catch (e: Exception) {
-            // Частично записанный открытый текст затираем перед удалением: папка назначения
-            // может быть в общей памяти устройства.
-            wipeFile(part)
-            throw e
-        }
-    }
-
-    /** Затирает файл нулями (по возможности) и удаляет его. */
-    private fun wipeFile(f: File) {
-        try {
-            if (f.exists() && f.isFile) {
-                java.io.RandomAccessFile(f, "rw").use { raf ->
-                    val len = raf.length()
-                    val zero = ByteArray(64 * 1024)
-                    var pos = 0L
-                    while (pos < len) {
-                        val n = minOf(zero.size.toLong(), len - pos).toInt()
-                        raf.write(zero, 0, n)
-                        pos += n
-                    }
-                    raf.setLength(0)
-                }
-            }
-        } catch (e: Exception) {
-            Diag.warn("TransitCrypto", e)
-        }
-        f.delete()
-    }
-
-    private fun readFully(ins: BufferedInputStream, buf: ByteArray) {
-        var off = 0
-        while (off < buf.size) {
-            val r = ins.read(buf, off, buf.size - off)
-            if (r < 0) throw CryptoException(org.rxsync.ui.Str.get(org.rxsync.app.R.string.tc_err_truncated))
-            off += r
-        }
-    }
-
-    private fun readUpTo(ins: BufferedInputStream, buf: ByteArray): Int {
-        var off = 0
-        while (off < buf.size) {
-            val r = ins.read(buf, off, buf.size - off)
-            if (r < 0) break
-            off += r
-        }
-        return off
-    }
+    ): String = TransitFile.decryptFile(src, dst, dataKey, expectedSha256, onProgress)
 }

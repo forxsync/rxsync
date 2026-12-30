@@ -9,6 +9,7 @@
 #   OUTROOT — куда класть собранное, по умолчанию build/native/rsync
 # На x86_64-хосте инструменты NDK запускаются напрямую; на другом (например, arm64)
 # нужен qemu-user (qemu-x86_64-static) и переменная QEMU.
+# Собирается только arm64-v8a: другие архитектуры в APK не входят (app/src/main/jniLibs).
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="${SRC:-$ROOT/vendor/rsync}"
@@ -34,7 +35,7 @@ build() {
   OUT=$OUTROOT/$ABI
   mkdir -p $OUT
   LIB=$SYSROOT/usr/lib/$LIBDIR/21
-  CFLAGS="--target=$TRIPLE --sysroot=$SYSROOT -O2 -DHAVE_CONFIG_H -I. -Ipopt -Izlib -fPIE -Wno-everything"
+  CFLAGS="--target=$TRIPLE --sysroot=$SYSROOT -Os -DHAVE_CONFIG_H -I. -Ipopt -Izlib -fPIE -Wno-everything"
   OBJS=""
   while read -r f; do
     [ -z "$f" ] && continue
@@ -66,9 +67,7 @@ build() {
 for t in "$@"; do
   case $t in
     arm64-v8a) build arm64-v8a aarch64-linux-android21 aarch64linux aarch64-linux-android aarch64 ;;
-    armeabi-v7a) build armeabi-v7a armv7a-linux-androideabi21 armelf_linux_eabi arm-linux-androideabi arm ;;
-    x86) build x86 i686-linux-android21 elf_i386 i686-linux-android i686 ;;
-    x86_64) build x86_64 x86_64-linux-android21 elf_x86_64 x86_64-linux-android x86_64 ;;
-    *) echo "Неизвестный ABI: $t" >&2; exit 1 ;;
+    armeabi-v7a|x86|x86_64) echo "ABI $t не собирается: в поставке только arm64-v8a (app/src/main/jniLibs)" >&2; exit 1 ;;
+    *) echo "Неизвестный ABI: $t (собирается только arm64-v8a)" >&2; exit 1 ;;
   esac
 done

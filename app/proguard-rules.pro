@@ -54,7 +54,16 @@
 -keep class org.bouncycastle.crypto.kems.MLKEMExtractor { *; }
 
 # --- TLS для FTPS на Bouncy Castle (BCJSSE) ---
-# Провайдер регистрируется по имени класса и находит реализации по строкам имён
-# служб; без запрета R8 вырезает неиспользуемые из кода классы TLS и JSSE.
--keep class org.bouncycastle.jsse.** { *; }
--keep class org.bouncycastle.tls.** { *; }
+# Провайдер BCJSSE регистрируется в Security по имени "BCJSSE" и объявляет службы
+# (SSLContext.TLSv1.3 и другие) в своём конструкторе; реализации служб он создаёт
+# сам, напрямую из кода, поэтому R8 видит все нужные классы JSSE и TLS и сохраняет
+# только их: серверные классы, DTLS и наборы, которые приложению не нужны,
+# удаляются. По имени класса (ReflectionUtil.getDeclaredConstructor) загружаются
+# только шесть адаптеров версий Java из SSLSessionUtil и X509TrustManagerUtil —
+# их имена нельзя переименовывать и их конструкторы нельзя удалять.
+-keep class org.bouncycastle.jsse.provider.ExportSSLSession_7 { *; }
+-keep class org.bouncycastle.jsse.provider.ExportSSLSession_8 { *; }
+-keep class org.bouncycastle.jsse.provider.ImportSSLSession_7 { *; }
+-keep class org.bouncycastle.jsse.provider.ImportSSLSession_8 { *; }
+-keep class org.bouncycastle.jsse.provider.ExportX509TrustManager_7 { *; }
+-keep class org.bouncycastle.jsse.provider.ImportX509TrustManager_7 { *; }

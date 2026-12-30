@@ -39,8 +39,7 @@ class ScheduleReceiver : BroadcastReceiver() {
         val last = AppSettings.scheduleLastFire(context)
         // Если расписание ещё не срабатывало или телефон был выключен, смотрим последние
         // 12 часов: так запуск не потеряется из-за режима экономии энергии.
-        var from = if (last > 0) last else now - 12L * 3600L * 1000L
-        if (from >= now) from = now - 60L * 1000L
+        val from = ScheduleRules.windowFrom(last, now)
 
         val due = ScheduleAlarm.dueProfiles(context, from, now)
         ScheduleAlarm.reload(context)

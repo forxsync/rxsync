@@ -143,12 +143,4 @@ class ScheduleTest {
         assertFalse(Schedule.firedBetween(rows, thursday, at(2026, 12, 24, 17, 59)))
         assertFalse(Schedule.firedBetween(emptyList(), thursday, at(2026, 12, 25, 0, 0)))
     }
-
-    @Test
-    fun describeRows() {
-        // Короткие подписи дней недели — строковые ресурсы (проверяются на устройстве);
-        // здесь — сборка строки описания без экрана.
-        val rows = listOf(Schedule.Row(false, 8, 0), Schedule.Row(true, 10, 30, 1))
-        assertEquals("08:00; Пн 10:30", Schedule.describe(rows))
-    }
 }

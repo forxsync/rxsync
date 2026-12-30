@@ -7,6 +7,7 @@
 #   OUTROOT — куда класть собранное, по умолчанию build/native/helper
 # На x86_64-хосте инструменты NDK запускаются напрямую; на другом (например, arm64)
 # нужен qemu-user (qemu-x86_64-static) и переменная QEMU.
+# Собирается только arm64-v8a: другие архитектуры в APK не входят (app/src/main/jniLibs).
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$ROOT/app/src/main/cpp/rxssh.c"
@@ -31,7 +32,7 @@ build() {
   mkdir -p $OUT
   LIB=$SYSROOT/usr/lib/$LIBDIR/26
   RT=$TC/lib64/clang/12.0.8/lib/linux/libclang_rt.builtins-$BUILTINS-android.a
-  $CLANG --target=$TRIPLE --sysroot=$SYSROOT -O2 -fPIE -Wall -c $SRC -o $OUT/rxssh.o
+  $CLANG --target=$TRIPLE --sysroot=$SYSROOT -Os -fPIE -Wall -c $SRC -o $OUT/rxssh.o
   rm -f $OUT/rxssh
   $LLD -m $ARCH -pie --dynamic-linker=/system/bin/linker64 --sysroot=$SYSROOT -o $OUT/rxssh $LIB/crtbegin_dynamic.o $OUT/rxssh.o $LIB/crtend_android.o $RT -L$LIB -lc
   chmod 755 $OUT/rxssh
@@ -54,9 +55,7 @@ build() {
 for t in "$@"; do
   case $t in
     arm64-v8a) build arm64-v8a aarch64-linux-android26 aarch64linux aarch64-linux-android aarch64 ;;
-    armeabi-v7a) build armeabi-v7a armv7a-linux-androideabi26 armelf_linux_eabi arm-linux-androideabi arm ;;
-    x86) build x86 i686-linux-android26 elf_i386 i686-linux-android i686 ;;
-    x86_64) build x86_64 x86_64-linux-android26 elf_x86_64 x86_64-linux-android x86_64 ;;
-    *) echo "Неизвестный ABI: $t" >&2; exit 1 ;;
+    armeabi-v7a|x86|x86_64) echo "ABI $t не собирается: в поставке только arm64-v8a (app/src/main/jniLibs)" >&2; exit 1 ;;
+    *) echo "Неизвестный ABI: $t (собирается только arm64-v8a)" >&2; exit 1 ;;
   esac
 done

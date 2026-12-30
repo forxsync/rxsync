@@ -24,7 +24,17 @@ python3 tools/check_texts.py
 ./gradlew :app:testDebugUnitTest :app:lintRelease
 ```
 
+Gradle dependencies are verified by checksums in `gradle/verification-metadata.xml`: if the build finds no matching entry in the file or a checksum does not match, it stops. After adding or updating a dependency in `app/build.gradle`, update the file (it only gains entries):
+
+```
+./gradlew --write-verification-metadata sha256 assembleDebug testDebugUnitTest
+```
+
+and include it in your change.
+
 `check_versions.py` reports where the version in the documentation differs from `app/build.gradle`; `check_docs.py` checks links in the READMEs and guides; `check_native_sha256.py` checks that the executable files in `jniLibs` have not changed; `check_texts.py` checks that code and documentation contain no internal notes. If you edited `docs/`, regenerate the guides in `app/src/main/assets` with `tools/make_guide_txt.py` (see README).
+
+`tools/run_rxssh_asan.sh` checks `rxssh` under AddressSanitizer: it builds `rxssh` and the driver `tools/rxssh_asan_test.c` for x86_64 (requires NDK r23b) and runs it via adb on an emulator with the x86_64 ABI. The driver checks 10 scenarios (header, arguments, socket name and token limits, no server, non-blocking stdin, fuzzing); AddressSanitizer messages count as a failure. On the emulator AddressSanitizer sometimes crashes at start-up before `main`; the driver then reruns the scenario, which is not an `rxssh` failure.
 
 ## How the code is organised (briefly)
 
@@ -37,4 +47,4 @@ python3 tools/check_texts.py
 
 ## License
 
-The project is distributed under GPL-3.0-only (see [LICENSE](LICENSE) and [NOTICE.en.md](NOTICE.en.md)); changes are distributed under the same terms. The Rxsync source code was created with the help of AI assistants under the author's direction; the author sets the requirements and maintains the project.
+The project is distributed under GPL-3.0-only (see [LICENSE](LICENSE) and [NOTICE.en.md](NOTICE.en.md)); changes are distributed under the same terms. The Rxsync source code was created with the help of AI assistants; the author sets the requirements and maintains the project.
