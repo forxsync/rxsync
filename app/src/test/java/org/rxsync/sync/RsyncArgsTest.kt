@@ -72,6 +72,24 @@ class RsyncArgsTest {
     }
 
     @Test
+    fun buildArgsExcludesTrashAndAddsBackupDirForBackupOption() {
+        val p = profile()
+        p.direction = Direction.LOCAL
+        val now = 1798743600000L
+        val args = RsyncArgs.buildArgs("rsync", p, "/a", "/b", now = now)
+        assertTrue(args.contains("--exclude=.rxsync-trash"))
+        assertFalse(args.any { it.startsWith("--backup-dir=") })
+        p.options = listOf("-v", "-r", "--delete", "--backup")
+        p.optionsSet = true
+        val a2 = RsyncArgs.buildArgs("rsync", p, "/a", "/b", now = now)
+        assertTrue(a2.contains("--backup-dir=.rxsync-trash/" + org.rxsync.ops.TrashRules.dateName(now)))
+        // Без опции «резервная папка» папка резерва не подставляется.
+        p.options = listOf("-v", "-r", "--delete")
+        val a3 = RsyncArgs.buildArgs("rsync", p, "/a", "/b", now = now)
+        assertFalse(a3.any { it.startsWith("--backup-dir=") })
+    }
+
+    @Test
     fun modulePathStripsLeadingSlash() {
         assertEquals("data", RsyncArgs.modulePath("/data"))
         assertEquals("", RsyncArgs.modulePath("/"))

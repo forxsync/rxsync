@@ -5,6 +5,7 @@ import org.rxsync.data.Direction
 import org.rxsync.data.HostSpec
 import org.rxsync.data.Profile
 import org.rxsync.data.Protocol
+import org.rxsync.ops.TrashRules
 
 /** Чистые вычисления rsync: командная строка, адрес модуля и демона, разбор размеров. Без Android —
  * проверяется JVM-тестами; [RsyncRunner] вызывает эти функции. */
@@ -15,7 +16,8 @@ internal object RsyncArgs {
         profile: Profile,
         source: String,
         target: String,
-        extra: List<String> = emptyList()
+        extra: List<String> = emptyList(),
+        now: Long = System.currentTimeMillis()
     ): List<String> {
         val args = ArrayList<String>()
         args.add(rsyncPath)
@@ -25,10 +27,19 @@ internal object RsyncArgs {
         // (rsync 3.0.x, протокол < 31) не знают --info=del и отвечают «unknown option».
         args.add("--info=progress2")
         args.add("-8")
+        // Папка корзины профиля не участвует в синхронизации (и защищена от --delete).
+        args.add("--exclude=${TrashRules.FOLDER}")
         val opts = if (profile.optionsSet) profile.options else Profile.DEFAULT_OPTIONS
         for (opt in opts) {
             val t = opt.trim()
             if (t.isNotEmpty() && t != "-8") args.add(t)
+        }
+        // «Резервная папка»: заменяемые и удаляемые файлы rsync сам уводит в корзину профиля
+        // рядом с папкой назначения.
+        if (opts.any { it.trim() == "--backup" || it.trim() == "-b" } &&
+            opts.none { it.trim().startsWith("--backup-dir") }
+        ) {
+            args.add("--backup-dir=${TrashRules.FOLDER}/${TrashRules.dateName(now)}")
         }
         if (profile.direction != Direction.LOCAL && profile.protocol != Protocol.SSH) {
             args.add("--port=${profile.port}")

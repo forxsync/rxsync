@@ -33,6 +33,7 @@ object RsyncOptionsDialog {
         Opt("-a", R.string.rsopt_archive_mode, R.string.rsopt_permissions_owners_times_links_includes),
         Opt("--no-perms", R.string.rsopt_no_permissions, R.string.rsopt_do_not_change_permissions_on_the_receive),
         Opt("--delete", R.string.rsopt_delete_extra, R.string.rsopt_delete_extra_files_on_the_receiver),
+        Opt("--backup", R.string.rsopt_backup, R.string.rsopt_backup_desc),
         Opt("--partial", R.string.rsopt_partial_files, R.string.rsopt_keep_partial_file_on_interruption),
         Opt("-u", R.string.rsopt_do_not_touch_newer, R.string.rsopt_do_not_touch_files_that_are_newer_on_the),
         Opt("-n", R.string.rsopt_dry_run, R.string.rsopt_dry_run_without_changes),
