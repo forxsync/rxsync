@@ -73,9 +73,9 @@ class ProfileAdapter(
             // Профили могли измениться или поменяться местами — число то же.
             notifyItemRangeChanged(0, items.size)
         } else {
-            // Профили добавились или удалились: убираем старые строки и вставляем новые.
-            if (oldSize > 0) notifyItemRangeRemoved(0, oldSize)
-            if (items.size > 0) notifyItemRangeInserted(0, items.size)
+            // Профили добавились или удалились: полный пересчёт списка. Пошаговые уведомления
+            // «убрать все / вставить все» оставляли на экране карточку удалённого профиля.
+            notifyDataSetChanged()
         }
         return ordered.map { it.id } != list.map { it.id }
     }
