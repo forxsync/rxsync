@@ -26,7 +26,6 @@ class FtpOps(
     private val portValue = if (port > 0) port else 21
     private var client: FtpClient? = null
 
-    /** Отпечаток сертификата FTPS после подключения (для сохранения в профиль). */
     var fingerprint: String? = knownFingerprint
         private set
 
@@ -49,11 +48,9 @@ class FtpOps(
         return c
     }
 
-    /** Кэш последнего листинга: [stat] по файлам одной папки не шлёт MLSD на каждый. */
     private var cachePath: String? = null
     private var cacheList: List<OpsEntry> = emptyList()
 
-    /** Действие с соединением; ошибка — [OpsException] с текстом для пользователя. */
     private inline fun <T> act(block: (FtpClient) -> T): T {
         val c = open()
         return try {
@@ -64,10 +61,8 @@ class FtpOps(
         }
     }
 
-    /** Один канал управления FTP: чтение и запись одновременно невозможны. */
     override val dualStreams: Boolean get() = false
 
-    /** Путь на сервере — всегда от корня, без хвостовой косой черты. */
     private fun at(path: String): String {
         val p = OpsPath.trim(path)
         return if (p.startsWith("/")) p else "/$p"
@@ -119,7 +114,6 @@ class FtpOps(
         return GuardedOutput(s) { close() }
     }
 
-    /** Листинг изменился (или мог измениться): кэш сбрасывается. */
     private fun dropCache() {
         cachePath = null
         cacheList = emptyList()

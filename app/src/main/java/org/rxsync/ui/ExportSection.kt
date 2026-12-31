@@ -4,11 +4,8 @@ import android.widget.CheckBox
 import android.widget.EditText
 import org.rxsync.app.databinding.ActivitySettingsBinding
 
-/**
- * Секция «Экспорт настроек и профилей»: шифрование, пароль и ключи SSH в файле.
- * Без шифрования пароль и ключи недоступны; «Добавлять ключи SSH» снимается вместе
- * с «Добавлять пароли».
- */
+/** Секция «Экспорт настроек и профилей»: шифрование, пароль и ключи SSH в файле. Без шифрования
+ * пароль и ключи недоступны; «Добавлять ключи SSH» снимается вместе с «Добавлять пароли». */
 class ExportSection(binding: ActivitySettingsBinding) {
 
     private val encryptCheck: CheckBox = binding.setEncrypt
@@ -34,22 +31,16 @@ class ExportSection(binding: ActivitySettingsBinding) {
         }
     }
 
-    /** Шифровать экспортируемый файл. */
     val encrypt: Boolean get() = encryptCheck.isChecked
 
-    /** Добавлять в файл пароли (только при шифровании). */
     val withPasswords: Boolean get() = encrypt && withPasswordsCheck.isChecked
 
-    /** Добавлять в файл ключи SSH (только при шифровании). */
     val sshKeys: Boolean get() = encrypt && sshKeysCheck.isChecked
 
-    /** Добавлять все ключи SSH, а не только используемые (только при шифровании). */
     val sshAll: Boolean get() = sshAllCheck.isChecked
 
-    /** Введённый пароль экспортируемого файла. */
     fun password(): String = passwordField.text.toString()
 
-    /** Повтор пароля для проверки. */
     fun password2(): String = password2Field.text.toString()
 
     /** Ставит фокус в поле пароля или повтора (подсказка при ошибке ввода). */
@@ -81,7 +72,6 @@ class ExportSection(binding: ActivitySettingsBinding) {
         if (password2Field.text.isNotEmpty()) password2Field.setText("")
     }
 
-    /** Поля и галочки доступны по текущему выбору шифрования. */
     fun update() {
         val enc = encryptCheck.isChecked
         passwordField.isEnabled = enc

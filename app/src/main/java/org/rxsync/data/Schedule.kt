@@ -6,10 +6,8 @@ import java.util.Calendar
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Расписание синхронизации: список строк «ежедневно / еженедельно + время (+ день недели)».
- * Строки хранятся строкой JSON как в общих настройках приложения, так и в своём расписании профиля.
- */
+/** Расписание синхронизации: список строк «ежедневно / еженедельно + время (+ день недели)». Строки
+ * хранятся строкой JSON как в общих настройках приложения, так и в своём расписании профиля. */
 object Schedule {
 
     /** Одна строка расписания. [day]: 1 — понедельник … 7 — воскресенье (для еженедельной строки). */
@@ -20,23 +18,19 @@ object Schedule {
         val day: Int = 1
     )
 
-    /** Короткие названия дней недели (ресурсы): 1 — понедельник … 7 — воскресенье. */
     private val DAY_IDS = intArrayOf(
         R.string.sched_day_1, R.string.sched_day_2, R.string.sched_day_3, R.string.sched_day_4,
         R.string.sched_day_5, R.string.sched_day_6, R.string.sched_day_7
     )
 
-    /** Названия дней в описании строки: «по понедельникам». */
     private val DAY_FULL_IDS = intArrayOf(
         R.string.sched_day_full_1, R.string.sched_day_full_2, R.string.sched_day_full_3,
         R.string.sched_day_full_4, R.string.sched_day_full_5, R.string.sched_day_full_6,
         R.string.sched_day_full_7
     )
 
-    /** Короткие названия дней недели для списка выбора: 1 → «Пн». */
     fun dayLabels(ctx: Context): Array<String> = Array(7) { ctx.getString(DAY_IDS[it]) }
 
-    /** Короткое название дня недели: 1 → «Пн». */
     fun dayLabel(ctx: Context, day: Int): String =
         ctx.getString(DAY_IDS[(day - 1).coerceIn(0, DAY_IDS.size - 1)])
 
@@ -77,7 +71,6 @@ object Schedule {
         return rows
     }
 
-    /** Сохраняет расписание в строку JSON. */
     fun format(rows: List<Row>): String {
         val arr = JSONArray()
         for (r in rows) {
@@ -121,7 +114,6 @@ object Schedule {
         return best
     }
 
-    /** Было ли срабатывание строк в интервале (from, to]. */
     fun firedBetween(rows: List<Row>, from: Long, to: Long): Boolean {
         if (rows.isEmpty()) return false
         val t = nextTime(rows, from)

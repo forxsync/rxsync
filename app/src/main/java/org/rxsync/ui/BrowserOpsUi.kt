@@ -12,11 +12,8 @@ import org.rxsync.ops.OpsItem
 import org.rxsync.ops.OpsNames
 import org.rxsync.ops.OpsPath
 
-/**
- * Меню действий в окне обзора: копировать, вырезать, вставить, удалить, переименовать,
- * обновить. Одно меню «⋮» над списком служит и меню на отмеченных объектах, и меню
- * на пустом месте (вставить, обновить).
- */
+/** Меню действий в окне обзора: копировать, вырезать, вставить, удалить, переименовать, обновить.
+ *  */
 internal object BrowserOpsUi {
 
     internal const val MENU_ID = "browser:ops_menu"
@@ -52,7 +49,6 @@ internal object BrowserOpsUi {
         )
     }
 
-    /** Выбран пункт меню [index]. */
     fun menuChosen(f: BrowserFragment, index: Int) {
         val w = f.win ?: return
         when (w.opsMenu.getOrNull(index)) {
@@ -79,7 +75,6 @@ internal object BrowserOpsUi {
         return out
     }
 
-    /** Копировать или вырезать отмеченное: объекты — в буфер, затем отметки снимаются. */
     private fun copy(f: BrowserFragment, cut: Boolean) {
         val w = f.win ?: return
         val list = items(f)
@@ -92,11 +87,6 @@ internal object BrowserOpsUi {
         Toast.makeText(act, msg, Toast.LENGTH_SHORT).show()
     }
 
-    /**
-     * Вставить буфер в открытую папку: копирование или перемещение (если «вырезано»).
-     * Источник — профиль из буфера, назначение — профиль окна: серверы могут быть разными.
-     * У стороны устройства профиль-источник не нужен — хватает профиля окна.
-     */
     private fun paste(f: BrowserFragment) {
         val w = f.win ?: return
         val act = f.activity ?: return
@@ -118,7 +108,6 @@ internal object BrowserOpsUi {
         BrowserOpsRun.start(f, kind, srcProfile, clip.local, w.local, clip.items, w.pathText, clearClip = cut)
     }
 
-    /** «Очистить буфер»: скопированное и вырезанное забывается, на серверах ничего не меняется. */
     private fun clearClip(f: BrowserFragment) {
         val act = f.activity ?: return
         OpsClipboard.clear()

@@ -8,14 +8,10 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import org.rxsync.app.R
 
-/**
- * Спойлер «Дополнительные настройки темы» и поправки под ним: сброс, чёрно-белое
- * и полосатый фон. Градиент — в [AppearanceGradientUi], карточка профиля — в
- * [AppearanceCardUi].
- */
+/** Спойлер «Дополнительные настройки темы» и поправки под ним: сброс, чёрно-белое и полосатый фон.
+ * Градиент — в [AppearanceGradientUi], карточка профиля — в [AppearanceCardUi]. */
 internal object AppearanceAdvancedUi {
 
-    /** Открыт ли спойлер «Дополнительные настройки темы» (помнится, пока жив экран). */
     @Volatile
     private var advancedOpen = false
 
@@ -23,10 +19,8 @@ internal object AppearanceAdvancedUi {
     private val TIP_MONO = R.string.appearance_tip_mono
     private val TIP_STRIPES = R.string.appearance_tip_stripes
 
-    /**
-     * Заголовок спойлера. true — спойлер открыт и поправки надо показать;
-     * false — дальше блок не строится (простой вид — с примечанием, спойлер закрыт).
-     */
+    /** Заголовок спойлера. true — спойлер открыт и поправки надо показать; false — дальше блок не
+     * строится (простой вид — с примечанием, спойлер закрыт). */
     fun spoiler(b: AppearanceBuild): Boolean {
         val ctx = b.ctx
         val pal = b.pal
@@ -77,7 +71,6 @@ internal object AppearanceAdvancedUi {
         return advancedOpen
     }
 
-    /** Кнопка сброса поправок к выбранной теме. */
     fun reset(b: AppearanceBuild) {
         val ctx = b.ctx
         val pal = b.pal
@@ -132,7 +125,6 @@ internal object AppearanceAdvancedUi {
         }
     }
 
-    /** Полосатый фон: галка и два ползунка (шаг и плотность полос). */
     fun stripes(b: AppearanceBuild) {
         val stripesOn = b.eff.stripes.enabled
         b.box.addView(b.checkRow(R.string.appearance_stripes, stripesOn, 0, R.string.appearance_stripes, TIP_STRIPES) { checked ->

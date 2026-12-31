@@ -15,22 +15,14 @@ import org.rxsync.net.Ssh
 import org.rxsync.ui.Notifier
 import org.rxsync.app.R
 
-/**
- * Фоновая синхронизация по расписанию: запускает профили по очереди без открытого
- * приложения. Пока идёт работа, в шторке висит уведомление (этого требует Android
- * для фоновой службы); итог каждого профиля приходит обычным уведомлением и пишется
- * в его журнал.
- */
+/** Фоновая синхронизация по расписанию: запускает профили по очереди без открытого приложения. */
 class SyncService : Service() {
 
-    /** Очередь профилей и номер последнего запуска: что запускать и когда останавливаться. */
     private val queue = SyncQueue()
 
-    /** Профиль, который сейчас выполняется в очереди (для остановки по [onTimeout]). */
     @Volatile
     private var currentId: String? = null
 
-    /** Ведущий пары, чей ведомый сейчас в очереди, и его итог — для общего уведомления. */
     private var pairLeader: Profile? = null
     private var pairLeaderOutcome: SyncOutcome? = null
 
@@ -73,10 +65,6 @@ class SyncService : Service() {
         return START_NOT_STICKY
     }
 
-    /**
-     * Передний план не включился: причина — в журнал каждого профиля и уведомлением,
-     * повтор — как при отказе запуска из фона (время запуска не отмечалось).
-     */
     private fun onForegroundFailed(ids: List<String>) {
         val text = getString(R.string.schedule_fg_failed_note)
         for (id in ids) {
@@ -155,21 +143,10 @@ class SyncService : Service() {
         }
     }
 
-    /**
-     * Android 15 и новее: у службы типа dataSync есть предел — 6 часов работы за 24 часа.
-     * Когда предел исчерпан, система даёт несколько секунд, чтобы остановить службу, иначе
-     * приложение завершается системой с ошибкой. Останавливаем очередь и текущий запуск:
-     * итог профиля придёт обычным уведомлением, как при нажатии «Остановить».
-     */
     override fun onTimeout(startId: Int) {
         stopOnDataSyncTimeout()
     }
 
-    /**
-     * Android 15 (API 35) и новее: для службы с типом dataSync система вызывает эту
-     * перегрузку (startId, fgsType); перегрузка с одним startId относится к коротким
-     * службам и здесь не срабатывает. Обработчик общий.
-     */
     override fun onTimeout(startId: Int, fgsType: Int) {
         stopOnDataSyncTimeout()
     }
@@ -242,7 +219,6 @@ class SyncService : Service() {
         // Очередь обработается в этом же потоке: следующий poll() возьмёт ведомого.
     }
 
-    /** В фоне спросить пользователя о новом ключе сервера нельзя: подключение отклоняется. */
     private object NoPrompt : Ssh.HostKeyPrompt {
         override fun confirmNew(host: String, port: Int, keyType: String, fingerprint: String): Boolean = false
         override fun silent(): Boolean = true
@@ -252,14 +228,8 @@ class SyncService : Service() {
         private const val EXTRA_IDS = "ids"
         private const val EXTRA_FIRED_AT = "firedAt"
         private const val FG_ID = 7101
-        /** Предел удержания: страховка на случай, если служба завершится не штатно. */
         private const val WAKE_TIMEOUT_MS = 6L * 60 * 60 * 1000
 
-        /**
-         * Запускает службу. [firedAt] — время срабатывания расписания (0 — не по
-         * расписанию): его отмечает сама служба после выхода на передний план.
-         * [SyncStart.Result.BLOCKED] — система не разрешила фоновую службу.
-         */
         fun start(context: Context, profileIds: List<String>, firedAt: Long = 0L): SyncStart.Result {
             if (profileIds.isEmpty()) return SyncStart.Result.EMPTY
             val i = Intent(context.applicationContext, SyncService::class.java)

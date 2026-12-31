@@ -30,7 +30,6 @@ internal fun OpsEngine.copyFile(srcPath: String, dest: String, name: String): Bo
         complete
     }
 
-/** Копия файла через временный файл: одно соединение не ведёт чтение и запись сразу. */
 private fun OpsEngine.copyFileStaged(srcPath: String, dest: String, name: String): Boolean {
     var tmp: File? = null
     var complete = false
@@ -54,8 +53,6 @@ private fun OpsEngine.copyFileStaged(srcPath: String, dest: String, name: String
     return complete
 }
 
-/** Временный файл для копии через буфер: в каталоге [OpsEngine.tmpDir] (кэш приложения), если он
- * задан, с проверкой свободного места; иначе — системный временный файл. */
 private fun OpsEngine.newTempFile(srcPath: String): File {
     val dir = tmpDir ?: return File.createTempFile("rxsync_op_", ".tmp")
     if (!dir.isDirectory && !dir.mkdirs() && !dir.isDirectory) {
@@ -70,8 +67,6 @@ private fun OpsEngine.newTempFile(srcPath: String): File {
     return File.createTempFile("rxsync_op_", ".tmp", dir)
 }
 
-/** Переливает [inp] в [out] по частям; [count] — считать байты и показывать ход. true — поток
- * дочитан до конца, false — остановка или отмена. */
 private fun OpsEngine.pump(inp: InputStream, out: OutputStream, name: String, count: Boolean): Boolean {
     val buf = ByteArray(BUFFER)
     while (!cancelled()) {

@@ -1,21 +1,14 @@
 package org.rxsync.sync
 
-/**
- * Очередь профилей фоновой службы и её состояние: что запускать и когда останавливать
- * службу. Добавление в очередь, проверка пустоты и снятие отметки о работе идут под
- * одной блокировкой, чтобы профиль, добавленный в момент остановки, не терялся.
- * Без Android — проверяется юнит-тестом на JVM.
- */
+/** Очередь профилей фоновой службы и её состояние: что запускать и когда останавливать службу. */
 class SyncQueue {
 
     private val ids = ArrayDeque<String>()
 
-    /** Идёт ли работа очереди (работник запущен). */
     @Volatile
     var working: Boolean = false
         private set
 
-    /** Номер последнего запуска службы: stopSelf с ним не остановит службу, если пришёл новый. */
     @Volatile
     var lastStartId: Int = 0
         private set
@@ -38,7 +31,6 @@ class SyncQueue {
         working = false
     }
 
-    /** Следующий профиль из очереди; null — очередь пуста. */
     @Synchronized
     fun poll(): String? = ids.removeFirstOrNull()
 
@@ -48,10 +40,8 @@ class SyncQueue {
         ids.add(id)
     }
 
-    /**
-     * Очередь пуста: снять отметку о работе и вернуть номер последнего запуска для
-     * stopSelf; null — в очереди ещё есть профили, работник продолжает.
-     */
+    /** Очередь пуста: снять отметку о работе и вернуть номер последнего запуска для stopSelf; null
+     * — в очереди ещё есть профили, работник продолжает. */
     @Synchronized
     fun finishIfEmpty(): Int? {
         if (ids.isNotEmpty()) return null
@@ -59,11 +49,9 @@ class SyncQueue {
         return lastStartId
     }
 
-    /** Есть ли профили в очереди. */
     @Synchronized
     fun isEmpty(): Boolean = ids.isEmpty()
 
-    /** Очистить очередь (предел времени службы). */
     @Synchronized
     fun clear() {
         ids.clear()

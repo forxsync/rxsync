@@ -21,7 +21,6 @@ object SftpLs {
         val dirs = ArrayList<String>()
         val files = ArrayList<Entry>()
         var error: String? = null
-        /** Путь, который реально открыт (для домашнего каталога — абсолютный). */
         var path: String = ""
     }
 
@@ -71,10 +70,6 @@ object SftpLs {
         }
     }
 
-    /**
-     * Заполняет [r] содержимым каталога [path] (пустой — домашний каталог).
-     * Список заменяется целиком: при повторном вызове старые записи не остаются.
-     */
     private fun fill(client: SFTPClient, path: String?, r: Result) {
         r.dirs.clear()
         r.files.clear()
@@ -117,7 +112,6 @@ object SftpLs {
         }
     }
 
-    /** Текст ошибки для пользователя: своя ошибка SFTP — как есть, остальное — по коду ответа. */
     private fun errorText(e: Exception, path: String?): String =
         if (e is Ssh.SshException) e.message ?: org.rxsync.ui.Str.get(org.rxsync.app.R.string.sftp_err)
         else describeSftp(e, path ?: "/")
@@ -148,11 +142,8 @@ object SftpLs {
         }
     }
 
-    /**
-     * Соединение с SFTP-сервером, пока открыто окно обзора: переход по папкам
-     * переиспользует канал. Если сервер закрыл соединение, подключение одноразово
-     * повторяется.
-     */
+    /** Соединение с SFTP-сервером, пока открыто окно обзора: переход по папкам переиспользует
+     * канал. Если сервер закрыл соединение, подключение одноразово повторяется. */
     class Session(
         private val ctx: Context,
         private val profile: Profile,
@@ -161,7 +152,6 @@ object SftpLs {
         private var ssh: SSHClient? = null
         private var sftp: SFTPClient? = null
 
-        /** Открывает SSH-соединение и SFTP-канал, если их ещё нет. */
         private fun open() {
             if (sftp != null) return
             if (ssh != null) reset()
@@ -175,7 +165,6 @@ object SftpLs {
             ssh = c
         }
 
-        /** Закрывает канал и соединение (сервер мог закрыть их, пока окно было открыто). */
         private fun reset() {
             Io.close(sftp)
             sftp = null
@@ -183,7 +172,6 @@ object SftpLs {
             ssh = null
         }
 
-        /** Обрыв соединения, а не ответ сервера об ошибке (нет файла, нет прав и прочие). */
         private fun lost(e: Exception): Boolean = e is java.io.IOException && e !is SFTPException
 
         @Synchronized

@@ -6,23 +6,15 @@ import org.rxsync.data.Profile
 import org.rxsync.data.ProfileStore
 import org.rxsync.sync.RestoreRunner
 
-/**
- * Окно «Выберите данные для расшифровки»: архивы шифрующих профилей, другие пути
- * из профилей (назначения и источники), папка на устройстве и подсказка.
- * Выбор пункта окна передаётся экрану: восстановление архива профиля, поиск
- * в папке профиля или выбор папки на устройстве.
- */
+/** Окно «Выберите данные для расшифровки»: архивы шифрующих профилей, другие пути из профилей
+ * (назначения и источники), папка на устройстве и подсказка. */
 class DecryptSection(
     private val activity: SettingsActivity,
-    /** Восстановление архива профиля (автопоиск по его назначению). */
     private val openProfile: (String) -> Unit,
-    /** Восстановление с поиском в указанной папке профиля (устройство или сервер). */
     private val openAt: (String, String, Boolean) -> Unit,
-    /** Выбор папки на устройстве. */
     private val pickFolder: () -> Unit
 ) {
 
-    /** Что делать при выборе строки в окне «Выберите данные для расшифровки». */
     private class Action(
         val code: Int,
         val profileId: String = "",
@@ -30,7 +22,6 @@ class DecryptSection(
         val local: Boolean = true
     )
 
-    /** Показать окно «Выберите данные для расшифровки». */
     fun show() {
         DecryptChoiceDialog.show(activity, CONFIRM_DECRYPT, entries().first)
     }
@@ -46,11 +37,6 @@ class DecryptSection(
         }
     }
 
-    /**
-     * Строки окна «Выберите данные для расшифровки»: архивы шифрующих профилей, другие
-     * пути из профилей (назначения и источники), папка на устройстве и подсказка.
-     * Вместе со строками возвращаются действия выбора — по ключу строки.
-     */
     private fun entries(): Pair<List<DecryptChoiceDialog.Entry>, List<Action>> {
         val profiles = ProfileStore.all()
         val entries = ArrayList<DecryptChoiceDialog.Entry>()
@@ -125,7 +111,6 @@ class DecryptSection(
     }
 
     companion object {
-        /** Окно «Выберите данные для расшифровки». */
         const val CONFIRM_DECRYPT = "settings:decrypt"
         private const val DECRYPT_PROFILE = 1
         private const val DECRYPT_PATH = 2

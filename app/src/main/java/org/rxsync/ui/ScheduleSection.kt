@@ -13,20 +13,14 @@ import org.rxsync.data.AppSettings
 import org.rxsync.data.Schedule
 import org.rxsync.sync.ScheduleAlarm
 
-/**
- * Секция «Расписание» экрана профиля: участие в расписании, общее время или своё,
- * строки своего расписания. Об изменениях секция сообщает через [onChanged] и [onPicked].
- */
+/** Секция «Расписание» экрана профиля: участие в расписании, общее время или своё, строки своего
+ * расписания. Об изменениях секция сообщает через [onChanged] и [onPicked]. */
 class ScheduleSection(
     private val activity: FragmentActivity,
     binding: ActivityEditProfileBinding,
-    /** Профиль связан с ведущим: есть галка «запускать после ведущего». */
     private val isFollower: () -> Boolean,
-    /** Строки своего расписания профиля (из состояния экрана). */
     private val rows: () -> MutableList<Schedule.Row>,
-    /** Правка полей сейчас засчитывается: экран загружен и не заполняет форму. */
     private val active: () -> Boolean,
-    /** Что-то в расписании изменено: экран отмечает правку. */
     private val onChanged: () -> Unit
 ) {
 
@@ -56,13 +50,10 @@ class ScheduleSection(
         onChanged()
     }
 
-    /** Профиль участвует в расписании. */
     val enabled: Boolean get() = enabledCheck.isChecked
 
-    /** Запускать профиль после ведущего (только у связанного профиля). */
     val afterLeaderChecked: Boolean get() = afterLeader.isChecked
 
-    /** Своё расписание у профиля (а не общее время из настроек). */
     val own: Boolean get() = modeOwn.isChecked
 
     /** Показывает значения расписания профиля (или черновика экрана). */
@@ -112,7 +103,6 @@ class ScheduleSection(
     fun handles(id: String): Boolean =
         id.startsWith(ScheduleEditorUi.DAY_PREFIX) || id.startsWith(ScheduleEditorUi.TIME_PREFIX)
 
-    /** Выбор дня недели или времени в строке расписания профиля. */
     fun onPicked(id: String, action: String, extra: String?) {
         val list = rows()
         if (id.startsWith(ScheduleEditorUi.DAY_PREFIX)) {

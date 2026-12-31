@@ -7,10 +7,8 @@ import android.os.Bundle
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.FragmentActivity
 
-/**
- * Окно выбора времени (24-часовой вид), переживающее поворот: время приходит в
- * [ConfirmDialog.listen] строкой «часы|минуты».
- */
+/** Окно выбора времени (24-часовой вид), переживающее поворот: время приходит в
+ * [ConfirmDialog.listen] строкой «часы|минуты». */
 object TimePickDialog {
 
     internal const val ARG_HOUR = "arg_hour"
@@ -51,14 +49,9 @@ object TimePickDialog {
     }
 }
 
-/**
- * Окно выбора времени (см. [TimePickDialog]). Показывается системным окном выбора
- * времени; время при открытии берётся из аргументов, поэтому после поворота окно
- * показывает то же время, что и в строке расписания.
- */
+/** Окно выбора времени (см. */
 class TimePickFragment : DialogFragment() {
 
-    /** Ответ уже отправлен: закрытие окна после выбора отменой не считается. */
     private var answered = false
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {

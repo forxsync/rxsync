@@ -13,8 +13,6 @@ import org.rxsync.util.Io
 
 /** Поиск устройств по SSDP (UPnP): рассылка M-SEARCH, разбор ответов, чтение имени из описания. */
 
-// ---------- SSDP (UPnP) ----------
-
 internal fun NetDiscovery.Session.startSsdp() {
     val t = Thread {
         var sock: DatagramSocket? = null
@@ -92,11 +90,7 @@ internal fun NetDiscovery.Session.parseSsdp(pkt: DatagramPacket, seenLocation: M
     add(name, host, 1900, "UPnP", fromMdns = false)
 }
 
-/**
-     * Читает <friendlyName> из XML-описания UPnP обычным TCP-сокетом; при неудаче — пустая строка.
-     * Системный HttpURLConnection не используется: для http-адреса он всё равно поднимает
-     * системный стек TLS, а тот на части прошивок Android 12 падает с AssertionError.
-     */
+/** Читает <friendlyName> из XML-описания UPnP обычным TCP-сокетом; при неудаче — пустая строка. */
 internal fun NetDiscovery.Session.fetchFriendlyName(location: String): String {
     var socket: Socket? = null
     return try {

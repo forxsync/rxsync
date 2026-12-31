@@ -13,10 +13,8 @@ internal object OpsReplace {
     private const val CHARS = "0123456789abcdef"
     private val random = SecureRandom()
 
-    /** Наши временные и резервные имена: «.имя.rxsync-part-xxxxxx» и «.rxsync-old-xxxxxx». */
     private val STALE = Regex("""\.rxsync-(part|old)-[0-9a-f]{6}$""")
 
-    /** Временное имя для готовящейся копии объекта [name]. */
     fun partName(ops: FileOps, dir: String, name: String): String = freeName(ops, dir, ".$name$PART")
 
     /** Резервное имя для старого объекта [name] (скрытое: «.rxsync-old-xxxxxx»). */

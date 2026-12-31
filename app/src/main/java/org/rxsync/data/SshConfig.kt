@@ -2,13 +2,10 @@ package org.rxsync.data
 
 import android.content.Context
 
-/**
- * Два SSH-подключения профиля: [browse] — обзор папок по SFTP, [rsync] — rsync через
- * SSH. Адрес сервера и доверие к ключу (known_hosts по паре host:port) общие.
- */
+/** Два SSH-подключения профиля: [browse] — обзор папок по SFTP, [rsync] — rsync через SSH. Адрес
+ * сервера и доверие к ключу (known_hosts по паре host:port) общие. */
 object SshConfig {
 
-    /** Какой пароль брать из Secrets: обзора (sshpass_) или rsync (rsshpass_). */
     const val PASS_BROWSE = 0
     const val PASS_RSYNC = 1
 
@@ -18,12 +15,10 @@ object SshConfig {
         val user: String,
         val auth: String,
         val keyId: String,
-        /** Корень путей подключения (реальный путь сервера, соответствующий его «/»). */
         val root: String,
         val passKind: Int
     )
 
-    /** SSH-подключение для SFTP-обзора. */
     fun browse(profile: Profile): Conn = Conn(
         host = HostSpec.bare(profile.host),
         port = if (profile.sshPort > 0) profile.sshPort else 22,
@@ -34,11 +29,7 @@ object SshConfig {
         passKind = PASS_BROWSE
     )
 
-    /**
-     * SSH-подключение для rsync: логин и порт, способ входа, ключ и пароль можно брать
-     * из SFTP-обзора независимо двумя переключателями; если оба включены, это то же
-     * подключение, что и обзор (вместе с его корнем путей).
-     */
+    /** SSH-подключение для rsync: логин, порт и вход берутся из SFTP-обзора переключателями. */
     fun rsync(profile: Profile): Conn {
         val sftp = profile.access == Access.SFTP
         val useLogin = sftp && profile.rsyncSshUseBrowseLogin

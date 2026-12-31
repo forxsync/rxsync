@@ -8,19 +8,10 @@ import org.bouncycastle.tls.AlertDescription
 import org.bouncycastle.tls.TlsFatalAlert
 import org.bouncycastle.tls.TlsFatalAlertReceived
 
-/**
- * Разбор ошибок рукопожатия TLS и отпечаток сертификата FTPS-сервера.
- * Нужны [FtpClient]: по ошибке рукопожатия выбирается режим совместимости,
- * а канал данных сверяется с отпечатком канала управления.
- */
+/** Разбор ошибок рукопожатия TLS и отпечаток сертификата FTPS-сервера. */
 internal object FtpTlsSupport {
 
-    /**
-     * Рукопожашение TLS не состоялось по вине выбранной версии или шифров: alert
-     * (в том числе internal_error — так отвечает OpenSSL на неподдерживаемую версию)
-     * или ошибка рукопожатия JSSE. В режиме совместимости это значит, что сервер
-     * устаревшие TLS 1.0/1.1 не принимает. Обрыв соединения — не повод так считать.
-     */
+    /** Рукопожатие не состоялось из-за версии TLS или шифров: alert или ошибка JSSE. */
     fun handshakeRejected(e: Throwable): Boolean {
         var t: Throwable? = e
         while (t != null) {
@@ -44,10 +35,8 @@ internal object FtpTlsSupport {
         return if (s.length > 140) s.take(140) + "…" else s
     }
 
-    /**
-     * Сервер ответил TLS-alert'ом о неподходящей версии или не выбрал параметры:
-     * имеет смысл повторить с TLS 1.1/1.0. Обрыв связи и прочие ошибки — не повод.
-     */
+    /** Сервер ответил TLS-alert'ом о неподходящей версии или не выбрал параметры: имеет смысл
+     * повторить с TLS 1.1/1.0. Обрыв связи и прочие ошибки — не повод. */
     fun needsLegacy(e: Throwable): Boolean {
         var t: Throwable? = e
         var alert = false

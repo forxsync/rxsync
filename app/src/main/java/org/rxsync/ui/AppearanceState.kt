@@ -2,17 +2,14 @@ package org.rxsync.ui
 
 import org.rxsync.data.ThemeOverride
 
-/**
- * Переходы поправок темы при нажатиях в блоке «Внешний вид» — без Android,
- * чтобы их можно было проверить юнит-тестом на JVM.
- */
+/** Переходы поправок темы при нажатиях в блоке «Внешний вид» — без Android, чтобы их можно было
+ * проверить юнит-тестом на JVM. */
 object AppearanceState {
 
     /** Галка «Чёрно-белое»: при снятии сбрасывается и «метки статуса цветные». */
     fun setMono(o: ThemeOverride, on: Boolean): ThemeOverride =
         if (on) o.copy(mono = true) else o.copy(mono = false, statusesColored = null)
 
-    /** Галка «Метки статуса оставить цветными». */
     fun setStatusesColored(o: ThemeOverride, on: Boolean): ThemeOverride =
         o.copy(statusesColored = on)
 
@@ -24,7 +21,6 @@ object AppearanceState {
             stripesAlpha = (o.stripesAlpha ?: 10).coerceIn(0, 30)
         ) else o.copy(stripesOn = false)
 
-    /** Ползунки полосатого фона: шаг 1–10 dp и яркость 0–30 %. */
     fun setStripesValues(o: ThemeOverride, step: Int, alpha: Int): ThemeOverride =
         o.copy(
             stripesOn = true,
@@ -39,7 +35,6 @@ object AppearanceState {
             gradientStrength = strength, gradientAngle = angle
         ) else o.copy(gradientOn = false, gradientCard = false, gradientBg = false)
 
-    /** Правка градиента: карточка, фон, сила 5–100 %, угол 0–360°. */
     fun setGradientValues(
         o: ThemeOverride, card: Boolean, bg: Boolean, strength: Int, angle: Int
     ): ThemeOverride =
@@ -49,7 +44,6 @@ object AppearanceState {
             gradientAngle = angle.coerceIn(0, 360)
         )
 
-    /** Одна галка на папки и окантовку меток. */
     fun setAccent(o: ThemeOverride, on: Boolean): ThemeOverride =
         o.copy(folderAccent = on, tagAccent = on)
 

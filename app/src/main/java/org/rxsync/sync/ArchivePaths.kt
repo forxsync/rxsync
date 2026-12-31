@@ -2,10 +2,8 @@ package org.rxsync.sync
 
 import java.io.File
 
-/**
- * Проверки путей и имён из индекса архива перед распаковкой. Индекс мог быть
- * подделан, поэтому всё, что приходит из него, считается недоверенным.
- */
+/** Проверки путей и имён из индекса архива перед распаковкой. Индекс мог быть подделан, поэтому
+ * всё, что приходит из него, считается недоверенным. */
 object ArchivePaths {
 
     /** Путь из индекса безопасен для записи в выбранную папку? (только относительный, без «..»). */
@@ -22,10 +20,8 @@ object ArchivePaths {
         obj.isNotEmpty() && obj != "." && obj != ".." &&
             !obj.contains('/') && !obj.contains('\\') && !obj.contains('\u0000')
 
-    /**
-     * Файл [out] не выходит каноническим путём за папку [root] (корень, уже canonical).
-     * Сравнение построчное по разделителю: «/data/a» не считается частью «/data/ab».
-     */
+    /** Файл [out] не выходит каноническим путём за папку [root] (корень, уже canonical). Сравнение
+     * построчное по разделителю: «/data/a» не считается частью «/data/ab». */
     fun insideRoot(out: File, root: File): Boolean {
         val path = try {
             out.canonicalPath
@@ -40,7 +36,6 @@ object ArchivePaths {
     fun baseName(path: String): String =
         path.trim().trimEnd('/').substringAfterLast('/').trim()
 
-    /** Имя папки для источника-корня сервера: у «/» своего имени нет. */
     const val ROOT_NAME = "root"
 
     /** Путь — корень: «/», «//» и тому подобное; пустая строка корнем не считается. */
@@ -49,10 +44,8 @@ object ArchivePaths {
         return t.isNotEmpty() && t.trim('/').isEmpty()
     }
 
-    /**
-     * Имя источника для подпапки назначения и шифрованного архива: как [baseName],
-     * но у корня сервера («/») — [ROOT_NAME], иначе остаётся пустым.
-     */
+    /** Имя источника для подпапки назначения и шифрованного архива: как [baseName], но у корня
+     * сервера («/») — [ROOT_NAME], иначе остаётся пустым. */
     fun sourceName(path: String): String {
         val n = baseName(path)
         if (n.isNotEmpty()) return n

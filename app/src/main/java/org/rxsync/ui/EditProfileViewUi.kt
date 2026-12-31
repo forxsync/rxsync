@@ -11,8 +11,6 @@ import org.rxsync.data.Profile
 import org.rxsync.data.ProfileStore
 import org.rxsync.data.SshKeys
 
-    // ---------- Вид формы: что показано при текущих значениях ----------
-
     /** Пометки «(рекомендуется)» в списках типа доступа и протокола — для «Интернета». */
     internal fun EditProfileActivity.updateAccessLabels() {
         val internet = netInternet.isChecked
@@ -92,7 +90,6 @@ import org.rxsync.data.SshKeys
     internal fun EditProfileActivity.expandSpoiler(header: View, body: View) {
         if (body.visibility != View.VISIBLE) header.performClick()
     }
-
 
 /** Секции формы: ключи SSH, обзор папок, блоки, доверие серверу, меню, расписание и верхние поля. */
 internal fun EditProfileActivity.initSections() {
@@ -193,10 +190,8 @@ internal fun EditProfileActivity.initSections() {
         if (initialized && !loading) state.dirty = true
     }
 
-    /**
-     * Пишет текст в поле самой формой (не пользователем): на время записи слушатели
-     * не считают это правкой. Одинаковый текст не переписывается.
-     */
+    /** Пишет текст в поле самой формой (не пользователем): на время записи слушатели не считают это
+     * правкой. Одинаковый текст не переписывается. */
     internal fun EditProfileActivity.setTextQuiet(field: EditText, text: CharSequence) {
         if (field.text.toString() == text.toString()) return
         val prev = loading
@@ -248,7 +243,6 @@ internal fun EditProfileActivity.initSections() {
         updateSearchNet()
     }
 
-    /** Кнопка поиска в сети видна только для локальной сети (LAN). */
     internal fun EditProfileActivity.updateSearchNet() {
         val local = selectedDir() == Direction.LOCAL
         searchNet.visibility = if (!local && netLan.isChecked) View.VISIBLE else View.GONE

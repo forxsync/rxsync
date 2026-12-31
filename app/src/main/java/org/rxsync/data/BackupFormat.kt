@@ -4,12 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.rxsync.crypto.KeystoreSecret
 
-/**
- * Сборка и разбор JSON резервной копии (формат описан в [Backup]).
- * Секреты (пароли, ключ данных, парольные фразы) в JSON попадают только по запросу
- * и только внутрь зашифрованного файла; при разборе они сразу переносятся в массивы
- * символов и удаляются из объектов JSON.
- */
+/** Сборка и разбор JSON резервной копии (формат описан в [Backup]). */
 internal object BackupFormat {
 
     private val RUNTIME_KEYS = arrayOf(
@@ -18,7 +13,6 @@ internal object BackupFormat {
         "lastOkDest", "plainWarn", "plainDeleted"
     )
 
-    /** Собирает JSON резервной копии текущих настроек и профилей. */
     fun build(store: BackupStore, includePasswords: Boolean, includeKeys: Boolean, allKeys: Boolean): String {
         val root = JSONObject()
         root.put("format", Backup.FORMAT)
@@ -64,7 +58,6 @@ internal object BackupFormat {
         return root.toString(2)
     }
 
-    /** Пароли профиля в объект JSON: по запросу, с затиранием массивов после записи. */
     private fun putProfileSecrets(o: JSONObject, p: Profile, store: BackupStore) {
         putSecret(o, "rsyncPassword", store.secret(p.id, BackupStore.Secret.RSYNC))
         putSecret(o, "ftpPassword", store.secret(p.id, BackupStore.Secret.FTP))
@@ -81,7 +74,6 @@ internal object BackupFormat {
         }
     }
 
-    /** Ключи SSH в объект JSON: все или только используемые профилями. */
     private fun buildKeys(
         profiles: List<Profile>,
         store: BackupStore,
@@ -235,11 +227,6 @@ internal object BackupFormat {
         return keys
     }
 
-    /**
-     * Достаёт секрет из объекта JSON и удаляет его оттуда. org.json отдаёт только String,
-     * поэтому строка живёт до сборки мусора; дальше секрет хранится в CharArray, который
-     * можно затереть ([Backup.Data.wipeSecrets]).
-     */
     private fun optSecret(o: JSONObject, key: String): CharArray {
         if (!o.has(key) || o.isNull(key)) return CharArray(0)
         val s = o.optString(key, "")

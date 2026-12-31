@@ -14,10 +14,8 @@ import org.rxsync.data.ThemeData
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withRotation
 
-/**
- * Фон приложения из темы: цвет, поверх него (по желанию) полосы и шум.
- * Рисуется как обычный Drawable: фон окна.
- */
+/** Фон приложения из темы: цвет, поверх него (по желанию) полосы и шум. Рисуется как обычный
+ * Drawable: фон окна. */
 class ThemeBackgroundDrawable(
     private val density: Float,
     var theme: ThemeData,
@@ -33,7 +31,6 @@ class ThemeBackgroundDrawable(
     private var noiseShader: BitmapShader? = null
     private var noiseKey = ""
 
-    /** Обновляет палитру и параметры (когда тема поменялась). */
     fun set(theme: ThemeData, palette: Palette) {
         this.theme = theme
         this.palette = palette
@@ -82,10 +79,6 @@ class ThemeBackgroundDrawable(
         }
     }
 
-    /**
-     * Шум: мелкие точки «соль-перец» по всему фону. Плитка из случайных пикселей
-     * (не сетка и не квадраты), поэтому узор не распадается на блоки.
-     */
     private fun drawNoise(canvas: Canvas, b: Rect) {
         val shader = noiseShader() ?: return
         noisePaint.shader = shader

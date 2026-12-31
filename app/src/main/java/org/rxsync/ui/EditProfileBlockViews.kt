@@ -10,11 +10,6 @@ import android.widget.TextView
 import org.rxsync.app.R
 import java.util.Locale
 
-/**
- * Части [EditProfileBlocks]: доступ к полям раздутых блоков и раздувание блоков формы
- * редактора профиля по требованию (ViewStub).
- */
-
     internal val EditProfileBlocks.blockSshKey: View get() = sshBlock.findViewById(R.id.block_ssh_key)
     internal val EditProfileBlocks.blockSshPass: View get() = sshBlock.findViewById(R.id.block_ssh_pass)
     internal val EditProfileBlocks.sshPort: EditText get() = sshBlock.findViewById(R.id.edit_ssh_port)
@@ -54,8 +49,6 @@ import java.util.Locale
     internal val EditProfileBlocks.sshRootEdit: EditText get() = advancedBlock.findViewById(R.id.edit_ssh_root)
     internal val EditProfileBlocks.rsshRootEdit: EditText get() = advancedBlock.findViewById(R.id.edit_rssh_root)
     internal val EditProfileBlocks.rsyncRemotePath: EditText get() = advancedBlock.findViewById(R.id.edit_rsync_remote_path)
-
-    // ---------- Раздувание блоков (ViewStub) ----------
 
     /** На время привязки блока слушатели не считают изменения полей правкой. */
     internal fun EditProfileBlocks.bindBlock(stub: ViewStub, bind: (View) -> Unit): View {
@@ -229,4 +222,3 @@ import java.util.Locale
     }
 
     internal fun EditProfileBlocks.num(v: Int): String = String.format(Locale.ROOT, "%d", v)
-

@@ -9,7 +9,6 @@ import org.rxsync.data.AppSettings
 import org.rxsync.data.Schedule
 import org.rxsync.sync.ScheduleAlarm
 
-/** Настройки: переключатели уведомлений, Wi-Fi и расписания. */
 internal fun SettingsActivity.setupSwitches() {
         binding.setNotifications.setOnCheckedChangeListener { _, checked ->
             if (loading) return@setOnCheckedChangeListener

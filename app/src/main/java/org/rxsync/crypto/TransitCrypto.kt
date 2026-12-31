@@ -16,10 +16,8 @@ import org.bouncycastle.crypto.generators.Argon2BytesGenerator
 import org.bouncycastle.crypto.params.Argon2Parameters
 import org.rxsync.data.Diag
 
-/**
- * Шифрование транзитного архива: ключ данных (32 случайных байта), обёрнутый паролем
- * через Argon2id, и объекты формата RXSE1 (AES-256-GCM). Формат — в docs/Формат-архива.md.
- */
+/** Шифрование транзитного архива: ключ данных (32 случайных байта), обёрнутый паролем через
+ * Argon2id, и объекты формата RXSE1 (AES-256-GCM). Формат — в docs/Формат-архива.md. */
 object TransitCrypto {
 
     const val CHUNK_SIZE = 256 * 1024
@@ -44,8 +42,6 @@ object TransitCrypto {
     private const val IDX_FIXED = 4 + 1 + 4 + 4 + 4 + SALT_LEN // до соли включительно = 33
     private const val WRAPPED_LEN = IV_LEN + DATA_KEY_LEN + 16 // nonce + ключ с тегом = 60
     private const val IDX_HEADER = IDX_FIXED + WRAPPED_LEN
-    /** Потолки параметров Argon2id при чтении из файла (свои — 64 МиБ, 3, 1).
-     *  Память — 256 МиБ: с запасом к своим 64 МиБ и без риска OOM на слабом устройстве. */
     private const val MAX_KDF_MEM_KIB = 256 * 1024
     private const val MAX_KDF_ITERS = 16
     private const val MAX_KDF_PAR = 4 // 93
@@ -68,11 +64,7 @@ object TransitCrypto {
         if (b != null) Arrays.fill(b, 0.toByte())
     }
 
-    /**
-     * Ключ-обёртка из пароля: Argon2id с солью и параметрами из заголовка индекса.
-     * Пароль передаётся в Bouncy Castle как char[] (преобразователь UTF8 по умолчанию),
-     * без создания неизменяемой строки с паролем.
-     */
+    /** Ключ-обёртка из пароля: Argon2id с солью и параметрами из заголовка индекса. */
     fun deriveKek(password: CharArray, salt: ByteArray, memKib: Int, iters: Int, par: Int): ByteArray {
         val params = Argon2Parameters.Builder(Argon2Parameters.ARGON2_id)
             .withVersion(Argon2Parameters.ARGON2_VERSION_13)
@@ -90,10 +82,8 @@ object TransitCrypto {
 
     internal fun newCipher(): Cipher = Cipher.getInstance("AES/GCM/NoPadding")
 
-    /**
-     * Шифрует или расшифровывает один чанк готовым [cipher]. Вызов init сбрасывает состояние
-     * экземпляра, поэтому его можно переиспользовать от чанка к чанку.
-     */
+    /** Шифрует или расшифровывает один чанк готовым [cipher]. Вызов init сбрасывает состояние
+     * экземпляра, поэтому его можно переиспользовать от чанка к чанку. */
     internal fun gcmSeal(cipher: Cipher, key: SecretKeySpec, nonce: ByteArray, aad: ByteArray, plain: ByteArray): ByteArray {
         cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BITS, nonce))
         cipher.updateAAD(aad)
@@ -112,7 +102,6 @@ object TransitCrypto {
     private fun gcmOpen(key: ByteArray, nonce: ByteArray, aad: ByteArray, ct: ByteArray): ByteArray =
         gcmOpen(newCipher(), SecretKeySpec(key, "AES"), nonce, aad, ct)
 
-    /** Расшифровка чанка без исключения: null — тег не сошёлся. */
     internal fun gcmOpenOrNull(cipher: Cipher, key: SecretKeySpec, nonce: ByteArray, aad: ByteArray, ct: ByteArray): ByteArray? =
         try {
             gcmOpen(cipher, key, nonce, aad, ct)
@@ -127,7 +116,6 @@ object TransitCrypto {
         return nonce + ct
     }
 
-    /** Обратная распаковка; null — пароль не подошёл. */
     fun unwrapKey(wrapped: ByteArray, kek: ByteArray): ByteArray? {
         if (wrapped.size != WRAPPED_LEN) return null
         return try {
@@ -137,7 +125,6 @@ object TransitCrypto {
         }
     }
 
-    /** Собирает зашифрованный индекс архива. */
     fun sealIndex(manifestJson: String, dataKey: ByteArray, password: CharArray): ByteArray {
         val salt = randomBytes(SALT_LEN)
         val kek = deriveKek(password, salt, MEMORY_KIB, ITERATIONS, PARALLELISM)
@@ -200,7 +187,6 @@ object TransitCrypto {
 
     // Объекты архива (шифрование и расшифровка файлов) — в TransitFile.
 
-    /** Файл — объект архива RXSE1 (по заголовку). */
     fun isObjectFile(file: File): Boolean = TransitFile.isObjectFile(file)
 
     /** Размер зашифрованного объекта для файла размером [plainSize]. */

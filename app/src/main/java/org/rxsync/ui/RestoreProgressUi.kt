@@ -8,17 +8,14 @@ import android.widget.TextView
 import org.rxsync.app.R
 import org.rxsync.app.databinding.ActivityRestoreBinding
 
-/**
- * Ход восстановления: строка состояния (процент, «Файл N из M», имя файла) и полоски
- * этапов текущего файла — скачивание и расшифровка. Значения — из [RestoreState].
- */
+/** Ход восстановления: строка состояния (процент, «Файл N из M», имя файла) и полоски этапов
+ * текущего файла — скачивание и расшифровка. Значения — из [RestoreState]. */
 class RestoreProgressUi(
     private val activity: Activity,
     private val binding: ActivityRestoreBinding,
     private val state: RestoreState
 ) {
 
-    /** Последнее подрезанное имя и ширина, для которой оно подрезано. */
     private var fittedName = ""
     private var fittedText = ""
     private var fittedFor = -1f
@@ -47,7 +44,6 @@ class RestoreProgressUi(
         if (binding.restoreDecBar.visibility != gone) binding.restoreDecBar.visibility = gone
     }
 
-    /** Имя файла по ширине строки статуса; длинное подрезается посередине «...». */
     private fun fitStatusName(name: String): String {
         val max = binding.restoreStatus.width - binding.restoreStatus.totalPaddingLeft -
             binding.restoreStatus.totalPaddingRight
@@ -76,14 +72,12 @@ class RestoreProgressUi(
         return out
     }
 
-    /** Ширина имени [text], если оставить [kept] знаков: поровну с начала и с конца. */
     private fun keptWidth(paint: Paint, text: String, kept: Int): Float {
         val head = (kept + 1) / 2
         val tail = kept / 2
         return paint.measureText(text, 0, head) + paint.measureText(text, text.length - tail, text.length)
     }
 
-    /** Подпись с процентом и полоска этапа; при [show] = false оба вида скрыты. */
     private fun showStage(label: TextView, bar: ProgressBar, show: Boolean, title: String, percent: Int) {
         if (!show) {
             if (label.visibility != View.GONE) label.visibility = View.GONE
@@ -98,24 +92,18 @@ class RestoreProgressUi(
     }
 }
 
-/**
- * Тексты строки статуса восстановления — без Android, чтобы их можно было
- * проверить юнит-тестом на JVM.
- */
+/** Тексты строки статуса восстановления — без Android, чтобы их можно было проверить юнит-тестом на
+ * JVM. */
 object StatusText {
 
-    /**
-     * Первая строка статуса: значок хода, процент и, если есть, ход словами
-     * («Файл 3 из 10») через разделитель « · ».
-     */
+    /** Первая строка статуса: значок хода, процент и, если есть, ход словами («Файл 3 из 10») через
+     * разделитель « · ». */
     fun head(mark: String, percent: Int, progressText: String): String =
         if (progressText.isEmpty()) "$mark  $percent%"
         else "$mark  $percent% · $progressText"
 
-    /**
-     * Полный текст статуса: первая строка [head], а если имя файла не пустое —
-     * вторая строка с уже подогнанным по ширине именем [fittedName].
-     */
+    /** Полный текст статуса: первая строка [head], а если имя файла не пустое — вторая строка с уже
+     * подогнанным по ширине именем [fittedName]. */
     fun full(head: String, name: String, fittedName: String): String =
         if (name.isEmpty()) head else head + "\n" + fittedName
 }

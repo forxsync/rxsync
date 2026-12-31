@@ -12,15 +12,12 @@ class OpsEngine(
     events: OpsEvents,
     internal val cancelled: () -> Boolean = { false },
     sameSpace: Boolean = false,
-    /** Каталог для временных файлов копии; null — системный. */
     internal val tmpDir: File? = null
 ) {
     internal val rep = OpsReport(events)
 
-    /** Стороны смотрят в одно место (один диск или один сервер): пути сопоставимы. */
     private val oneSpace = sameSpace || src === dst
 
-    /** Папки, где остатки прошлых замен уже убраны: «сторона|путь». */
     private val swept = HashSet<String>()
 
     /** Копирует объекты [items] в папку [destDir]; папки — целиком, с содержимым. */
@@ -33,7 +30,6 @@ class OpsEngine(
         return end()
     }
 
-    /** Перемещает объекты [items] в папку [destDir]. */
     fun move(items: List<OpsItem>, destDir: String): OpsSummary {
         begin(items, true)
         for (it in items) {
@@ -49,7 +45,6 @@ class OpsEngine(
         false
     }
 
-    /** Текст сбоя для символической ссылки: копировать её не умеем. */
     private fun linkText(path: String): String = Str.get(R.string.ops_err_link, OpsPath.name(path))
 
     /** Удаляет объекты [items] на стороне [src]; папки — целиком, с содержимым. */
@@ -63,8 +58,6 @@ class OpsEngine(
         return end()
     }
 
-    /** Копирует один объект в папку [destParent]. true — объект скопирован целиком и без сбоев и
-     * пропусков. [ask] = false — ответ на существующий объект уже получен (замена). */
     private fun copyOne(
         srcPath: String,
         name: String,
@@ -147,7 +140,6 @@ class OpsEngine(
         return rep.failures.size == before && rep.skipped == skipBefore
     }
 
-    /** Ставит готовую копию [target] на место [dest]; [oldDir] — старый объект был папкой. */
     private fun putInPlace(target: String, dest: String, dir: Boolean, oldDir: Boolean, srcPath: String): Boolean {
         if (tryRename(dst, target, dest) == null) return true
         // Переименование поверх не прошло: старый объект уводится в резерв, копия встаёт
@@ -157,7 +149,6 @@ class OpsEngine(
         return false
     }
 
-    /** Переименование; null — удалось, иначе исключение. */
     private fun tryRename(ops: FileOps, from: String, to: String): Exception? = try {
         ops.rename(from, to)
         null
@@ -165,8 +156,6 @@ class OpsEngine(
         e
     }
 
-    /** Переименовывает [from] в занятое место [dest] через резерв: старый объект уводится в скрытое
-     * резервное имя, [from] встаёт на место, резерв удаляется. */
     private fun renameOver(ops: FileOps, from: String, dest: String, oldDir: Boolean, failPath: String): Boolean {
         val parent = OpsPath.parent(dest)
         sweepOnce(ops, parent)
@@ -181,17 +170,14 @@ class OpsEngine(
         return true
     }
 
-    /** Убирает недокопированный или временный объект; ошибки уборки в итог не идут. */
     private fun cleanup(path: String, dir: Boolean) {
         OpsRemove.tree(dst, path, dir, { false }) { _, _ -> }
     }
 
-    /** Остатки прошлых замен в папке [dir] убираются один раз за задание. */
     private fun sweepOnce(ops: FileOps, dir: String) {
         if (swept.add(ops.hashCode().toString() + "|" + dir)) OpsReplace.sweep(ops, dir)
     }
 
-    /** Содержимое папки [srcDir] — в папку [destDir] (она уже есть). Сбои — в итог. */
     private fun copyChildren(srcDir: String, destDir: String, depth: Int) {
         if (depth > MAX_DEPTH) {
             rep.fail(srcDir, Str.get(R.string.ops_err_deep, srcDir))
@@ -209,7 +195,6 @@ class OpsEngine(
         }
     }
 
-    /** Перемещает один объект в папку [destDir]. true — перенесён целиком и без сбоев. */
     private fun moveOne(it: OpsItem, destDir: String): Boolean {
         val dest = OpsPath.join(destDir, it.name)
         if (oneSpace) {
@@ -297,7 +282,6 @@ class OpsEngine(
         return end()
     }
 
-    /** Итог задания; если остановлено — это отмечается в итоге (буфер «Вырезать» не очищается). */
     private fun end(): OpsSummary {
         if (cancelled()) rep.stopped = true
         return rep.summary()
@@ -312,7 +296,6 @@ class OpsEngine(
         rep.begin(total)
     }
 
-    /** Оценка объёма копирования для строки состояния; ошибки оценки не важны. */
     private fun sizeOf(path: String, dir: Boolean, size: Long, depth: Int): Long {
         if (cancelled()) return 0L
         if (!dir) return if (size > 0) size else 0L

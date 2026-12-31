@@ -13,10 +13,8 @@ import org.rxsync.data.BackupFiles
 import org.rxsync.data.BackupFormatException
 import org.rxsync.util.appScope
 
-/**
- * Импорт настроек и профилей из файла копии: открытие файла, пароль шифрованной
- * копии, окно подтверждения и применение. Файлы и разбор идут в фоновом потоке.
- */
+/** Импорт настроек и профилей из файла копии: открытие файла, пароль шифрованной копии, окно
+ * подтверждения и применение. Файлы и разбор идут в фоновом потоке. */
 class ImportSection(
     private val activity: SettingsActivity,
     private val state: SettingsState,
@@ -45,7 +43,6 @@ class ImportSection(
         }
     }
 
-    /** Окно пароля шифрованной копии. */
     fun askPassword(bytes: ByteArray) {
         // Файл ждёт пароля в состоянии экрана: после поворота окно ввода создаётся заново.
         state.pendingImportBytes = bytes
@@ -62,7 +59,6 @@ class ImportSection(
         )
     }
 
-    /** Подтверждение пароля из окна ввода. */
     fun onPasswordConfirm(positive: Boolean, text: String) {
         val bytes = state.pendingImportBytes
         state.pendingImportBytes = null
@@ -70,7 +66,6 @@ class ImportSection(
         decryptAndParse(bytes, text.toCharArray())
     }
 
-    /** Расшифровка и разбор копии с паролем. */
     fun decryptAndParse(bytes: ByteArray, password: CharArray) {
         appScope.launch {
             val data = try {
@@ -89,7 +84,6 @@ class ImportSection(
         }
     }
 
-    /** Окно «Импорт настроек»: что заменять, и подтверждение. */
     fun showDialog(data: Backup.Data, encrypted: Boolean) {
         // Копия ждёт подтверждения в окне импорта: после поворота окно создаётся заново.
         state.pendingImport = data
@@ -97,7 +91,6 @@ class ImportSection(
         ImportDialog.show(activity, CONFIRM_IMPORT)
     }
 
-    /** Ответ окна импорта: применить копию или затереть её пароли. */
     fun onImportConfirm(positive: Boolean, extra: String?) {
         val data = state.pendingImport
         state.pendingImport = null

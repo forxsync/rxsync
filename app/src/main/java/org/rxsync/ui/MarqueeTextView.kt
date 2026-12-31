@@ -6,11 +6,8 @@ import android.os.SystemClock
 import android.util.AttributeSet
 import androidx.appcompat.widget.AppCompatTextView
 
-/**
- * Название профиля на карточке: если текст не помещается по ширине, он медленно
- * «едет» влево, задерживается в конце, возвращается и снова стоит в начале.
- * Если помещается — стоит на месте. Скорость и паузы — в dp, от размера экрана не зависят.
- */
+/** Название профиля на карточке: если текст не помещается по ширине, он медленно «едет» влево,
+ * задерживается в конце, возвращается и снова стоит в начале. */
 class MarqueeTextView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,

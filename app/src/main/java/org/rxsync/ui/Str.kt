@@ -4,12 +4,8 @@ import android.annotation.SuppressLint
 import android.content.Context
 import androidx.annotation.StringRes
 
-/**
- * Строки для слоёв без экрана (хранилище, сеть, фоновые задачи): берутся из ресурсов
- * на действующем языке приложения. Контекст запоминается при запуске приложения
- * ([org.rxsync.app.App]) и при показе экранов ([Lang.wrap]); пока его нет (например,
- * в тестах), строки пустые.
- */
+/** Строки для слоёв без экрана (хранилище, сеть, фоновые задачи): берутся из ресурсов на
+ * действующем языке приложения. */
 // Держим applicationContext: он живёт столько же, сколько процесс, утечки нет.
 @SuppressLint("StaticFieldLeak")
 object Str {
@@ -17,7 +13,6 @@ object Str {
     @Volatile
     private var appCtx: Context? = null
 
-    /** Контекст с локалью действующего языка: строится один раз на язык. */
     @Volatile
     private var localized: Context? = null
     @Volatile

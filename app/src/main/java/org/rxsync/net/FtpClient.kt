@@ -14,7 +14,6 @@ class FtpClient(
     private val ftps: Boolean,
     private val expectedFingerprint: String?,
     private val prompt: FingerprintPrompt? = null,
-    /** Режим совместимости: для FTPS предлагать только устаревшие TLS 1.1/1.0. */
     private val legacyOnly: Boolean = false
 ) {
 
@@ -29,17 +28,14 @@ class FtpClient(
         var name: String = ""
         var dir: Boolean = false
         var size: Long = -1L
-        /** Символическая ссылка (если сервер сообщил о ней в листинге). */
         var link: Boolean = false
     }
 
     class FtpException(val code: Int, message: String) : IOException(message)
 
-    /** Отпечаток SHA-256 сертификата сервера (hex), полученный при подключении. */
     var fingerprint: String? = null
         private set
 
-    /** Параметры согласованного TLS-соединения (только для FTPS): протокол и шифр. */
     var tlsProtocol: String? = null
         private set
     var tlsCipher: String? = null
@@ -49,11 +45,8 @@ class FtpClient(
     private val data = FtpData(wire, legacyOnly)
     private var host: String = ""
     private var serverPort: Int = 21
-    /** Контекст TLS на соединение: канал данных возобновляет сессию канала управления. */
     private var tlsContext: SSLContext? = null
-    /** Версии TLS, предложенные при подключении: современные или устаревшие. */
     private var tlsProtocols: Array<String> = FtpTls.MODERN
-    /** Сессия канала управления: её же возобновляет канал данных (BCJSSE, TLS 1.2). */
     private var controlSession: BCExtendedSSLSession? = null
 
     fun connect(host: String, port: Int) {
@@ -119,7 +112,6 @@ class FtpClient(
         if (r.code / 100 != 2) throw FtpException(r.code, r.text)
     }
 
-    /** Создать папку [path] (абсолютный путь от корня). */
     fun makeDir(path: String) {
         val r = wire.command("MKD " + path)
         if (r.code / 100 != 2) throw FtpException(r.code, r.text)
@@ -131,7 +123,6 @@ class FtpClient(
         if (r.code / 100 != 2) throw FtpException(r.code, r.text)
     }
 
-    /** Переименовать [from] в [to] (RNFR, затем RNTO). */
     fun rename(from: String, to: String) {
         val a = wire.command("RNFR " + from)
         if (a.code != 350) throw FtpException(a.code, a.text)
@@ -145,7 +136,6 @@ class FtpClient(
     /** Запись файла [path] (STOR): поток данных; закрытие потока читает итоговый ответ. */
     fun openWrite(path: String): OutputStream = data.send("STOR " + path)
 
-    /** Полный листинг каталога: каталоги и файлы. */
     fun listEntries(path: String): List<Entry> {
         val p = path.ifEmpty { "/" }
         val out = ArrayList<Entry>()
@@ -185,15 +175,12 @@ class FtpClient(
         return out
     }
 
-    /** Ответ на команду листинга: команда не поддерживается или не принят её аргумент. */
     private fun unsupported(e: FtpException): Boolean =
         e.code == 500 || e.code == 501 || e.code == 502 || e.code == 504 || e.code == 550
 
     fun close() {
         wire.close()
     }
-
-    // ---------- TLS ----------
 
     private fun startTls() {
         val r = wire.command("AUTH TLS")
@@ -237,14 +224,10 @@ org.rxsync.ui.Str.get(org.rxsync.app.R.string.ftp_err_cert_changed)
     }
 
     companion object {
-        /** Поддержка MLSD по серверам «host:port»: ответ сервера запоминается на время запуска. */
         private val mlsdSupported = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
-        /** Принимает ли сервер путь в команде MLSD (если нет — листинг с CWD). */
         private val mlsdPathOk = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
-        /** Условный пароль для анонимного входа, когда пароль не задан (RFC 1635: адрес почты). */
         private const val ANON_PASS = "rxsync@example.org"
 
-        /** Последняя строка ответа сервера (в ней код и причина; приветствие и 331 не нужны). */
         private fun lastLine(text: String): String {
             val lines = text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
             return lines.lastOrNull() ?: text.trim()

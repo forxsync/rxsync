@@ -19,11 +19,7 @@ import org.rxsync.net.Ssh
 import org.rxsync.net.SshKex
 import org.rxsync.util.Io
 
-/**
- * Транспорт rsync через SSH: локальный rsync запускает helper rxssh (через `-e`), тот
- * подключается к абстрактному Unix-сокету процесса и передаёт одноразовый токен;
- * приложение открывает SSH exec-канал и проксирует потоки. TCP-порт не открывается.
- */
+/** Транспорт rsync через SSH: helper rxssh, Unix-сокет, SSH exec-канал; TCP-порт не открывается. */
 class SshTransport(
     private val context: Context,
     private val profile: Profile,
@@ -243,11 +239,7 @@ class SshTransport(
         private const val SAFE_CHARS =
             "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-./:+,=@%"
 
-        /**
-         * Экранирование аргумента удалённой команды обратной косой чертой.
-         * Так команду понимает и обычная оболочка (sh), и rrsync — он разбирает
-         * SSH_ORIGINAL_COMMAND сам, обратные слэши снимает, а кавычки не понимает.
-         */
+        /** Экранирование аргумента удалённой команды обратной косой чертой. */
         fun shellQuote(s: String): String {
             val sb = StringBuilder(s.length + 8)
             for (ch in s) {
@@ -256,7 +248,6 @@ class SshTransport(
             return sb.toString()
         }
 
-        /** Слово без спецсимволов, которое можно передать как есть. */
         private fun isPlainWord(s: String): Boolean =
             s.isNotEmpty() && s.all { SAFE_CHARS.indexOf(it) >= 0 }
     }

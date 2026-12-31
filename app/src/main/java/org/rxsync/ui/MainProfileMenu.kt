@@ -15,23 +15,19 @@ import org.rxsync.sync.RestoreRunner
 import org.rxsync.sync.RsyncRunner
 import org.rxsync.sync.ScheduleAlarm
 
-/**
- * Меню профиля на главном экране (долгое нажатие на карточку) и действия из него:
- * копия профиля, восстановление архива, включение и выключение, удаление, журнал.
- */
+/** Меню профиля на главном экране (долгое нажатие на карточку) и действия из него: копия профиля,
+ * восстановление архива, включение и выключение, удаление, журнал. */
 class MainProfileMenu(
     private val activity: MainActivity,
     private val state: MainState,
     private val refresh: () -> Unit
 ) {
 
-    /** Окно меню профиля. */
     fun show(p: Profile) {
         val items = profileMenuRes(p).map { activity.getString(it) }
         ListDialog.show(activity, CONFIRM_PROFILE_MENU + p.id, title = Links.title(p), items = items)
     }
 
-    /** Пункты меню профиля (долгое нажатие на карточку). */
     private fun profileMenuRes(p: Profile): List<Int> = MainRules.profileMenu(
         // У связанного профиля клонирования нет: он всегда идёт парой с ведущим.
         cloneAllowed = p.linkLeaderId.isEmpty(),
@@ -48,7 +44,6 @@ class MainProfileMenu(
         }
     }
 
-    /** Выбран пункт меню профиля. */
     fun onMenu(profileId: String, which: Int) {
         val p = ProfileStore.get(profileId) ?: return
         val id = profileMenuRes(p).getOrNull(which) ?: return
@@ -59,7 +54,6 @@ class MainProfileMenu(
         else openLog(p)
     }
 
-    /** Деактивация/активация профиля: деактивированный не запускается и пропускается батчем. */
     private fun toggleActive(p: Profile) {
         ProfileStore.setActiveWithFollower(p, !p.active)
         ScheduleAlarm.reload(activity)
@@ -137,7 +131,6 @@ class MainProfileMenu(
         Toast.makeText(activity, R.string.main_cloned, Toast.LENGTH_SHORT).show()
     }
 
-    /** Пароли профиля расшифровываются во временный массив и сразу шифруются для нового профиля. */
     private fun copySecrets(fromId: String, toId: String) {
         val rsyncPass = Secrets.rsyncPassword(activity, fromId)
         if (rsyncPass.isNotEmpty()) Secrets.setRsyncPassword(activity, toId, rsyncPass)
@@ -185,7 +178,6 @@ class MainProfileMenu(
         )
     }
 
-    /** Удаление профиля и, при согласии, его связанного ведомого. */
     fun deleteProfile(p: Profile, follower: Profile?, deleteFollower: Boolean) {
         if (follower != null) {
             if (deleteFollower) {
@@ -219,7 +211,6 @@ class MainProfileMenu(
         )
     }
 
-    /** Восстановление шифрованного архива профиля из его меню. */
     private fun openRestore(p: Profile) {
         activity.startActivity(
             Intent(activity, RestoreActivity::class.java)

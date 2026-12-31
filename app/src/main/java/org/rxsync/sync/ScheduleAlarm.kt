@@ -14,30 +14,22 @@ import org.rxsync.data.ProfileStore
 import org.rxsync.data.Schedule
 import androidx.core.net.toUri
 
-/**
- * Будильник синхронизации по расписанию: считает ближайший запуск (общее расписание
- * из настроек и своё расписание профилей), ставит системный будильник и определяет,
- * какие профили пора запускать.
- */
+/** Будильник расписания: ближайший запуск, системный будильник и профили, которым пора. */
 object ScheduleAlarm {
 
     const val ACTION_ALARM = "org.rxsync.app.SCHEDULE_ALARM"
     private const val REQUEST_CODE = 4242
-    /** Повторный будильник после отказа системы запустить фоновую службу. */
     private const val REQUEST_CODE_RETRY = 4243
 
     /** Общее время из настроек приложения (одно); пустое — ежедневно в 08:00. */
     fun generalRow(context: Context): Schedule.Row =
         Schedule.parse(AppSettings.scheduleRows(context)).first()
 
-    /** Профили, которые вообще могут запускаться по расписанию (активные и с включённой галкой). */
     private fun scheduledProfiles(context: Context): List<Profile> =
         ProfileStore.all().filter { it.active && it.schedEnabled }
 
-    /**
-     * Участвует ли профиль в синхронизации по расписанию: включена галка у профиля,
-     * профиль активен и либо у него своё расписание, либо включено общее.
-     */
+    /** Участвует ли профиль в синхронизации по расписанию: включена галка у профиля, профиль
+     * активен и либо у него своё расписание, либо включено общее. */
     fun usesSchedule(context: Context, profile: Profile): Boolean = ScheduleRules.usesSchedule(
         active = profile.active,
         schedEnabled = profile.schedEnabled,
@@ -61,11 +53,6 @@ object ScheduleAlarm {
         )
     }
 
-    /**
-     * Можно ли ставить точные будильники. На Android 12 и новее для этого нужно системное
-     * разрешение «Будильники и напоминания» (SCHEDULE_EXACT_ALARM), на более старых
-     * версиях оно не требуется.
-     */
     fun canExact(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
         val am = context.applicationContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
@@ -77,10 +64,8 @@ object ScheduleAlarm {
         }
     }
 
-    /**
-     * Открывает системный экран, где Rxsync разрешают точные будильники (Android 12+).
-     * false — экран на устройстве недоступен.
-     */
+    /** Открывает системный экран, где Rxsync разрешают точные будильники (Android 12+). false —
+     * экран на устройстве недоступен. */
     fun openExactSettings(activity: Activity): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
         val candidates = arrayOf(
@@ -127,11 +112,8 @@ object ScheduleAlarm {
         }
     }
 
-    /**
-     * Повторная попытка через [at] (мс): ставится неточным будильником — он не требует
-     * разрешения на точные будильники и срабатывает даже в режиме экономии энергии.
-     * Приёмник тот же [ScheduleReceiver], он снова проверит, какие профили пора запускать.
-     */
+    /** Повторная попытка через [at] (мс): ставится неточным будильником — он не требует разрешения
+     * на точные будильники и срабатывает даже в режиме экономии энергии. */
     fun scheduleRetry(context: Context, at: Long) {
         try {
             val app = context.applicationContext
@@ -147,7 +129,6 @@ object ScheduleAlarm {
         }
     }
 
-    /** Снимает будильник (расписание выключено, профили удалены). */
     fun cancel(context: Context) {
         try {
             val app = context.applicationContext
@@ -158,10 +139,8 @@ object ScheduleAlarm {
         }
     }
 
-    /**
-     * Какие профили пора запускать: сработавшие строки расписания в интервале (from, to].
-     * Берутся только активные и настроенные профили.
-     */
+    /** Какие профили пора запускать: сработавшие строки расписания в интервале (from, to]. Берутся
+     * только активные и настроенные профили. */
     fun dueProfiles(context: Context, from: Long, to: Long): List<Profile> {
         ProfileStore.init(context)
         val globalOn = AppSettings.scheduleEnabled(context)

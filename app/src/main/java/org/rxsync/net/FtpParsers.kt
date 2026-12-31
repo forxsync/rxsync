@@ -53,7 +53,6 @@ object FtpParsers {
         return null
     }
 
-    /** Строка LIST: сначала как UNIX, затем как DOS. */
     fun parseListLine(line: String): Entry? {
         val t = line.trimEnd()
         if (t.isEmpty()) return null

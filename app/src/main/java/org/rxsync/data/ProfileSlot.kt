@@ -3,11 +3,8 @@ package org.rxsync.data
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Настройки профиля для одного экрана: направление и сеть (для «Только на устройстве»
- * сеть не различается, ключ — [Profile.SLOT_LOCAL]). Верхние поля [Profile] хранят
- * текущий экран, [Profile.slots] — остальные; название и опции rsync в слот не входят.
- */
+/** Настройки профиля для одного экрана: направление и сеть (для «Только на устройстве» сеть не
+ * различается, ключ — [Profile.SLOT_LOCAL]). */
 data class ProfileSlot(
     var host: String = "",
     var port: Int = 873,
@@ -18,7 +15,6 @@ data class ProfileSlot(
     var ftpPort: Int = 21,
     var ftpsPort: Int = 21,
     var ftpSecure: Boolean = true,
-    /** Режим совместимости FTPS: предлагать только устаревшие TLS 1.1/1.0. */
     var ftpCompatTls: Boolean = false,
     var access: String = Access.FTPS,
     var sshPort: Int = 22,
@@ -27,16 +23,13 @@ data class ProfileSlot(
     var sshKeyId: String = "",
     var sshRsyncPath: String = "rsync",
     var sshRoot: String = "/",
-    /** Использовать SSH-логин (и порт) SFTP-обзора для rsync через SSH. */
     var rsyncSshUseBrowseLogin: Boolean = false,
-    /** Использовать SSH-ключ/пароль SFTP-обзора для rsync через SSH. */
     var rsyncSshUseBrowseAuth: Boolean = true,
     var rsyncSshPort: Int = 22,
     var rsyncSshUser: String = "",
     var rsyncSshAuth: String = SshAuth.KEY,
     var rsyncSshKeyId: String = "",
     var rsyncSshRoot: String = "/",
-    /** Отпечаток сертификата FTP-сервера (hex); пусто — ещё не доверяли. */
     var ftpFingerprint: String = "",
     var sources: List<String> = emptyList(),
     var destination: String = ""

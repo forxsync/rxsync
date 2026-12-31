@@ -19,11 +19,7 @@ import org.rxsync.sync.RestoreRunner
 import org.rxsync.sync.RestoreSessions
 import org.rxsync.util.appScope
 
-/**
- * Запуск и ход восстановления на экране архива: проверки перед стартом, файл журнала,
- * вращающаяся метка хода, полоски этапов текущего файла, итог и его строка, кнопки
- * «Остановить» и «Закрыть» и вид экрана после пересоздания.
- */
+/** Запуск и ход восстановления на экране архива: проверки, журнал, ход, итог и кнопки. */
 class RestoreRunUi(
     private val activity: RestoreActivity,
     private val binding: ActivityRestoreBinding,
@@ -31,22 +27,15 @@ class RestoreRunUi(
     private val sessions: RestoreSessions,
     private val profile: Profile,
     private val progress: RestoreProgressUi,
-    /** Запомнить выбранную папку назначения для следующего раза. */
     private val saveDest: () -> Unit,
-    /** Перерисовать кнопку «Восстановить» по текущим значениям. */
     private val updateStart: () -> Unit,
-    /** Показать список архивов заново. */
     private val buildArchiveRows: () -> Unit,
-    /** Показать или спрятать блок «Откуда восстановить». */
     private val showSource: (Boolean, String?) -> Unit,
-    /** Дописать строку в журнал экрана. */
     private val appendLog: (String) -> Unit
 ) {
 
-    /** Знаки вращающейся метки хода восстановления. */
     private val spinFrames = arrayOf("|", "/", "—", "\\")
 
-    /** Вращение метки хода: одна задача на запуск восстановления. */
     private var spinJob: Job? = null
 
     /** Нажатие «Восстановить»: проверки, журнал, работа в фоне, ход и итог. */
@@ -195,7 +184,6 @@ class RestoreRunUi(
         if (state.host === activity) applyFinishedUi()
     }
 
-    /** Итог восстановления строкой: ошибка или счётчики и папка назначения. */
     private fun buildFinishStatus(err: String?, res: RestoreRunner.Result?): String {
         if (err != null) return activity.getString(R.string.restore_error, err)
         val r = res ?: return ""
@@ -227,7 +215,6 @@ class RestoreRunUi(
         return activity.getString(R.string.restore_status_two_lines, text, where)
     }
 
-    /** Вид экрана после окончания восстановления. */
     fun applyFinishedUi() {
         hideStages()
         binding.restoreStop.visibility = View.GONE
@@ -241,7 +228,6 @@ class RestoreRunUi(
         }
     }
 
-    /** Кнопки и строка состояния, пока восстановление идёт. */
     private fun showRunningUi() {
         binding.restoreStart.isEnabled = false
         binding.restoreStop.visibility = View.VISIBLE
@@ -251,7 +237,6 @@ class RestoreRunUi(
             else activity.getString(R.string.restore_starting)
     }
 
-    /** Вращение метки хода: одна задача на запуск; по окончании показывает итог. */
     private fun startSpin() {
         spinJob?.cancel()
         spinJob = activity.uiScope.launch {
@@ -275,7 +260,6 @@ class RestoreRunUi(
     }
 
     companion object {
-        /** Окно подтверждения выхода во время восстановления. */
         const val CONFIRM_STOP_RESTORE = "restore:stop"
     }
 }

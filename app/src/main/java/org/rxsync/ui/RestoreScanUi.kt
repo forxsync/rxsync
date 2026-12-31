@@ -22,8 +22,6 @@ private val RestoreActivity.act: RestoreActivity get() = this
 
 /** Восстановление: шаг 1 — поиск архивов профиля и выбор архива. */
 
-    // ---------- шаг 1: поиск архивов профиля ----------
-
     internal fun RestoreActivity.startScan() {
         val cands = RestoreRunner.candidates(profile)
         if (cands.isEmpty()) {
@@ -72,10 +70,8 @@ private val RestoreActivity.act: RestoreActivity get() = this
         }
     }
 
-    /**
-     * Архивы в выбранной вручную папке (на устройстве или на сервере). Найденное
-     * автопоиском не теряется: если в этой папке архивов нет — возвращается прежний список.
-     */
+    /** Архивы в выбранной вручную папке (на устройстве или на сервере). Найденное автопоиском не
+     * теряется: если в этой папке архивов нет — возвращается прежний список. */
     internal fun RestoreActivity.scanFolder(local: Boolean, folder: String) {
         if (state.scanning || state.running) return
         val f = folder.trim()
@@ -239,7 +235,6 @@ private val RestoreActivity.act: RestoreActivity get() = this
         binding.restoreStart.isEnabled = false
     }
 
-    /** Блок пароля: подпись, поле и кнопка «Открыть архив». */
     internal fun RestoreActivity.showKeyBlock(show: Boolean) {
         state.keyPrompt = show
         val v = if (show) View.VISIBLE else View.GONE
@@ -292,4 +287,3 @@ private val RestoreActivity.act: RestoreActivity get() = this
             }
         }
     }
-

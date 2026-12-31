@@ -5,18 +5,12 @@ import java.io.File
 import org.rxsync.app.R
 import org.rxsync.crypto.TransitCrypto
 
-/**
- * Расшифровка файлов архива профиля в выбранную папку на устройстве или на сервере:
- * объекты читает [RestoreSession], файлы пишутся через `.part` с проверкой SHA-256.
- */
+/** Расшифровка файлов архива профиля в выбранную папку на устройстве или на сервере: объекты читает
+ * [RestoreSession], файлы пишутся через `.part` с проверкой SHA-256. */
 internal object RestoreDecrypt {
 
-    /**
-     * На устройстве ([destLocal] = true) файлы пишутся в [destDir]; на сервере — во
-     * временную папку с отправкой через rsync в [destPath] (сессией [up]). При
-     * [skipExisting] файлы того же размера и времени пропускаются. [dataKey] затирает
-     * вызывающий.
-     */
+    /** На устройстве ([destLocal] = true) файлы пишутся в [destDir]; на сервере — во временную
+     * папку с отправкой через rsync в [destPath] (сессией [up]). */
     fun run(
         context: Context,
         src: RestoreSession,

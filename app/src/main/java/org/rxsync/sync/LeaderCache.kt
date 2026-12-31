@@ -11,23 +11,14 @@ import org.rxsync.data.Links
 import org.rxsync.data.Profile
 import androidx.core.content.edit
 
-/**
- * Кэш списка файлов ведущего профиля (в приватной папке, зашифрован): когда связанный
- * профиль шифрует данные, назначение ведущего пусто, и следующий запуск сверяет список
- * файлов на сервере (rsync --list-only) с кэшем.
- */
+/** Кэш списка файлов ведущего профиля (зашифрован): сверка сервера, когда назначение пусто. */
 object LeaderCache {
 
     data class Item(val size: Long, val mtimeSec: Long)
 
     class ListEntry(val isDir: Boolean, val size: Long, val mtimeSec: Long, val path: String)
 
-    /**
-     * Отпечаток путей запуска: источники и назначение ведущего, источники и назначение
-     * связанного. Если пути поменяли, старый кэш уже не про эту папку — его нельзя брать.
-     * Галка удаления открытых данных у связанного тоже входит в отпечаток: при её смене
-     * кэш пересобирается заново (из архива или из назначения).
-     */
+    /** Отпечаток путей запуска: при смене путей или галки удаления старый кэш не годится. */
     fun signature(profile: Profile): String {
         val follower = Links.followerOf(profile.id)
         val srcs = Links.sources(profile).joinToString("\n")
@@ -159,15 +150,11 @@ object LeaderCache {
         }
     }
 
-    /** Файл-сигнал ведущего: ключи файлов, пропавших с сервера (в том же виде, что в кэше: «папка/путь»). */
     private fun goneFile(context: Context, leaderId: String) =
         File(context.applicationContext.filesDir, "gone_$leaderId.txt")
 
-    /**
-     * Ведущий после успешной сверки: файлы, которые были в кэше, но пропали с сервера, —
-     * это удаление пользователем. Список копится до следующего успешного запуска связанного
-     * профиля; если файл снова появился на сервере, из списка он убирается.
-     */
+    /** Ведущий после успешной сверки: файлы, которые были в кэше, но пропали с сервера, — это
+     * удаление пользователем. */
     fun recordGone(context: Context, leaderId: String, prevKeys: Set<String>, nowKeys: Set<String>) {
         try {
             val gone = prevKeys - nowKeys
@@ -204,7 +191,6 @@ object LeaderCache {
         }
     }
 
-    /** Сигнал обработан успешным запуском связанного профиля. */
     fun clearGone(context: Context, leaderId: String) {
         try {
             goneFile(context, leaderId).delete()
@@ -217,10 +203,8 @@ object LeaderCache {
         "^([dlcbps-])([rwxsStT-]{9})\\s+([\\d.,]+)\\s+(\\d{4})/(\\d{2})/(\\d{2})\\s+(\\d{2}):(\\d{2}):(\\d{2})\\s+(.*)$"
     )
 
-    /**
-     * Разбор строки вывода `rsync --list-only -r`: «-rw-r--r-- 1,234 2026/12/19 10:00:00 name».
-     * Возвращает null для строк, которые не удалось разобрать.
-     */
+    /** Разбор строки вывода `rsync --list-only -r`: «-rw-r--r-- 1,234 2026/12/19 10:00:00 name».
+     * Возвращает null для строк, которые не удалось разобрать. */
     fun parseListLine(line: String): ListEntry? {
         val m = linePattern.matchEntire(line) ?: return null
         val type = m.groupValues[1]

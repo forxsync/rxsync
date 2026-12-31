@@ -11,10 +11,8 @@ import android.widget.TextView
 import org.rxsync.app.R
 import org.rxsync.data.ThemeData
 
-/**
- * Верхняя часть блока «Внешний вид»: выбор темы (как в системе / светлая / темная),
- * список готовых тем для этой стороны и «Простой вид» с «Терминалом».
- */
+/** Верхняя часть блока «Внешний вид»: выбор темы (как в системе / светлая / темная), список готовых
+ * тем для этой стороны и «Простой вид» с «Терминалом». */
 internal object AppearanceThemeSection {
 
     private val THEME_CHOICES = intArrayOf(
@@ -25,7 +23,6 @@ internal object AppearanceThemeSection {
     private val TIP_SIMPLE = R.string.appearance_tip_simple
     private val TIP_TERM = R.string.appearance_tip_term
 
-    /** Тема: как в системе / светлая / темная. */
     fun modeRow(b: AppearanceBuild) {
         val ctx = b.ctx
         val pal = b.pal
@@ -98,7 +95,6 @@ internal object AppearanceThemeSection {
         b.box.addView(row)
     }
 
-    /** Список готовых тем для этой стороны (светлой / тёмной). */
     fun themeList(b: AppearanceBuild) {
         val ctx = b.ctx
         // ThemedSpinner: фон списка пунктов берётся из палитры в момент показа (см. ThemedSpinner).
@@ -124,7 +120,6 @@ internal object AppearanceThemeSection {
         b.box.addView(spinner)
     }
 
-    /** Простой вид и (при включённом) «Терминал». */
     fun simpleRow(b: AppearanceBuild) {
         val ctx = b.ctx
         val pal = b.pal

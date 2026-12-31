@@ -12,26 +12,17 @@ import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.FragmentActivity
 import org.rxsync.app.R
 
-/**
- * Окно «Выберите данные для расшифровки»: переживает поворот, строки передаются
- * аргументами. Ответ приходит в [ConfirmDialog.listen] действием
- * [ConfirmDialog.ACTION_SELECT] с ключом строки ([Entry.key]).
- */
+/** Окно «Выберите данные для расшифровки»: переживает поворот, строки передаются аргументами. */
 object DecryptChoiceDialog {
 
-    /** Заголовок раздела (жирный). */
     const val KIND_LABEL = 0
 
-    /** Пояснение (мелкий серый текст). */
     const val KIND_NOTE = 1
 
-    /** Строка выбора: нажатие отдаёт экрану [Entry.key]. */
     const val KIND_ITEM = 2
 
-    /**
-     * Строка окна: [where] — вторая строка под заголовком; [key] — ответ экрану;
-     * [top] — отступ сверху (в dp) для заголовков и пояснений.
-     */
+    /** Строка окна: [where] — вторая строка под заголовком; [key] — ответ экрану; [top] — отступ
+     * сверху (в dp) для заголовков и пояснений. */
     class Entry(
         val kind: Int,
         val title: String,
@@ -49,7 +40,6 @@ object DecryptChoiceDialog {
     internal const val ARG_ID = "arg_id"
     internal const val ARG_RESULT_KEY = "arg_result_key"
 
-    /** Показывает окно выбора данных для расшифровки. */
     fun show(
         activity: FragmentActivity,
         id: String,
@@ -81,13 +71,10 @@ object DecryptChoiceDialog {
     internal fun tagOf(id: String): String = "rx_decrypt_$id"
 }
 
-/**
- * Окно выбора данных для расшифровки (см. [DecryptChoiceDialog]). Строки берутся
- * из аргументов, поэтому после поворота окно показывает тот же список.
- */
+/** Окно выбора данных для расшифровки (см. [DecryptChoiceDialog]). Строки берутся из аргументов,
+ * поэтому после поворота окно показывает тот же список. */
 class DecryptChoiceFragment : DialogFragment() {
 
-    /** Ответ уже отправлен: закрытие окна после выбора отменой не считается. */
     private var answered = false
 
     @Suppress("DEPRECATION")

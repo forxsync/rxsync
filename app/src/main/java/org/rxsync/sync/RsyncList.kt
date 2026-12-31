@@ -2,27 +2,18 @@ package org.rxsync.sync
 
 import org.rxsync.data.Profile
 
-/**
- * Обзор по rsync-демону: разбор вывода `rsync --list-only` и правила путей.
- * Верхний уровень («/») — список модулей демона, ниже — папки и файлы модуля.
- * Без Android — проверяется JVM-тестами; запуск процесса — в [RsyncBrowse].
- */
+/** Обзор по rsync-демону: разбор вывода `rsync --list-only` и правила путей. */
 internal object RsyncList {
 
     /** Результат одного запроса списка: папки, файлы и текст ошибки (null — успех). */
     class Result(val dirs: List<String>, val files: List<Pair<String, Long>>, val error: String?)
 
-    /** Корень обзора: здесь показываются модули демона. */
     const val ROOT = "/"
 
     /** Путь для rsync: «/» — корень демона (список модулей), «/модуль/папка» → «модуль/папка». */
     fun remotePath(path: String): String = path.trim().trim('/')
 
-    /**
-     * Аргументы одного запроса списка: `rsync --list-only --port=… host::модуль/папка/`.
-     * У папки модуля слеш на конце обязателен: без него демон возвращает одну строку
-     * о самой папке, а не её содержимое.
-     */
+    /** Аргументы одного запроса списка: `rsync --list-only --port=… host::модуль/папка/`. */
     fun args(rsyncPath: String, profile: Profile, path: String): List<String> {
         val args = ArrayList<String>()
         args.add(rsyncPath)
@@ -43,7 +34,6 @@ internal object RsyncList {
         return name.ifEmpty { null }
     }
 
-    /** Список модулей демона (ответ на запрос корня). */
     fun parseModules(lines: List<String>): List<String> {
         val out = ArrayList<String>()
         for (line in lines) {
@@ -78,10 +68,8 @@ internal object RsyncList {
     fun join(dir: String, name: String): String =
         if (dir == ROOT || dir.isEmpty()) ROOT + name else dir.trimEnd('/') + "/" + name
 
-    /**
-     * Аргументы создания папки: пустая папка [emptyDir] отправляется на модуль по пути [target].
-     * Папку создаёт принимающая сторона при передаче (отдельной команды у демона нет).
-     */
+    /** Аргументы создания папки: пустая папка [emptyDir] отправляется на модуль по пути [target].
+     * Папку создаёт принимающая сторона при передаче (отдельной команды у демона нет). */
     fun mkdirArgs(rsyncPath: String, profile: Profile, target: String, emptyDir: String): List<String> {
         val args = ArrayList<String>()
         args.add(rsyncPath)

@@ -10,32 +10,19 @@ import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
 import org.bouncycastle.jsse.provider.BouncyCastleJsseProvider
 
-/**
- * TLS для FTPS на Bouncy Castle (провайдер BCJSSE): системный стек Android
- * не даёт приложениям TLS 1.0/1.1, а старые FTP-серверы выше не поднимаются.
- * Один общий [SSLContext] на приложение: канал данных возобновляет сессию канала
- * управления, повторные подключения — сессию прошлого подключения. Послабления
- * для устаревших серверов включает [ensureLegacy] при запуске приложения.
- */
+/** TLS для FTPS на Bouncy Castle (провайдер BCJSSE): системный стек Android не даёт приложениям TLS
+ * 1.0/1.1, а старые FTP-серверы выше не поднимаются. */
 object FtpTls {
 
-    /** Провайдер BCJSSE (Bouncy Castle JSSE). */
     const val PROVIDER = "BCJSSE"
 
-    /** Современные версии: предлагаются первыми. */
     val MODERN = arrayOf("TLSv1.3", "TLSv1.2")
 
-    /** Устаревшие версии: только для серверов, которые не понимают TLS 1.2/1.3. */
     val LEGACY = arrayOf("TLSv1.1", "TLSv1")
 
     private const val PREFS = "rxsync_ftp_tls"
     private const val DISABLED = "jdk.tls.disabledAlgorithms"
 
-    /**
-     * Запреты BCJSSE, когда свойство `jdk.tls.disabledAlgorithms` не задано (на Android
-     * штатного файла java.security нет): тот же список BCJSSE по умолчанию, но без TLSv1,
-     * TLSv1.1 и SSLv3 — иначе BCJSSE сам запрещает устаревшие версии.
-     */
     private const val DEFAULT_DISABLED =
         "DTLSv1.0, RC4, DES, MD5withRSA, DH keySize < 1024, EC keySize < 224, " +
             "3DES_EDE_CBC, anon, NULL, ECDH"
@@ -46,11 +33,9 @@ object FtpTls {
     @Volatile
     private var legacyApplied = false
 
-    /** Общий контекст TLS для современных подключений (TLS 1.3/1.2). */
     @Volatile
     private var sharedModern: SSLContext? = null
 
-    /** Общий контекст TLS для «Режима совместимости» (TLS 1.1/1.0). */
     @Volatile
     private var sharedLegacy: SSLContext? = null
 
@@ -81,11 +66,7 @@ object FtpTls {
         }
     }
 
-    /**
-     * Включает послабления для устаревших серверов («Режим совместимости»). BCJSSE читает
-     * свойства один раз при загрузке классов, поэтому вызывается при запуске приложения —
-     * до первого FTPS-подключения.
-     */
+    /** Включает послабления для устаревших серверов («Режим совместимости»). */
     @Synchronized
     fun ensureLegacy() {
         if (legacyApplied) {
@@ -109,10 +90,6 @@ object FtpTls {
         ensure()
     }
 
-    /**
-     * До загрузки классов BCJSSE убирает TLSv1 и TLSv1.1 из `jdk.tls.disabledAlgorithms`;
-     * если свойства нет (Android), записывает список BCJSSE по умолчанию без них.
-     */
     private fun allowLegacyProtocols() {
         val value = Security.getProperty(DISABLED)
         if (value == null) {
@@ -124,10 +101,8 @@ object FtpTls {
         if (kept.size != items.size) Security.setProperty(DISABLED, kept.joinToString(", "))
     }
 
-    /**
-     * Контекст TLS на BCJSSE со своим проверяющим сертификат (проверка идёт по отпечатку).
-     * При [legacy] (режим совместимости) включает послабления для старых серверов.
-     */
+    /** Контекст TLS на BCJSSE со своим проверяющим сертификат (проверка идёт по отпечатку). При
+     * [legacy] (режим совместимости) включает послабления для старых серверов. */
     fun context(tm: X509TrustManager, legacy: Boolean = false): SSLContext {
         if (legacy) ensureLegacy() else ensure()
         val ctx = SSLContext.getInstance("TLS", PROVIDER)
@@ -135,12 +110,7 @@ object FtpTls {
         return ctx
     }
 
-    /**
-     * Общий контекст для FTPS-подключений: создаётся один раз на режим, поэтому BCJSSE
-     * не перепроверяет криптографию при каждом открытии папки, а кэш сессий контекста
-     * позволяет возобновлять сессию при повторном подключении к тому же серверу.
-     * [legacy] — «Режим совместимости» (TLS 1.1/1.0); у него свой контекст.
-     */
+    /** Общий контекст FTPS на режим: кэш сессий возобновляет сессию, [legacy] — свой контекст. */
     fun sharedContext(legacy: Boolean = false): SSLContext {
         val cached = if (legacy) sharedLegacy else sharedModern
         cached?.let { return it }
@@ -153,11 +123,8 @@ object FtpTls {
         }
     }
 
-    /**
-     * Проверяющий для [context]: цепочку сертификатов не проверяет — сертификат сервера
-     * сверяется по отпечатку SHA-256 (TOFU, см. FtpClient). Клиентские сертификаты
-     * серверу не показываются.
-     */
+    /** Проверяющий для [context]: цепочку сертификатов не проверяет — сертификат сервера сверяется
+     * по отпечатку SHA-256 (TOFU, см. */
     @android.annotation.SuppressLint("CustomX509TrustManager")
     fun trustManager(): X509TrustManager = object : X509TrustManager {
         override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?) {

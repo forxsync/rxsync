@@ -5,29 +5,17 @@ import java.io.File
 import org.rxsync.app.R
 import org.rxsync.data.Profile
 
-/**
- * Выборка по списку файлов у связанного профиля: если ведущий шифрует и удаляет
- * открытую копию, назначение ведущего пусто — сверяемся со списком файлов на сервере
- * (`rsync --list-only`) и качаем только изменившееся. Здесь же — обновление списка
- * после запуска и отметка файлов, пропавших с сервера.
- */
+/** Выборка по списку файлов на сервере (`rsync --list-only`) для связанного профиля. */
 internal object RsyncCachePlan {
 
     /** План выборки: какие задания и с какими списками файлов выполнять. */
     class Plan(initialJobs: List<RsyncRunner.Job>) {
-        /** Ведущий связанной пары, у которого включён кэш ([LeaderCache.active]). */
         var active: Boolean = false
-        /** План выборки построен (список файлов с сервера получен полностью). */
         var planned: Boolean = false
-        /** Список файлов на сервере после этой выборки (для сохранения). */
         var cache: Map<String, LeaderCache.Item>? = null
-        /** Список файлов до выборки (для отметки пропавших). */
         var prev: Map<String, LeaderCache.Item>? = null
-        /** Временные списки файлов для `--files-from` (удаляются после запуска). */
         val listFiles = ArrayList<File>()
-        /** Задания запуска и путь временного списка файлов (null — обычный запуск). */
         var jobs: List<Pair<RsyncRunner.Job, String?>> = initialJobs.map { it to null }
-        /** Сколько лишних локальных файлов удалить (при включённом --delete). */
         var deleted: Int = 0
     }
 

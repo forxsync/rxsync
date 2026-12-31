@@ -1,22 +1,14 @@
 package org.rxsync.ui
 
-/**
- * Чистые правила видимости блоков и подсказок редактора профиля: какие поля видны
- * при текущем направлении, типе доступа и протоколе, когда показывать напоминание
- * о пароле SSH, какую строку показать у расписания и сводку парольной фразы ключа.
- * Без Android — проверяются юнит-тестом на JVM.
- */
+/** Чистые правила видимости блоков и подсказок редактора профиля; проверяются тестом. */
 object ProfileVisibility {
 
-    /** Положение в списке типа доступа. */
     const val ACCESS_FTP = 0
     const val ACCESS_FTPS = 1
     const val ACCESS_SFTP = 2
 
-    /** Обзор по rsync-демону: лишние поля скрыты, остаются настройки демона. */
     const val ACCESS_RSYNC = 3
 
-    /** Положение в списке протокола: rsync-демон или rsync через SSH. */
     const val PROTO_DAEMON = 0
     const val PROTO_SSH = 1
 
@@ -38,15 +30,10 @@ object ProfileVisibility {
         val sshRoot: Boolean,
         val rsshRoot: Boolean,
         val remoteRsync: Boolean,
-        /** Блоки rsync-демона и опции rsync — выше выбора источника и назначения. */
         val rsyncFirst: Boolean
     )
 
-    /**
-     * Видимость блоков: [serverVisible] — направление не «только на устройстве»;
-     * [access] — тип доступа (FTP/FTPS/SFTP/Rsync (демон)); [protocolPos] — протокол;
-     * [rsshLoginChecked] / [rsshAuthChecked] — галочки «взять из SFTP-обзора».
-     */
+    /** Видимость блоков: направление, тип доступа, протокол и галочки «взять из SFTP-обзора». */
     fun plan(
         serverVisible: Boolean,
         access: Int,
@@ -88,14 +75,11 @@ object ProfileVisibility {
     fun sshPassNote(internet: Boolean, access: Int, sshAuthPos: Int): Boolean =
         internet && access == ACCESS_SFTP && sshAuthPos == 1
 
-    /**
-     * Напоминание под паролем rsync через SSH: вход по паролю используется, но не взят
-     * из SFTP-обзора (тогда пароль относится к обзору).
-     */
+    /** Напоминание под паролем rsync через SSH: вход по паролю используется, но не взят из
+     * SFTP-обзора (тогда пароль относится к обзору). */
     fun rsshPassNote(internet: Boolean, access: Int, rsshAuthPos: Int, rsshAuthChecked: Boolean): Boolean =
         internet && rsshAuthPos == 1 && !(access == ACCESS_SFTP && rsshAuthChecked)
 
-    /** Вход по ключу ли в списке входа SSH (0 — ключ, 1 — пароль). */
     fun byKey(authPos: Int): Boolean = authPos == 0
 
     /** Вход в rsync-демон анонимный (0 — логин, 1 — анонимно): логин неактивен, пароль не нужен. */

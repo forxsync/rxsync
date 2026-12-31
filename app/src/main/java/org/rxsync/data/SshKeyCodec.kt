@@ -19,8 +19,6 @@ import org.rxsync.net.Ssh
 /** Ключи SSH: разбор текста ключа, отпечаток, импорт и создание Ed25519 (хранилище — в [SshKeys]). */
 internal object SshKeyCodec {
 
-    // ---------- разбор / импорт / создание ----------
-
     internal fun passwordFinder(pass: CharArray?): net.schmizz.sshj.userauth.password.PasswordFinder? {
         if (pass == null || pass.isEmpty()) return null
         return object : net.schmizz.sshj.userauth.password.PasswordFinder {
@@ -86,7 +84,6 @@ internal object SshKeyCodec {
         return buf.compactData
     }
 
-    /** Публичный ключ в формате OpenSSH: "ssh-ed25519 AAAA...". */
     internal fun publicLine(pub: PublicKey): String {
         val type = net.schmizz.sshj.common.KeyType.fromKey(pub).toString()
         val b64 = Base64.encodeToString(publicBlob(pub), Base64.NO_WRAP)

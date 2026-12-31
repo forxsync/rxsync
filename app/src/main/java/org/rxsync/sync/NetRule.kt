@@ -11,21 +11,16 @@ import org.rxsync.app.R
 import org.rxsync.data.AppSettings
 import org.rxsync.ui.Str
 
-/**
- * Ограничение запуска синхронизации по сети: «Синхронизировать только по Wi-Fi» и
- * «Только указанные SSID» из общих настроек. Проверяется перед ручным запуском,
- * батчем и запуском по расписанию.
- */
+/** Ограничение запуска синхронизации по сети: «Синхронизировать только по Wi-Fi» и «Только
+ * указанные SSID» из общих настроек. */
 object NetRule {
 
     /** Разбирает список сетей из настроек: через запятую, точку с запятой или по одной в строке. */
     fun parseSsids(raw: String): List<String> =
         raw.split('\n', '\r', ',', ';').map { it.trim() }.filter { it.isNotEmpty() }
 
-    /**
-     * Можно ли сейчас запускать синхронизацию. null — можно; иначе готовый текст причины
-     * (полное предложение) для сообщения на экране или записи в журнал.
-     */
+    /** Можно ли сейчас запускать синхронизацию. null — можно; иначе готовый текст причины (полное
+     * предложение) для сообщения на экране или записи в журнал. */
     fun denyReason(context: Context): String? {
         if (!AppSettings.wifiOnly(context)) return null
         if (!isWifi(context)) {
@@ -44,7 +39,6 @@ object NetRule {
         return null
     }
 
-    /** Есть ли сейчас активное подключение с транспортом Wi-Fi (мобильная сеть не подходит). */
     private fun isWifi(context: Context): Boolean {
         val cm = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
             ?: return false
@@ -53,10 +47,6 @@ object NetRule {
         return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
     }
 
-    /**
-     * Текущее имя сети Wi-Fi без кавычек; null — если сеть не Wi-Fi, нет разрешения
-     * на геолокацию (Android требует его для чтения имени сети) или имя недоступно.
-     */
     @Suppress("DEPRECATION")
     private fun currentSsid(context: Context): String? {
         val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==

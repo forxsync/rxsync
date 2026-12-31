@@ -6,9 +6,6 @@ import org.rxsync.app.R
 
 /** Восстановление: ответы окон сообщений и подтверждений, вид экрана после пересоздания. */
 
-// ---------- шаг 4: восстановление ----------
-
-/** Ответы окон сообщений и подтверждений. */
 internal fun RestoreActivity.onConfirm(id: String, action: String, extra: String?) {
     if (id == RestoreActivity.CONFIRM_STORAGE) {
         if (action == ConfirmDialog.ACTION_POSITIVE) {

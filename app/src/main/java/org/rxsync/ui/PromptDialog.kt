@@ -13,10 +13,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
-/**
- * Ожидающие ответа запросы подтверждения: ключ нового SSH-сервера и сертификат FTPS.
- * Запрос хранится здесь, а не в окне, поэтому поворот экрана окна не теряет.
- */
+/** Ожидающие ответа запросы подтверждения: ключ нового SSH-сервера и сертификат FTPS. Запрос
+ * хранится здесь, а не в окне, поэтому поворот экрана окна не теряет. */
 object PendingPrompts {
 
     const val KIND_SSH = 0
@@ -39,7 +37,6 @@ object PendingPrompts {
         @Volatile
         var resolved: Boolean = false
 
-        /** Окно уже показано: запрос убирается только вместе с окном. */
         @Volatile
         var shown: Boolean = false
     }
@@ -48,7 +45,6 @@ object PendingPrompts {
     private val seq = AtomicLong()
     private val main = Handler(Looper.getMainLooper())
 
-    /** Экран на переднем плане: в нём показывается окно. Ссылка снимается в onPause. */
     @Volatile
     private var foreground: FragmentActivity? = null
 
@@ -76,7 +72,6 @@ object PendingPrompts {
         requests.remove(id)
     }
 
-    /** Записывает ответ (один раз) и отпускает ожидающий поток. */
     fun resolve(id: String, accepted: Boolean) {
         val req = requests[id] ?: return
         if (req.resolved) return
@@ -85,7 +80,6 @@ object PendingPrompts {
         req.latch.countDown()
     }
 
-    /** Экран вышел на передний план: показываем ожидающие запросы. */
     fun onResumed(activity: FragmentActivity) {
         foreground = activity
         for (id in requests.keys) {
@@ -116,19 +110,9 @@ object PendingPrompts {
     }
 }
 
-/**
- * Окно подтверждения ключа SSH-сервера или сертификата FTPS.
- *
- * Живёт в окне экрана (Fragment), поэтому переживает поворот: при пересоздании
- * экрана окно создаётся заново с тем же номером запроса из [PendingPrompts].
- */
+/** Окно подтверждения ключа SSH-сервера или сертификата FTPS. */
 class PromptDialog : DialogFragment() {
 
-    /**
-     * Вид окна уже уничтожен (поворот, уход экрана). Закрытие при этом приходит
-     * отложенным сообщением уже после onDestroyView, поэтому признак не снимается:
-     * иначе поворот засчитывался бы как отказ.
-     */
     private var viewGone = false
 
     private val requestId: String

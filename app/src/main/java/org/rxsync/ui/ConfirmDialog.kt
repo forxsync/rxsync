@@ -8,10 +8,8 @@ import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.LifecycleOwner
 
-/**
- * Окна сообщений и подтверждений, переживающие поворот экрана: экран задаёт номер
- * сценария ([show]) и подписывается на ответы ([listen]).
- */
+/** Окна сообщений и подтверждений, переживающие поворот экрана: экран задаёт номер сценария
+ * ([show]) и подписывается на ответы ([listen]). */
 object ConfirmDialog {
 
     const val ACTION_POSITIVE = "positive"
@@ -19,7 +17,6 @@ object ConfirmDialog {
     const val ACTION_NEUTRAL = "neutral"
     const val ACTION_CANCEL = "cancel"
 
-    /** Выбран пункт списка (окно [ListDialog]): номер пункта приходит в строке extra. */
     const val ACTION_SELECT = "select"
 
     /** Ключ общего канала ответов: окна экрана отвечают в него. */
@@ -37,11 +34,6 @@ object ConfirmDialog {
     internal const val ARG_EXTRA = "arg_extra"
     internal const val ARG_RESULT_KEY = "arg_result_key"
 
-    /**
-     * Показывает окно. [id] — номер сценария (по нему экран узнаёт, что нажато),
-     * [extra] вернётся в ответе нетронутым (например, id профиля).
-     * Окно с тем же номером, уже показанное, второй раз не открывается.
-     */
     fun show(
         activity: FragmentActivity,
         id: String,
@@ -70,12 +62,7 @@ object ConfirmDialog {
         f.show(fm, tagOf(id))
     }
 
-    /**
-     * Подписка на ответы окон: вызывать в onCreate, до выхода экрана на передний план.
-     *
-     * На один [resultKey] в окне-фрагменте-менеджере приходится один слушатель: экран
-     * слушает [RESULT], а окно внутри другого окна (обзор папок) задаёт свой ключ.
-     */
+    /** Подписка на ответы окон: вызывать в onCreate, до выхода экрана на передний план. */
     fun listen(
         fm: FragmentManager,
         owner: LifecycleOwner,
@@ -111,15 +98,9 @@ object ConfirmDialog {
     }
 }
 
-/**
- * Окно сообщения или подтверждения (см. [ConfirmDialog]).
- *
- * Заголовок, текст и до трёх кнопок берутся из аргументов, поэтому окно
- * восстанавливается после поворота экрана с теми же надписями.
- */
+/** Окно сообщения или подтверждения (см. [ConfirmDialog]). */
 class ConfirmFragment : DialogFragment() {
 
-    /** Ответ уже отправлен: закрытие окна после нажатия кнопки отменой не считается. */
     private var answered = false
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {

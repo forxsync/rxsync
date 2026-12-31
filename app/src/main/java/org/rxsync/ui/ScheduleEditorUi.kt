@@ -13,23 +13,16 @@ import org.rxsync.app.R
 import org.rxsync.data.Schedule
 import java.util.Locale
 
-/**
- * Редактор расписания для экранов настроек и профиля: строки «Ежедневно / Еженедельно»,
- * время, день недели. После каждого изменения вызывается [onChange]. Выбор дня и
- * времени — окна [ListDialog] и [TimePickDialog], номер сценария — [dayId], [timeId].
- */
+/** Редактор расписания для экранов настроек и профиля: строки «Ежедневно / Еженедельно», время,
+ * день недели. */
 object ScheduleEditorUi {
 
-    /** Начало номера сценария «выбор дня недели» строки расписания. */
     const val DAY_PREFIX = "sched:day:"
 
-    /** Начало номера сценария «выбор времени» строки расписания. */
     const val TIME_PREFIX = "sched:time:"
 
-    /** Номер сценария выбора дня недели для строки [index]. */
     fun dayId(index: Int): String = DAY_PREFIX + index
 
-    /** Номер сценария выбора времени для строки [index]. */
     fun timeId(index: Int): String = TIME_PREFIX + index
 
     /** Номер строки расписания из номера сценария; -1, если номер не подходит. */

@@ -6,20 +6,16 @@ import android.os.Bundle
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.FragmentActivity
 
-/**
- * Окна со списком пунктов (меню и выбор одного), переживающие поворот: выбранный пункт
- * приходит в [ConfirmDialog.listen] действием [ConfirmDialog.ACTION_SELECT].
- */
+/** Окна со списком пунктов (меню и выбор одного), переживающие поворот: выбранный пункт приходит в
+ * [ConfirmDialog.listen] действием [ConfirmDialog.ACTION_SELECT]. */
 object ListDialog {
 
     internal const val ARG_ITEMS = "arg_items"
     internal const val ARG_SELECTED = "arg_selected"
     internal const val ARG_CANCEL = "arg_cancel"
 
-    /**
-     * [selected] — номер отмеченного пункта (или -1 — просто меню); [cancel] — подпись
-     * кнопки отмены, обычно не нужна.
-     */
+    /** [selected] — номер отмеченного пункта (или -1 — просто меню); [cancel] — подпись кнопки
+     * отмены, обычно не нужна. */
     fun show(
         activity: FragmentActivity,
         id: String,
@@ -47,13 +43,10 @@ object ListDialog {
     internal fun tagOf(id: String): String = "rx_list_$id"
 }
 
-/**
- * Окно со списком пунктов (см. [ListDialog]). Пункты берутся из аргументов,
- * поэтому после поворота окно показывает тот же список.
- */
+/** Окно со списком пунктов (см. [ListDialog]). Пункты берутся из аргументов, поэтому после поворота
+ * окно показывает тот же список. */
 class ListFragment : DialogFragment() {
 
-    /** Ответ уже отправлен: закрытие окна после выбора отменой не считается. */
     private var answered = false
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {

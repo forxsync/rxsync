@@ -9,10 +9,8 @@ import org.rxsync.util.Storage
 
 internal fun MainActivity.hasStorage(): Boolean = Storage.hasAccess(this)
 
-/**
- * Запрос доступа к папкам в общей памяти: на Android 11 и новее — системный экран
- * «Доступ ко всем файлам», на Android 10 и ниже — обычный запрос разрешения на память.
- */
+/** Запрос доступа к папкам в общей памяти: на Android 11 и новее — системный экран «Доступ ко всем
+ * файлам», на Android 10 и ниже — обычный запрос разрешения на память. */
 internal fun MainActivity.requestStorage() {
     if (Storage.needsAllFiles()) {
         StoragePrompt.show(this, MainActivity.CONFIRM_STORAGE)
@@ -45,4 +43,3 @@ internal fun MainActivity.resumePending() {
         MainRules.Pending.None -> Unit
     }
 }
-

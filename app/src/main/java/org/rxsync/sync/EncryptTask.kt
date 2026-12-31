@@ -18,11 +18,7 @@ import org.rxsync.data.Secrets
 import org.rxsync.data.SshConfig
 import org.rxsync.net.Ssh
 
-/**
- * Один запуск зашифрованной синхронизации: подготовка рабочей папки и журнала,
- * SSH-транспорт (для rsync через SSH), общие действия запуска (журнал, запуск rsync,
- * остановка, итог) и проход по источникам с итогами.
- */
+/** Один запуск зашифрованной синхронизации: рабочая папка, SSH-транспорт, проход по источникам. */
 internal class EncryptTask(
     val context: Context,
     val profile: Profile,
@@ -51,9 +47,7 @@ internal class EncryptTask(
     var totalBytes = 0L
     var plainRemoved = 0
 
-    /** Пароль шифрования менялся после прошлой доставки индекса — пересобрать индекс. */
     var pwdChanged: Boolean = false
-    /** Файлы, пропавшие с сервера-источника по данным ведущего пары (удалены пользователем). */
     var goneFromServer: Set<String> = emptySet()
 
     private var logWriter: Writer? = null
@@ -121,7 +115,6 @@ internal class EncryptTask(
         }
     }
 
-    /** Открывает журнал профиля; ошибка записи запуск не прерывает. */
     private fun openJournal() {
         val logFile = RsyncRunner.logFile(context, profile.id)
         logWriter = try {
@@ -153,7 +146,6 @@ internal class EncryptTask(
         }
     }
 
-    /** Открывает SSH-транспорт для rsync через SSH; не null — запуск надо закончить этим итогом. */
     private fun setupTransport(): SyncOutcome? {
         if (!isSsh) return null
         if (prompt == null) {
@@ -198,10 +190,8 @@ internal class EncryptTask(
         }
     }
 
-    /**
-     * Запуск rsync с чтением вывода; возвращает код. onLine — для разбора прогресса.
-     * silent = true — вывод не пишется в журнал (например, пробное чтение индекса).
-     */
+    /** Запуск rsync с чтением вывода; возвращает код. onLine — для разбора прогресса. silent = true
+     * — вывод не пишется в журнал (например, пробное чтение индекса). */
     fun execRsync(args: List<String>, silent: Boolean = false, onLine: ((String) -> Unit)? = null): Int {
         val full = ArrayList<String>()
         full.add(rsync.absolutePath)
@@ -273,18 +263,14 @@ internal class EncryptTask(
     }
 
     companion object {
-        /** Архив источника «Имя» лежит рядом с его папкой: «<назначение>/Имя-Encrypted». */
         const val ARCHIVE_SUFFIX = "-Encrypted"
-        /** Папка объектов внутри архива. */
         const val DATA_DIR = "data"
-        /** Версия раскладки архива в рабочей папке; при смене старая рабочая копия удаляется. */
         const val LAYOUT_VERSION = "2"
         const val SAFE_AGE_MS = 60L * 60 * 1000
         const val NOTE_VERSION = "1"
     }
 }
 
-/** Текст файла или null, если файла нет или он не читается. */
 internal fun File.readTextOrNull(): String? = try {
     if (exists()) readText() else null
 } catch (e: Exception) {

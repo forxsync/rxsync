@@ -12,10 +12,8 @@ import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.FragmentActivity
 import org.rxsync.app.R
 
-/**
- * Окна с одним полем ввода (имя файла, имя ключа, пароль, имя папки), переживающие
- * поворот. Введённый текст приходит в ответе в [ConfirmDialog.listen].
- */
+/** Окна с одним полем ввода (имя файла, имя ключа, пароль, имя папки), переживающие поворот.
+ * Введённый текст приходит в ответе в [ConfirmDialog.listen]. */
 object InputDialog {
 
     internal const val ARG_HINT = "arg_hint"
@@ -23,10 +21,8 @@ object InputDialog {
     internal const val ARG_PASSWORD = "arg_password"
     internal const val ARG_EMPTY_MSG = "arg_empty_msg"
 
-    /**
-     * [initial] — текст поля при открытии; [password] — ввод скрывается звёздочками;
-     * [emptyMessage] — сообщение при пустом поле (окно не закрывается).
-     */
+    /** [initial] — текст поля при открытии; [password] — ввод скрывается звёздочками;
+     * [emptyMessage] — сообщение при пустом поле (окно не закрывается). */
     fun show(
         activity: FragmentActivity,
         id: String,
@@ -62,13 +58,10 @@ object InputDialog {
     internal fun tagOf(id: String): String = "rx_input_$id"
 }
 
-/**
- * Окно с одним полем ввода: поле создаётся по аргументам, поэтому заголовок и подсказка
- * переживают поворот. Обычный ввод сохраняется, пароль — нет.
- */
+/** Окно с одним полем ввода: поле создаётся по аргументам, поэтому заголовок и подсказка переживают
+ * поворот. Обычный ввод сохраняется, пароль — нет. */
 class InputFragment : DialogFragment() {
 
-    /** Ответ уже отправлен: закрытие окна после нажатия кнопки отменой не считается. */
     private var answered = false
 
     private var input: EditText? = null

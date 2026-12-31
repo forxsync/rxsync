@@ -7,10 +7,8 @@ import org.rxsync.data.Secrets
 import org.rxsync.net.Ssh
 import org.rxsync.util.Io
 
-/**
- * Найденный архив: сторона (устройство или сервер), папка и индекс. Ключ данных
- * и разобранное описание заполняются, когда архив открыт (ключом устройства или паролем).
- */
+/** Найденный архив: сторона (устройство или сервер), папка и индекс. Ключ данных и разобранное
+ * описание заполняются, когда архив открыт (ключом устройства или паролем). */
 class FoundArchive(
     val local: Boolean,
     val archiveDir: String,
@@ -22,10 +20,8 @@ class FoundArchive(
     var dataKey: ByteArray? = null
 }
 
-/**
- * Поиск и открытие архивов восстановления: без интерфейса, вызывать из фонового потока.
- * Экран только показывает найденное и спрашивает пароль.
- */
+/** Поиск и открытие архивов восстановления: без интерфейса, вызывать из фонового потока. Экран
+ * только показывает найденное и спрашивает пароль. */
 object RestoreArchive {
 
     /** Папки архивов: сама папка (если это архив) или «*-Encrypted» внутри неё. */
@@ -50,10 +46,8 @@ object RestoreArchive {
         return out
     }
 
-    /**
-     * Описание архива по его индексу. Ключ этого устройства: если архив создан здесь,
-     * пароль не нужен и архив сразу открыт.
-     */
+    /** Описание архива по его индексу. Ключ этого устройства: если архив создан здесь, пароль не
+     * нужен и архив сразу открыт. */
     fun makeFound(context: Context, profileId: String, local: Boolean, dir: String, idx: RestoreRunner.IndexFile): FoundArchive {
         val f = FoundArchive(local, dir, idx)
         val key = Secrets.encKey(context, profileId)
@@ -75,7 +69,6 @@ object RestoreArchive {
         class Failed(val message: String) : OpenResult()
     }
 
-    /** Открывает индекс архива паролем; пароль затирается. */
     fun openWithPassword(index: ByteArray, password: CharArray): OpenResult {
         return try {
             val res = TransitCrypto.openIndexWithPassword(index, password)
@@ -91,14 +84,11 @@ object RestoreArchive {
     }
 }
 
-/**
- * Сессии доступа к архиву профиля на время экрана восстановления: локальная и серверная
- * открываются по требованию и переиспользуются, закрываются вместе с экраном.
- */
+/** Сессии доступа к архиву профиля на время экрана восстановления: локальная и серверная
+ * открываются по требованию и переиспользуются, закрываются вместе с экраном. */
 class RestoreSessions(
     private val context: Context,
     private val profile: org.rxsync.data.Profile,
-    /** У профиля есть сервер (архив и папка могут быть на нём). */
     private val hasServer: Boolean
 ) {
     private var local: RestoreSession? = null
@@ -119,19 +109,16 @@ class RestoreSessions(
         return s
     }
 
-    /** Останавливает текущую работу обеих сессий (кнопка «Стоп»). */
     fun cancelAll() {
         local?.cancel()
         remote?.cancel()
     }
 
-    /** Новый запуск после остановки: сессии снова готовы к работе. */
     fun resetCancel() {
         local?.resetCancel()
         remote?.resetCancel()
     }
 
-    /** Закрывает сессии (экран закрывается). */
     fun closeAll() {
         val a = local
         val b = remote

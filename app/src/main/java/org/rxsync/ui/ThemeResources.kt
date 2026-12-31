@@ -7,37 +7,19 @@ import android.graphics.drawable.GradientDrawable
 import org.rxsync.data.ThemeData
 import java.util.WeakHashMap
 
-/**
- * Фигура из темы. [cardShadow] — фон карточки (тень высотой карточки),
- * [itemShadow] — кнопка, метка, плашка или значок папки (тень высотой элементов).
- * [oval] и [radiusPx] — форма контура для тени.
- */
+/** Фигура из темы. */
 class ThemeShape(
     val cardShadow: Boolean = false,
     val itemShadow: Boolean = false,
     val oval: Boolean = false,
     val radiusPx: Float = 0f,
-    /**
-     * Цвет самого объекта (рамки, а если её нет — заливки) для второго слоя-тени:
-     * 0 — второго слоя у этого вида нет. Тень рисуется в этот цвет, но темнее
-     * на светлом фоне и светлее на тёмном (см. ThemeColors.shadowOf).
-     */
     val contourColor: Int = 0,
-    /** Кнопка-акцент (круглый запуск, «+»): значок в ней красится под вид кнопок. */
     val btn: Boolean = false,
-    /**
-     * Цвет текста плашки («Ошибка», «Без ошибок», …) из палитры: по нему ThemePaint
-     * отличает плашку от обычной надписи и не перекрашивает её в акцент по значению
-     * статического красного (у акцента и ошибки в светлых темах один и тот же #C62828).
-     */
     val plateText: Int = 0
 ) : GradientDrawable()
 
-/**
- * Обёртка ресурсов: цвета @color/… из темы приложения и скруглённые фоны-фигуры
- * по настройке «Скругление углов». Вызовы super намеренны — неизменённый ресурс
- * возвращается, если тема его не перерисовывает.
- */
+/** Обёртка ресурсов: цвета @color/… из темы приложения и скруглённые фоны-фигуры по настройке
+ * «Скругление углов». */
 @SuppressLint("UseCompatLoadingForDrawables", "UseCompatLoadingForColorStateLists")
 class ThemeResources(base: Resources) :
     Resources(base.assets, base.displayMetrics, base.configuration) {
@@ -60,7 +42,6 @@ class ThemeResources(base: Resources) :
     override fun getDrawable(id: Int, theme: Theme?): android.graphics.drawable.Drawable? =
         labDrawable(id, theme) ?: super.getDrawable(id, theme)
 
-    /** Фигуры, которые рисуются заново по параметрам темы (с общим скруглением). */
     private fun labDrawable(id: Int, theme: Theme?): android.graphics.drawable.Drawable? {
         val palette = AppTheme.palette()
         val s = AppTheme.theme()
@@ -188,7 +169,6 @@ class ThemeResources(base: Resources) :
     companion object {
         private val cache = WeakHashMap<Resources, ThemeResources>()
 
-        /** Фигура темы в фоне вида (с разворачиванием обёрток и слоёв). */
         fun shapeOf(d: android.graphics.drawable.Drawable?): ThemeShape? {
             var cur = d
             var guard = 0

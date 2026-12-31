@@ -10,17 +10,14 @@ import org.rxsync.data.ProfileStore
 import org.rxsync.sync.RsyncRunner
 import org.rxsync.app.R
 
-/**
- * Журнал профиля. Если синхронизация идёт, журнал обновляется по ходу работы:
- * файл читается заново каждые полсекунды, пока процесс жив.
- */
+/** Журнал профиля. Если синхронизация идёт, журнал обновляется по ходу работы: файл читается заново
+ * каждые полсекунды, пока процесс жив. */
 class LogActivity : ThemedActivity() {
 
     private lateinit var binding: ActivityLogBinding
     private lateinit var id: String
     private lateinit var title: String
     private var lastText: String? = null
-    /** Обновление журнала по ходу синхронизации: одна задача, перезапускается на каждый тик. */
     private var tickJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {

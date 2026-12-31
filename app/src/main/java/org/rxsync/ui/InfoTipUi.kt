@@ -14,26 +14,17 @@ import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.FragmentActivity
 import org.rxsync.app.R
 
-/**
- * Значок «i» в кружке у названия настройки: по нажатию открывается окно с пояснением.
- * Текст в окне можно выделить (копирование — обычным действием системы по выделению);
- * закрывается кнопкой «Закрыть».
- */
+/** Значок «i» в кружке у названия настройки: по нажатию открывается окно с пояснением. */
 object InfoTipUi {
 
-    /**
-     * Пояснение к настройке: [viewId] — подпись или само поле, у которого ставится значок;
-     * заголовок и текст — строковые ресурсы (перевод дают ресурсы Android).
-     */
+    /** Пояснение к настройке: [viewId] — подпись или само поле, у которого ставится значок;
+     * заголовок и текст — строковые ресурсы (перевод дают ресурсы Android). */
     data class Tip(val viewId: Int, val title: Int, val text: Int)
 
-    /** Метка строки-обёртки «поле + значок»: по ней [setVisible] находит обёртку. */
     private val ROW_TAG = Any()
 
-    /**
-     * Показывает или скрывает поле вместе со значком «i»: значок живёт в строке-обёртке,
-     * поэтому при скрытии одного только поля обёртка осталась бы висеть пустой с кружком.
-     */
+    /** Показывает или скрывает поле вместе со значком «i»: значок живёт в строке-обёртке, поэтому
+     * при скрытии одного только поля обёртка осталась бы висеть пустой с кружком. */
     fun setVisible(view: View, visible: Boolean) {
         view.visibility = if (visible) View.VISIBLE else View.GONE
         val parent = view.parent as? View
@@ -90,11 +81,8 @@ object InfoTipUi {
         }
     }
 
-    /**
-     * Значок «i» для настройки, которая собрана в коде, а не в разметке
-     * (блок «Внешний вид» на экране настроек). Заголовок и текст — строковые ресурсы.
-     * Размер — 26 dp вместе с полем нажатия.
-     */
+    /** Значок «i» для настройки, которая собрана в коде, а не в разметке (блок «Внешний вид» на
+     * экране настроек). */
     fun makeIcon(activity: AppCompatActivity, title: Int, text: Int): ImageView {
         val density = activity.resources.displayMetrics.density
         val iconSize = (26 * density).toInt()
@@ -117,10 +105,8 @@ object InfoTipUi {
         return icon
     }
 
-    /**
-     * Окно с пояснением: текст можно выделить, отдельной кнопки копирования нет.
-     * Окно живёт как фрагмент экрана и переживает поворот (см. [InfoTipFragment]).
-     */
+    /** Окно с пояснением: текст можно выделить, отдельной кнопки копирования нет. Окно живёт как
+     * фрагмент экрана и переживает поворот (см. [InfoTipFragment]). */
     fun show(activity: FragmentActivity, title: String, text: String) {
         if (activity.isFinishing || activity.isDestroyed) return
         val fm = activity.supportFragmentManager
@@ -137,7 +123,6 @@ object InfoTipUi {
     internal const val ARG_TITLE = "arg_title"
     internal const val ARG_TEXT = "arg_text"
 
-    /** Круглый отклик на нажатие ровно по размеру значка, без постоянной подложки. */
     private fun makeRipple(color: Int): android.graphics.drawable.Drawable {
         val mask = android.graphics.drawable.GradientDrawable()
         mask.shape = android.graphics.drawable.GradientDrawable.OVAL
@@ -153,10 +138,8 @@ object InfoTipUi {
     }
 }
 
-/**
- * Окно с пояснением к настройке (см. [InfoTipUi.show]): заголовок и текст берутся
- * из аргументов, поэтому после поворота окно показывает то же пояснение.
- */
+/** Окно с пояснением к настройке (см. [InfoTipUi.show]): заголовок и текст берутся из аргументов,
+ * поэтому после поворота окно показывает то же пояснение. */
 class InfoTipFragment : DialogFragment() {
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {

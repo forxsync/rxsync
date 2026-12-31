@@ -26,10 +26,8 @@ import org.rxsync.data.SshKeys
 import org.rxsync.data.SshKnownHosts
 import org.rxsync.util.Io
 
-/**
- * SSH-подключение (sshj): проверка ключа сервера по общему списку known_hosts,
- * вход по ключу или паролю, таймауты и keepalive.
- */
+/** SSH-подключение (sshj): проверка ключа сервера по общему списку known_hosts, вход по ключу или
+ * паролю, таймауты и keepalive. */
 object Ssh {
 
     /** Ошибка SSH с готовым для пользователя текстом. */
@@ -62,10 +60,8 @@ object Ssh {
     @Volatile
     private var providerReady = false
 
-    /**
-     * Полный Bouncy Castle вместо урезанного системного: sshj нужен X25519 и Ed25519.
-     * Системный провайдер "BC" на Android не содержит этих алгоритмов.
-     */
+    /** Полный Bouncy Castle вместо урезанного системного: sshj нужен X25519 и Ed25519. Системный
+     * провайдер "BC" на Android не содержит этих алгоритмов. */
     @Synchronized
     fun ensureProvider() {
         if (providerReady) return
@@ -113,11 +109,6 @@ object Ssh {
         override fun findExistingAlgorithms(hostname: String, port: Int): List<String> = emptyList()
     }
 
-    /**
-     * Настройки sshj: к его списку обменов ключами добавляются гибриды с NTRU Prime
-     * (оба имени sntrup761x25519-sha512) сразу после mlkem768x25519-sha256, а если
-     * ML-KEM на устройстве недоступен — первыми. Порядок списка — порядок выбора.
-     */
     private fun config(): DefaultConfig {
         val config = DefaultConfig()
         if (!Sntrup761X25519Sha512.isSupported()) return config
@@ -135,14 +126,11 @@ object Ssh {
         "unknown"
     }
 
-    /** Подключается по SSH-настройкам обзора профиля. */
     fun connect(ctx: Context, profile: Profile, prompt: HostKeyPrompt): SSHClient =
         connect(ctx, profile, SshConfig.browse(profile), prompt)
 
-    /**
-     * Подключается по заданному SSH-подключению профиля ([SshConfig.Conn]); потоки и сокеты
-     * при ошибке закрываются. Пароль берётся из Secrets по виду подключения и сразу затирается.
-     */
+    /** Подключается по заданному SSH-подключению профиля ([SshConfig.Conn]); потоки и сокеты при
+     * ошибке закрываются. Пароль берётся из Secrets по виду подключения и сразу затирается. */
     fun connect(ctx: Context, profile: Profile, conn: SshConfig.Conn, prompt: HostKeyPrompt): SSHClient {
         ensureProvider()
         val host = conn.host
@@ -222,7 +210,6 @@ object Ssh {
         Io.close(ssh)
     }
 
-    /** Понятный текст для сетевых ошибок подключения. */
     fun describe(e: Throwable, host: String, port: Int): String {
         var t: Throwable? = e
         var depth = 0

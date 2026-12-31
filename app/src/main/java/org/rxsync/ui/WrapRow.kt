@@ -6,11 +6,8 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isGone
 
-/**
- * Ряд элементов, который переносит их на следующую строку, если они не помещаются
- * по ширине (при крупном системном шрифте, длинных переводах, в узком окне).
- * В отличие от LinearLayout.HORIZONTAL не обрезает правый край.
- */
+/** Ряд элементов, который переносит их на следующую строку, если они не помещаются по ширине (при
+ * крупном системном шрифте, длинных переводах, в узком окне). */
 class WrapRow @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null

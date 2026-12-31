@@ -58,14 +58,9 @@ data class SshKey(
     }
 }
 
-/**
- * Хранилище ключей SSH: ssh_keys.json в приватной папке приложения.
- * Приватный ключ сохраняется только зашифрованным ключом Android Keystore (KeystoreSecret),
- * парольная фраза — в Secrets (если была задана).
- */
+/** Хранилище ключей SSH: ssh_keys.json в приватной папке приложения. */
 object SshKeys {
     /** Сообщение разбора: ключ зашифрован, нужна парольная фраза (см. KeyFiles). */
-    /** Ключ защищён парольной фразой (строка ресурсов на языке приложения). */
     val PASSPHRASE_REQUIRED: String get() = org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_pass_title)
 
     private const val FILE_NAME = "ssh_keys.json"
@@ -174,13 +169,11 @@ object SshKeys {
     /** Отпечаток ключа в формате OpenSSH: SHA256:<base64 без выравнивания>. */
     fun fingerprint(pub: PublicKey): String = SshKeyCodec.fingerprint(pub)
 
-    /** Публичный ключ в формате OpenSSH: "ssh-ed25519 AAAA...". */
     fun publicLine(pub: PublicKey): String = SshKeyCodec.publicLine(pub)
 
     /** Импортирует ключ из текста; если такой ключ (по отпечатку) уже есть — возвращает его. */
     fun importKey(context: Context, name: String, text: String, passphrase: CharArray?): SshKey =
         SshKeyCodec.importKey(context, name, text, passphrase)
 
-    /** Создаёт новый ключ Ed25519; возвращает его метаданные. */
     fun generate(context: Context, name: String): SshKey = SshKeyCodec.generate(context, name)
 }

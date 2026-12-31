@@ -13,11 +13,7 @@ import org.rxsync.app.R
 import org.rxsync.app.databinding.DialogImportBinding
 import org.rxsync.data.ProfileStore
 
-/**
- * Окно импорта настроек приложения. Как и [ConfirmDialog], переживает поворот; ответ
- * приходит в [ConfirmDialog.listen]. В строке extra — выбор через черту: «1|0» значит
- * заменить профили и сохранить текущие настройки.
- */
+/** Окно импорта настроек приложения. */
 object ImportDialog {
 
     internal const val ARG_REPLACE_PROFILES = "arg_replace_profiles"
@@ -42,7 +38,6 @@ object ImportDialog {
 
     internal fun tagOf(id: String): String = "rx_import_$id"
 
-    /** Строка ресурса для предупреждения импорта. */
     internal fun warnRes(w: SettingsRules.ImportWarn): Int = when (w) {
         SettingsRules.ImportWarn.PLAIN -> R.string.settings_import_warn_plain
         SettingsRules.ImportWarn.PLAIN_REPLACE -> R.string.settings_import_warn_plain_replace
@@ -52,15 +47,9 @@ object ImportDialog {
     }
 }
 
-/**
- * Окно импорта настроек (см. [ImportDialog]).
- *
- * Данные копии берутся из состояния экрана, выбор радиокнопок сохраняется в сохранённом
- * состоянии окна, поэтому после поворота окно выглядит так же.
- */
+/** Окно импорта настроек (см. [ImportDialog]). */
 class ImportFragment : DialogFragment() {
 
-    /** Ответ уже отправлен: закрытие окна после нажатия кнопки отменой не считается. */
     private var answered = false
 
     private var replaceProfiles = true

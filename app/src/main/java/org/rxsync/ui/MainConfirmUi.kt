@@ -15,7 +15,6 @@ internal fun MainActivity.showMainMenu() {
     ListDialog.show(this, MainActivity.CONFIRM_MAIN_MENU, items = items)
 }
 
-/** Пункты главного меню: порядок зависит от числа профилей. */
 internal fun MainActivity.mainMenuRes(): List<Int> = MainRules.mainMenu(ProfileStore.all().size).map {
     when (it) {
         MainRules.Menu.REORDER -> R.string.main_menu_reorder
@@ -24,7 +23,6 @@ internal fun MainActivity.mainMenuRes(): List<Int> = MainRules.mainMenu(ProfileS
     }
 }
 
-/** Выбран пункт главного меню. */
 internal fun MainActivity.onMainMenu(which: Int) {
     val id = mainMenuRes().getOrNull(which) ?: return
     if (id == R.string.main_menu_reorder) enterEditMode()
@@ -88,4 +86,3 @@ internal fun MainActivity.onConfirm(id: String, action: String, extra: String?) 
         }
     }
 }
-

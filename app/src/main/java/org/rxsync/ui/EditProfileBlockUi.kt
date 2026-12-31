@@ -11,8 +11,6 @@ import org.rxsync.data.SshKeys
 
 /** Обновление вида блоков [EditProfileBlocks] после смены выбора в форме редактора профиля. */
 
-// ---------- Обновление вида блоков ----------
-
 /** Спиннеры входа SSH после смены пунктов списка: выставить выбранное положение. */
 internal fun EditProfileBlocks.setAuthPositions(sshPos: Int, rsshPos: Int) {
     // Спиннеры входов SSH — только в раздутых блоках; остальные возьмут список при раздувании.
@@ -32,7 +30,6 @@ internal fun EditProfileBlocks.setAuthPositions(sshPos: Int, rsshPos: Int) {
     if (vRssh == null) selRsshAuth = rsshPos
 }
 
-/** Строка-сводка спойлера «Парольная фраза ключа». */
 internal fun EditProfileBlocks.passPhraseSummary(t: CharSequence?): String {
     val v = t?.toString()
     return activity.getString(
@@ -44,7 +41,6 @@ internal fun EditProfileBlocks.passPhraseSummary(t: CharSequence?): String {
     )
 }
 
-/** Сводки спойлеров парольной фразы ключа в раздутых блоках. */
 internal fun EditProfileBlocks.updatePassPhraseSummaries() {
     if (vSsh != null) sshKeyPassSummary.text = passPhraseSummary(sshKeyPass.text)
     if (vRssh != null) rsshKeyPassSummary.text = passPhraseSummary(rsshKeyPass.text)
@@ -73,7 +69,6 @@ internal fun EditProfileBlocks.updateRsshAuthUi() {
     updatePassNotes()
 }
 
-/** Подпись выбранного ключа rsync через SSH. */
 internal fun EditProfileBlocks.updateRsshKeyLabel() {
     if (vRssh == null) return
     val key = if (state.selectedRsshKeyId.isEmpty()) null else SshKeys.get(activity, state.selectedRsshKeyId)
@@ -93,7 +88,6 @@ internal fun EditProfileBlocks.updateRsyncAuthUi() {
     rsyncAnonNote.visibility = if (anon) View.VISIBLE else View.GONE
 }
 
-/** Вход SSH: поля ключа или пароля по выбранному входу. */
 internal fun EditProfileBlocks.updateSshAuthUi() {
     if (vSsh == null) return
     val byKey = ProfileVisibility.byKey(sshAuthPos())
@@ -103,7 +97,6 @@ internal fun EditProfileBlocks.updateSshAuthUi() {
     activity.updateSshKexNotes()
 }
 
-/** Подпись выбранного ключа SSH-обзора. */
 internal fun EditProfileBlocks.updateKeyLabel() {
     if (vSsh == null) return
     val key = if (state.selectedSshKeyId.isEmpty()) null else SshKeys.get(activity, state.selectedSshKeyId)
@@ -141,11 +134,9 @@ internal fun EditProfileBlocks.applyPickedKey(rsync: Boolean, key: SshKey) {
     }
 }
 
-/** Ключ удалён: убираем его из выбранных и обновляем подписи. */
 internal fun EditProfileBlocks.onKeyDeleted(key: SshKey) {
     if (state.selectedSshKeyId == key.id) state.selectedSshKeyId = ""
     if (state.selectedRsshKeyId == key.id) state.selectedRsshKeyId = ""
     updateKeyLabel()
     updateRsshKeyLabel()
 }
-

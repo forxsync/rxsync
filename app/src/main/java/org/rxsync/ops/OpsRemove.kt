@@ -3,12 +3,7 @@ package org.rxsync.ops
 import org.rxsync.app.R
 import org.rxsync.ui.Str
 
-/**
- * Удаление объекта целиком: файл, пустая папка или папка со всем содержимым.
- * Символические ссылки не раскрываются: удаляется сама ссылка, её цель остаётся.
- * Сбой любого объекта передаётся в [onFail], обход продолжается; остановка прекращает
- * удаление (что не успели — остаётся).
- */
+/** Удаление объекта целиком: файл, пустая папка или папка со всем содержимым. */
 internal object OpsRemove {
 
     /** Удаляет [path] ([dir] — папка, как её показал обзор). true — удалено целиком и без сбоев. */
@@ -24,14 +19,12 @@ internal object OpsRemove {
         return remove(ops, path, dir, cancelled, onFail, 0)
     }
 
-    /** Ссылка ли это по данным драйвера (по ссылке не переходим); ошибка — не ссылка. */
     private fun linkOf(ops: FileOps, path: String): Boolean = try {
         ops.stat(path)?.link == true
     } catch (e: Exception) {
         false
     }
 
-    /** Удаление файла или символической ссылки: у ссылки убирается сама ссылка. */
     private fun unlink(ops: FileOps, path: String, onFail: (String, Exception) -> Unit): Boolean = try {
         ops.delete(path, false)
         true
@@ -40,7 +33,6 @@ internal object OpsRemove {
         false
     }
 
-    /** Удаление папки [path] с содержимым; [depth] — вложенность от начала обхода. */
     private fun remove(
         ops: FileOps,
         path: String,

@@ -13,16 +13,12 @@ import org.rxsync.sync.RsyncRunner
 import org.rxsync.sync.SyncOutcome
 import org.rxsync.util.appScope
 
-/**
- * Запуск синхронизации с главного экрана: слушатель хода для карточки и уведомления,
- * ручной запуск профиля и запуск связанного профиля после успешного ведущего.
- */
+/** Запуск синхронизации с главного экрана: слушатель хода для карточки и уведомления, ручной запуск
+ * профиля и запуск связанного профиля после успешного ведущего. */
 internal object MainRunUi {
 
-    /**
-     * Слушатель хода. [notifyProfile] и [notifyTitle] — для уведомления в шторке:
-     * у пары ход ведомого обновляет одно уведомление с заголовком «ведущий → ведомый».
-     */
+    /** Слушатель хода. [notifyProfile] и [notifyTitle] — для уведомления в шторке: у пары ход
+     * ведомого обновляет одно уведомление с заголовком «ведущий → ведомый». */
     fun listenerFor(
         a: MainActivity,
         profile: Profile,
@@ -45,7 +41,6 @@ internal object MainRunUi {
         }
     }
 
-    /** Ручной запуск профиля с карточки. */
     fun startSync(a: MainActivity, profile: Profile) {
         if (!profile.active) {
             toast(a, R.string.main_activate_first, android.widget.Toast.LENGTH_SHORT)
@@ -108,7 +103,6 @@ internal object MainRunUi {
         }
     }
 
-    /** Связанный профиль после успешного ведущего (ручной запуск). */
     private suspend fun runFollower(
         a: MainActivity,
         leader: Profile,

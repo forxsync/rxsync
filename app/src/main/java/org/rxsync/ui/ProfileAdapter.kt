@@ -34,7 +34,6 @@ class ProfileAdapter(
     private val progress = HashMap<String, String>()
     private val running = HashSet<String>()
 
-    /** Режим правки порядка карточек: тап, меню, ▶ и значки папок не работают. */
     var editMode: Boolean = false
         set(value) {
             if (field == value) return
@@ -46,10 +45,8 @@ class ProfileAdapter(
     /** Порядок карточек (id) — чтобы сохранить его в ProfileStore после перестановки. */
     fun orderIds(): List<String> = items.map { it.id }
 
-    /**
-     * Перестановка карточки с учётом связи: связанный профиль всегда под ведущим и
-     * перетаскивается вместе с ним. Возвращает true, если что-то сдвинулось.
-     */
+    /** Перестановка карточки с учётом связи: связанный профиль всегда под ведущим и перетаскивается
+     * вместе с ним. Возвращает true, если что-то сдвинулось. */
     fun move(from: Int, to: Int): Boolean {
         val moved = ProfileOrder.move(items, from, to) ?: return false
         val shifts = ProfileOrder.shifts(items, moved)
@@ -248,7 +245,6 @@ class ProfileAdapter(
         }
     }
 
-    /** Сторона папки на устройстве: для «Только на устройстве» — обе, для «С сервера» — назначение, иначе источник. */
     private fun sideLocal(direction: String, isSource: Boolean): Boolean =
         ProfileCards.sideLocal(direction, isSource)
 
@@ -275,16 +271,13 @@ class ProfileAdapter(
     }
 }
 
-/**
- * Аниматор списка карточек профилей: смена и появление карточки без анимации, иначе
- * стандартный аниматор сбрасывал прозрачность неактивного профиля до следующей перерисовки.
- */
+/** Аниматор списка карточек профилей: смена и появление карточки без анимации, иначе стандартный
+ * аниматор сбрасывал прозрачность неактивного профиля до следующей перерисовки. */
 internal class ProfileItemAnimator : DefaultItemAnimator() {
 
     init {
         supportsChangeAnimations = false
     }
 
-    /** Без анимации появления: прозрачность карточки остаётся заданной при привязке. */
     override fun animateAdd(holder: RecyclerView.ViewHolder): Boolean = false
 }

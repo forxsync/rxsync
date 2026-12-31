@@ -28,18 +28,14 @@ import org.rxsync.sync.RestoreSessions
 import org.rxsync.util.Storage
 import androidx.core.content.edit
 
-/**
- * Восстановление шифрованного архива профиля: поиск архива → выбор → ключ (с устройства
- * или пароль) → сводка → папка назначения → восстановление с прогрессом и остановкой.
- */
+/** Восстановление шифрованного архива профиля: поиск архива → выбор → ключ (с устройства или
+ * пароль) → сводка → папка назначения → восстановление с прогрессом и остановкой. */
 class RestoreActivity : ThemedActivity(), BrowserHost {
 
     internal lateinit var profile: Profile
 
-    /** У профиля есть сервер (архив/папка могут быть на нём). */
     internal var hasServer = false
 
-    /** Экран открыт из «Настроек» без профиля — только папка на устройстве. */
     internal var noProfile = false
 
     internal lateinit var binding: ActivityRestoreBinding
@@ -55,7 +51,6 @@ class RestoreActivity : ThemedActivity(), BrowserHost {
     /** Запуск и ход восстановления. */
     internal lateinit var run: RestoreRunUi
 
-    /** Экран с полями ввода: при открытой клавиатуре содержимое поднимается над ней. */
     override fun imeInsetEnabled(): Boolean = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -154,7 +149,6 @@ class RestoreActivity : ThemedActivity(), BrowserHost {
         })
     }
 
-    /** Возврат с экрана разрешений: доступ появился — продолжаем отложенный выбор папки. */
     override fun onResume() {
         super.onResume()
         val what = state.pendingPick
@@ -183,8 +177,6 @@ class RestoreActivity : ThemedActivity(), BrowserHost {
 
     /** Архив профиля по умолчанию: на устройстве, если назначение не на сервере. */
     internal fun archiveSideLocal(): Boolean = RestoreRules.archiveSideLocal(profile.direction)
-
-    // ---------- ответы окна обзора папок ----------
 
     override fun onBrowserPick(id: String, path: String) {
         when (id) {
@@ -248,7 +240,6 @@ class RestoreActivity : ThemedActivity(), BrowserHost {
 
     companion object {
         const val EXTRA_PROFILE_ID = "profile_id"
-        /** Папка, в которой искать архив (из «Настроек»); без неё — автопоиск по профилю. */
         const val EXTRA_DIR = "dir"
         const val EXTRA_LOCAL = "local"
         internal const val ANON_ID = "__device__"

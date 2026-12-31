@@ -9,10 +9,8 @@ import org.rxsync.data.SshAuth
 import org.rxsync.data.SshConfig
 import org.rxsync.data.SshPaths
 
-/**
- * Правила заполненности профиля для запуска синхронизации — без Android.
- * [RsyncRunner.validate] берёт первую проблему отсюда и переводит её в строку.
- */
+/** Правила заполненности профиля для запуска синхронизации — без Android. [RsyncRunner.validate]
+ * берёт первую проблему отсюда и переводит её в строку. */
 internal object RsyncRules {
 
     /** Причина, по которой запуск невозможен. */

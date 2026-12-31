@@ -47,8 +47,6 @@ class SftpOps(
         return sftp!!
     }
 
-    /** Действие с каналом; ошибка — [OpsException] с текстом для пользователя. После ошибки
-     * соединение закрывается: следующее действие откроет новое. */
     private inline fun <T> act(path: String, block: (SFTPClient) -> T): T {
         val c = open()
         return try {
@@ -97,7 +95,6 @@ class SftpOps(
         return OpsEntry(OpsPath.name(path), dir, if (dir) -1L else if (link) 0L else attrs.size, link)
     }
 
-    /** Сервер ответил «нет такого файла» или «нет такого пути» — объекта нет. */
     private fun missing(e: Throwable): Boolean {
         var t: Throwable? = e
         var depth = 0
@@ -141,7 +138,6 @@ class SftpOps(
     }
 }
 
-/** Поток чтения открытого файла SFTP: чтение с текущей позиции, не больше [CHUNK] за раз. */
 private class SftpIn(private val file: RemoteFile) : InputStream() {
     private var pos = 0L
     private var closed = false
@@ -166,7 +162,6 @@ private class SftpIn(private val file: RemoteFile) : InputStream() {
     }
 }
 
-/** Поток записи открытого файла SFTP: запись с текущей позиции, не больше [CHUNK] за раз. */
 private class SftpOut(private val file: RemoteFile) : OutputStream() {
     private var pos = 0L
     private var closed = false
@@ -190,5 +185,4 @@ private class SftpOut(private val file: RemoteFile) : OutputStream() {
     }
 }
 
-/** Предел одного запроса чтения и записи SFTP: больше сервер может не принять. */
 private const val CHUNK = 32 * 1024

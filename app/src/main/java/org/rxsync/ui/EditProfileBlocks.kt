@@ -19,19 +19,14 @@ import org.rxsync.data.SshKeys
 import org.rxsync.data.SshPaths
 import java.util.Locale
 
-/**
- * Блоки формы редактора профиля, раздуваемые по требованию (ViewStub): вход FTP/FTPS,
- * SSH, rsync-демона, rsync через SSH и спойлер «Дополнительно». Значения ещё не
- * раздутого блока хранятся в [slot] и переносятся в поля при раздувании ([showSlot]).
- */
+/** Блоки формы редактора профиля, раздуваемые по требованию (ViewStub): вход FTP/FTPS, SSH,
+ * rsync-демона, rsync через SSH и спойлер «Дополнительно». */
 class EditProfileBlocks(
     internal val activity: EditProfileActivity,
     internal val binding: ActivityEditProfileBinding,
     internal val state: EditProfileState,
     internal val keySection: SshKeySection,
-    /** Галка «режим совместимости FTPS» в верхней части формы. */
     internal val ftpCompatChecked: () -> Boolean,
-    /** Выбрана сеть «Интернет» в переключателе сети. */
     internal val internet: () -> Boolean,
     internal val profile: () -> Profile
 ) {
@@ -42,28 +37,18 @@ class EditProfileBlocks(
     internal var vRssh: View? = null
     internal var vAdvanced: View? = null
 
-    /** Слот, показанный в форме сейчас: источник значений для нераздутых блоков. */
     var slot: ProfileSlot = ProfileSlot()
 
-    /** Раздутый блок входа FTP/FTPS или null. */
     val ftpAuthView: View? get() = vFtpAuth
 
-    /** Раздутый блок входа SSH или null. */
     val sshView: View? get() = vSsh
 
-    /** Раздутый блок входа rsync-демона или null. */
     val rsyncAuthView: View? get() = vRsyncAuth
 
-    /** Раздутый блок rsync через SSH или null. */
     val rsshView: View? get() = vRssh
 
-    /** Раздутый спойлер «Дополнительно» или null. */
     val advancedView: View? get() = vAdvanced
 
-    /**
-     * Пункты спиннеров входа, выставленные самой формой. Спиннер присылает onItemSelected
-     * ещё и после программного выбора — такой приход правкой не считается.
-     */
     internal var selSshAuth = 0
     internal var selRsyncAuth = 0
     internal var selRsshAuth = 0
@@ -98,8 +83,6 @@ class EditProfileBlocks(
             bindAdvanced(it)
         }
 
-    // ---------- Видимость блоков ----------
-
     /** Показывает или прячет блоки формы по плану видимости текущих значений. */
     fun applyPlan(plan: ProfileVisibility.Plan) {
         arrangeRsync(plan.rsyncFirst)
@@ -130,7 +113,6 @@ class EditProfileBlocks(
         }
     }
 
-    /** Видимость трёх полей блока разом: подпись, поле, примечание. */
     internal fun setVisible3(root: View, idLabel: Int, idField: Int, idNote: Int, visible: Boolean) {
         val v = if (visible) View.VISIBLE else View.GONE
         root.findViewById<View>(idLabel).visibility = v
@@ -138,10 +120,8 @@ class EditProfileBlocks(
         root.findViewById<View>(idNote).visibility = v
     }
 
-    /**
-     * Показывает или прячет блок формы. Нераздутый блок — это его ViewStub: прячем сам
-     * ViewStub, а видимый блок раздувается (ensure).
-     */
+    /** Показывает или прячет блок формы. Нераздутый блок — это его ViewStub: прячем сам ViewStub, а
+     * видимый блок раздувается (ensure). */
     internal inline fun showBlock(stub: ViewStub, inflated: View?, visible: Boolean, ensure: () -> View) {
         if (visible) {
             ensure().visibility = View.VISIBLE
@@ -150,13 +130,10 @@ class EditProfileBlocks(
         }
     }
 
-    // ---------- Значения полей блоков ----------
-
     /** Положение спиннера входа SSH-обзора: из поля, если блок раздут, иначе из модели. */
     fun sshAuthPos(): Int = if (vSsh != null) sshAuth.selectedItemPosition.coerceAtLeast(0)
         else if (slot.sshAuth == SshAuth.PASSWORD) 1 else 0
 
-    /** Положение спиннера входа rsync через SSH. */
     fun rsshAuthPos(): Int = if (vRssh != null) rsshAuth.selectedItemPosition.coerceAtLeast(0)
         else if (slot.rsyncSshAuth == SshAuth.PASSWORD) 1 else 0
 
@@ -168,7 +145,6 @@ class EditProfileBlocks(
     fun rsshLoginChecked(): Boolean = if (vRssh != null) rsyncBrowseLogin.isChecked
         else slot.rsyncSshUseBrowseLogin
 
-    /** Галочка «взять ключ/пароль из SFTP-обзора». */
     fun rsshAuthChecked(): Boolean = if (vRssh != null) rsyncBrowseAuth.isChecked
         else slot.rsyncSshUseBrowseAuth
 
@@ -191,8 +167,6 @@ class EditProfileBlocks(
     fun showFtpPort(port: Int) {
         ftpPort.setText(num(port))
     }
-
-    // ---------- Заполнение блоков из slot ----------
 
     /** Показывает значения [slot] в раздутых блоках; нераздутые возьмут их при раздувании. */
     fun showSlot() {

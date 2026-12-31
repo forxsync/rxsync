@@ -2,10 +2,8 @@ package org.rxsync.sync
 
 import org.rxsync.data.Profile
 
-/**
- * Чистые вычисления шифрованного архива и восстановления: опции rsync, разбор хода,
- * ключ кэша ведущего. Без Android — проверяется JVM-тестами.
- */
+/** Чистые вычисления шифрованного архива и восстановления: опции rsync, разбор хода, ключ кэша
+ * ведущего. Без Android — проверяется JVM-тестами. */
 internal object ArchiveArgs {
 
     /** Строка хода из rsync `--info=progress2`: файл, процент, скорость, оставшееся время. */
@@ -15,11 +13,6 @@ internal object ArchiveArgs {
         "^\\s*(\\S+)\\s+(\\d{1,3})%\\s+(\\S+)\\s+(\\d+:\\d+:\\d+).*$"
     )
 
-    /**
-     * Опции rsync для записи в архив. [keepDelete] — оставить ли `--delete` из настроек
-     * профиля (удаление устаревших объектов архива); [isSsh] — rsync через SSH;
-     * [helperCmd] — команда вспомогательного файла rxssh для `-e`.
-     */
     fun encryptBaseArgs(
         profile: Profile,
         isSsh: Boolean,

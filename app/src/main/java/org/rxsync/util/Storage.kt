@@ -13,17 +13,12 @@ import androidx.core.app.ActivityCompat
 import java.io.File
 import androidx.core.net.toUri
 
-/**
- * Доступ к папкам в общей памяти: на Android 11 и новее нужно системное разрешение
- * «Доступ ко всем файлам» (MANAGE_EXTERNAL_STORAGE), иначе доступна только своя папка
- * Android/data/org.rxsync.app/files. На Android 10 и ниже — обычные разрешения на память.
- */
+/** Доступ к общей памяти: на Android 11+ нужно «Доступ ко всем файлам», иначе своя папка. */
 object Storage {
 
     /** Нужно ли системное разрешение «Доступ ко всем файлам» (Android 11 и новее). */
     fun needsAllFiles(): Boolean = StorageRules.needsAllFiles(Build.VERSION.SDK_INT)
 
-    /** Есть ли доступ к папкам в общей памяти. */
     fun hasAccess(ctx: Context): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             return Environment.isExternalStorageManager()
@@ -33,22 +28,14 @@ object Storage {
         return read == PackageManager.PERMISSION_GRANTED && write == PackageManager.PERMISSION_GRANTED
     }
 
-    /**
-     * Свободное место на разделе папки [dir]. Намеренно getUsableSpace, а не
-     * StorageManager.getAllocatableBytes: тот учитывает очищаемый кэш других приложений
-     * и завышает оценку, а перед записью нужна оценка снизу.
-     */
     @SuppressLint("UsableSpace")
     fun freeBytes(dir: File): Long = dir.usableSpace
 
     /** Своя папка приложения на общей памяти: доступна всегда, без разрешений. */
     fun appDir(ctx: Context): File = ctx.getExternalFilesDir(null) ?: ctx.filesDir
 
-    /**
-     * Корень общей памяти (например, /storage/emulated/0). Берётся из пути своей папки
-     * приложения: …/Android/data/<пакет>/files. Если система свою папку не дала — пустая
-     * строка.
-     */
+    /** Корень общей памяти (например, /storage/emulated/0). Берётся из пути своей папки приложения:
+     * …/Android/data/<пакет>/files. Если система свою папку не дала — пустая строка. */
     fun publicRoot(ctx: Context): String =
         StorageRules.publicRoot(ctx.getExternalFilesDir(null)?.absolutePath)
 
@@ -59,10 +46,8 @@ object Storage {
     /** Начальная папка обзора и путей по умолчанию — то же, что [topDir]. */
     fun startDir(ctx: Context): String = topDir(ctx)
 
-    /**
-     * Android 8–10: запрос обычных разрешений на память (чтение и запись). На Android 11+
-     * не используется — там свой экран [openAllFilesSettings].
-     */
+    /** Android 8–10: запрос обычных разрешений на память (чтение и запись). На Android 11+ не
+     * используется — там свой экран [openAllFilesSettings]. */
     fun requestLegacy(activity: Activity, requestCode: Int) {
         ActivityCompat.requestPermissions(
             activity,
