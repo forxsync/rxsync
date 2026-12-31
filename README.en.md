@@ -4,7 +4,7 @@ A file sync client for Android: profiles with folders on the device and on a ser
 
 Interface and guide languages: русский, English, 简体中文. [Русская версия](README.md) · [中文版说明](README.zh.md)
 
-**Current version: 0.9.1-beta (versionCode 198).** This is a beta: it is published as a GitHub Releases pre-release.
+**Current version: 0.9.2-beta (versionCode 199).** This is a beta: it is published as a GitHub Releases pre-release.
 
 ## Features
 
@@ -27,7 +27,7 @@ Interface and guide languages: русский, English, 简体中文. [Русс�
 
 ## Installation
 
-- Ready builds are on the Releases page: `rxsync-0.9.1-beta.apk`.
+- Ready builds are on the Releases page: `rxsync-0.9.2-beta.apk`.
 - Signature: certificate CN=Rxsync, SHA-256 `5f29cf0a6ae861ec67fc2bba739b6326451f314c08c665fc759ba71d75ead65b`.
 - A new version installs over the old one; the certificate fingerprint must match the one above.
 
