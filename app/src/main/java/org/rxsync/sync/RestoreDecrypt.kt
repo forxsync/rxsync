@@ -23,7 +23,8 @@ internal object RestoreDecrypt {
         up: RestoreSession?,
         skipExisting: Boolean,
         listener: RestoreRunner.Listener?,
-        log: (String) -> Unit
+        log: (String) -> Unit,
+        only: List<ArchiveManifest.Entry>? = null
     ): RestoreRunner.Result {
         val remote = !destLocal
         var root: File? = null
@@ -54,7 +55,7 @@ internal object RestoreDecrypt {
             val pending = ArrayList<ArchiveManifest.Entry>()
             var skipped = 0
             var badPath = 0
-            for (e in manifest.entries) {
+            for (e in only ?: manifest.entries) {
                 if (!ArchivePaths.safeRelative(e.path)) {
                     badPath++
                     log(context.getString(R.string.rr_log_bad_path, e.path))
