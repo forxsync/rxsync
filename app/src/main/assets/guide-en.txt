@@ -3,7 +3,7 @@ Rxsync — user guide
 
 Rxsync syncs folders on your phone with each other and with a server: over an rsync daemon
 (port 873) or rsync over SSH, with folder browsing on the server over FTP/FTPS, SFTP (SSH) or an rsync daemon.
-Version at the time of writing: 0.9.1-beta (versionCode 198).
+Version at the time of writing: 0.9.2-beta (versionCode 199).
 
 Contents
 
