@@ -415,8 +415,9 @@ path and "Folders: N, files: M".
 ### Browsing over the rsync daemon
 
 With the access type "Rsync (daemon)" the browser shows the daemon modules at the top and
-the folders and files inside a module. Marks, the "⋮" menu and file and folder actions are
-hidden. The "＋ New folder" row is available inside a module: it sends an empty folder to the
+the folders and files inside a module. Browsing is view only: there are no marks, file action
+menu or trash; to make an accidental deletion during syncing reversible, enable the "backup
+folder" option in the extra rsync options. The "＋ New folder" row is available inside a module: it sends an empty folder to the
 module and the receiving side creates it (the rsync daemon has no separate "create folder"
 command). Into a module open for reading only (read only = yes or a ro rule for the login)
 nothing can be written: the daemon refuses, and Rxsync shows "The module is read-only — a
