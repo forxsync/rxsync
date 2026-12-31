@@ -10,10 +10,8 @@ import org.rxsync.app.R
 import org.rxsync.app.databinding.DialogOpsRunBinding
 import org.rxsync.ops.OpsProgress
 
-/**
- * Окно хода файловых операций: название, строка состояния, полоса хода и «Остановить».
- * Состояние берёт из [OpsDialogs] по номеру задания, поэтому поворот окно не теряет.
- */
+/** Окно хода файловых операций: название, строка состояния, полоса хода и «Остановить». Состояние
+ * берёт из [OpsDialogs] по номеру задания, поэтому поворот окно не теряет. */
 class OpsRunDialog : DialogFragment() {
 
     private var binding: DialogOpsRunBinding? = null
@@ -53,7 +51,6 @@ class OpsRunDialog : DialogFragment() {
         super.onDestroyView()
     }
 
-    /** Перерисовать строку состояния и полосу хода по текущему состоянию задания. */
     private fun update() {
         val b = binding ?: return
         val ctx = context ?: return
@@ -74,7 +71,6 @@ class OpsRunDialog : DialogFragment() {
         btn.text = ctx.getString(if (stopping) R.string.ops_stopping else R.string.ops_stop)
     }
 
-    /** Строка состояния: имя файла, байты и скорость (что известно). */
     private fun statusText(ctx: Context, p: OpsProgress?): String {
         if (p == null || (p.name.isEmpty() && p.total <= 0 && p.done <= 0)) {
             return ctx.getString(R.string.ops_preparing)

@@ -6,11 +6,8 @@ import org.rxsync.data.Direction
 import org.rxsync.data.Links
 import org.rxsync.data.Profile
 
-/**
- * Восстановление шифрованного архива профиля (`<назначение>/<имя>-Encrypted`):
- * что в архиве и расшифровка в выбранную папку. Доступ к архиву — [RestoreSession],
- * расшифровка — [RestoreDecrypt].
- */
+/** Восстановление шифрованного архива профиля (`<назначение>/<имя>-Encrypted`): что в архиве и
+ * расшифровка в выбранную папку. */
 object RestoreRunner {
 
     private const val ARCHIVE_SUFFIX = "-Encrypted"
@@ -23,12 +20,8 @@ object RestoreRunner {
     /** Содержимое индекса и время его изменения (мс). */
     class IndexFile(val bytes: ByteArray, val time: Long)
 
-    /**
-     * Ход восстановления: [percent] — общий (0–100), [text] — строка о текущем шаге
-     * («Файл 21 из 35», «Отправка на сервер…»), [name] — имя текущего файла (может быть пустым),
-     * [download] — скачивание объекта с сервера (0–100, −1 — архив на устройстве или этапа нет),
-     * [decrypt] — расшифровка (0–100, −1 — этапа нет).
-     */
+    /** Ход восстановления: общий процент, строка шага, имя файла и этапы скачивания и расшифровки.
+     *  */
     class Progress(
         val percent: Int,
         val text: String,
@@ -51,15 +44,10 @@ object RestoreRunner {
         val failed: Int,
         val bytes: Long,
         val stopped: Boolean,
-        /** Сколько файлов реально передано на сервер (при восстановлении на сервер). */
         val sent: Int = 0
     )
 
-    /**
-     * Где у профиля может лежать архив: рядом с папкой каждого источника в назначении.
-     * У связанного профиля источник — назначение ведущего. Шифрование при этом может быть
-     * уже выключено: архив мог остаться с прошлых запусков.
-     */
+    /** Где у профиля может лежать архив: рядом с папкой каждого источника в назначении. */
     fun candidates(profile: Profile): List<Candidate> {
         val dest = profile.destination.trim().trimEnd('/')
         if (dest.isEmpty()) return emptyList()
@@ -73,7 +61,6 @@ object RestoreRunner {
         return names.map { n -> Candidate("$dest/$n$ARCHIVE_SUFFIX", n, local) }
     }
 
-    /** Расшифровывает файлы архива (см. [RestoreDecrypt.run]). */
     fun restore(
         context: Context,
         src: RestoreSession,

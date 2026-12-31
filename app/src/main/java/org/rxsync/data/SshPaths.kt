@@ -1,9 +1,7 @@
 package org.rxsync.data
 
-/**
- * Пути на сервере в единой системе координат: в профиле они канонические, а «корень»
- * подключения (path_root) — реальный путь, который подключение видит как свой «/».
- */
+/** Пути на сервере в единой системе координат: в профиле они канонические, а «корень» подключения
+ * (path_root) — реальный путь, который подключение видит как свой «/». */
 object SshPaths {
 
     /** Приводит путь к виду «/a/b»: без «//», «.» и «..», без хвостового «/», всегда от корня. */
@@ -30,11 +28,6 @@ object SshPaths {
         return r + b
     }
 
-    /**
-     * Путь окна обзора → путь для запроса к SFTP. Пустая строка — домашний каталог
-     * пользователя: при корне «/» так и остаётся, при своём корне открывается сам корень
-     * (окно показывает его как «/»).
-     */
     fun browseToSftp(root: String, browse: String): String {
         val r = normalize(root)
         if (browse.isEmpty()) return if (r == "/") "" else r
@@ -51,10 +44,8 @@ object SshPaths {
         return "/"
     }
 
-    /**
-     * Канонический путь → путь для rsync-подключения: «/» — сам корень, «/sub» — подпапка.
-     * null — путь вне корня rsync-пользователя.
-     */
+    /** Канонический путь → путь для rsync-подключения: «/» — сам корень, «/sub» — подпапка. null —
+     * путь вне корня rsync-пользователя. */
     fun canonicalToRsync(root: String, canonical: String): String? {
         val r = normalize(root)
         val c = normalize(canonical)
@@ -64,11 +55,9 @@ object SshPaths {
         return null
     }
 
-    /** Канонический путь внутри [base]: base + / + name. */
     fun child(base: String, name: String): String =
         normalize(normalize(base).trimEnd('/') + "/" + name)
 
-    /** Последний компонент пути: «/a/b/» → «b», «/» → «». */
     fun name(path: String): String {
         val n = normalize(path)
         if (n == "/") return ""

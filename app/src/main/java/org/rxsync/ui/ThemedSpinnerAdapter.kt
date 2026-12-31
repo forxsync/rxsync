@@ -8,12 +8,7 @@ import android.widget.SpinnerAdapter
 import androidx.appcompat.widget.AppCompatSpinner
 import org.rxsync.app.R
 
-/**
- * Выпадающий список, который перед показом списка пунктов сам ставит ему фон из палитры.
- * Без этого фон остаётся из темы разметки (светлый), а текст пунктов — из палитры
- * (белый в тёмной теме), и в «Как в системе» на тёмной теме список получается белым на белом.
- * Виды, созданные кодом после общей перекраски экрана, иначе так и остались бы без фона.
- */
+/** Выпадающий список, который перед показом списка пунктов сам ставит ему фон из палитры. */
 class ThemedSpinner : AppCompatSpinner {
     constructor(ctx: Context) : super(ctx)
 
@@ -32,10 +27,8 @@ class ThemedSpinner : AppCompatSpinner {
     }
 }
 
-/**
- * Список с нашей разметкой пунктов: цвета берутся из палитры темы сразу при
- * раздувании, поэтому перекрашивать и оборачивать его не нужно.
- */
+/** Список с нашей разметкой пунктов: цвета берутся из палитры темы сразу при раздувании, поэтому
+ * перекрашивать и оборачивать его не нужно. */
 class ThemedSpinnerArrayAdapter(ctx: Context, items: List<String>) :
     ArrayAdapter<String>(ctx, R.layout.lab_spinner_item, items) {
     init {
@@ -56,10 +49,8 @@ class ThemedSpinnerArrayAdapter(ctx: Context, items: List<String>) :
         fix(super.getDropDownView(position, convertView, parent)) ?: super.getDropDownView(position, convertView, parent)
 }
 
-/**
- * Обёртка адаптера выпадающего списка: перед показом пункта перекрашивает его
- * под текущую тему (в платформенных разметках android.R.layout цвета статические).
- */
+/** Обёртка адаптера выпадающего списка: перед показом пункта перекрашивает его под текущую тему (в
+ * платформенных разметках android.R.layout цвета статические). */
 class ThemedSpinnerAdapter(private val base: SpinnerAdapter) : SpinnerAdapter {
 
     private fun fix(v: View?): View? {

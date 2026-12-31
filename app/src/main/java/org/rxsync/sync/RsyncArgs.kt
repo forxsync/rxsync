@@ -6,13 +6,10 @@ import org.rxsync.data.HostSpec
 import org.rxsync.data.Profile
 import org.rxsync.data.Protocol
 
-/**
- * Чистые вычисления rsync: командная строка, адрес модуля и демона, разбор размеров.
- * Без Android — проверяется JVM-тестами; [RsyncRunner] вызывает эти функции.
- */
+/** Чистые вычисления rsync: командная строка, адрес модуля и демона, разбор размеров. Без Android —
+ * проверяется JVM-тестами; [RsyncRunner] вызывает эти функции. */
 internal object RsyncArgs {
 
-    /** Собирает команду rsync для одного источника. */
     fun buildArgs(
         rsyncPath: String,
         profile: Profile,
@@ -52,16 +49,12 @@ internal object RsyncArgs {
         return prefix + HostSpec.rsync(profile.host) + "::"
     }
 
-    /**
-     * Строка вывода rsync о том, что папка назначения на сервере не создана, потому что
-     * её верхней папки там нет: «mkdir "/a/b" (in mod) failed: No such file or directory».
-     * rsync создаёт только последнюю папку, вложенный путь целиком — нет.
-     */
+    /** Строка вывода rsync о том, что папка назначения на сервере не создана, потому что её верхней
+     * папки там нет: «mkdir "/a/b" (in mod) failed: No such file or directory». */
     fun mkdirMissing(line: String): Boolean =
         line.contains("mkdir ") && line.contains("failed") &&
             line.contains("No such file or directory")
 
-    /** «1,234,567» из итогов rsync → число; мусор → 0. */
     fun parseNum(s: String): Long =
         s.replace(",", "").replace(" ", "").trim().toLongOrNull() ?: 0L
 

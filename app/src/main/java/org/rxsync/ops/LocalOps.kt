@@ -9,10 +9,8 @@ import java.nio.file.Files
 import org.rxsync.app.R
 import org.rxsync.ui.Str
 
-/**
- * Файловые операции на устройстве: обычные файлы и папки памяти. Символические ссылки
- * не раскрываются: у ссылки [OpsEntry.link] равно true, а [OpsEntry.dir] — false.
- */
+/** Файловые операции на устройстве: обычные файлы и папки памяти. Символические ссылки не
+ * раскрываются: у ссылки [OpsEntry.link] равно true, а [OpsEntry.dir] — false. */
 class LocalOps : FileOps {
 
     override fun list(path: String): List<OpsEntry> {
@@ -27,7 +25,6 @@ class LocalOps : FileOps {
         return entry(f, link)
     }
 
-    /** Запись каталога для файла [f]; [link] — символическая ссылка (по ней не переходим). */
     private fun entry(f: File, link: Boolean = Files.isSymbolicLink(f.toPath())): OpsEntry {
         val dir = !link && f.isDirectory
         return OpsEntry(f.name, dir, if (dir) -1L else if (link) 0L else f.length(), link)

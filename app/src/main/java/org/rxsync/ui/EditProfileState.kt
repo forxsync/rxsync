@@ -5,45 +5,32 @@ import androidx.lifecycle.ViewModel
 import org.rxsync.data.ProfileSlot
 import org.rxsync.data.Schedule
 
-/**
- * Состояние экрана профиля, которое живёт дольше самого экрана: сессия правки и
- * черновик верхних полей формы. Пароли в черновик не попадают.
- */
+/** Состояние экрана профиля, которое живёт дольше самого экрана: сессия правки и черновик верхних
+ * полей формы. Пароли в черновик не попадают. */
 class EditProfileState : ViewModel() {
 
-    /** Ключ текущего слота (направление/сеть). */
     var curKey: String = ""
 
-    /** Настройки всех слотов в пределах сессии правки. */
     val sessionSlots = LinkedHashMap<String, ProfileSlot>()
     val touchedSlots = HashSet<String>()
     val existingKeys = HashSet<String>()
 
-    /** Сохранённое состояние текущего слота и отпечаток FTPS. */
     var baseSlot: ProfileSlot = ProfileSlot()
     var currentFtpFingerprint: String = ""
 
-    /** Выбранные ключи SSH: для обзора SFTP и для rsync через SSH. */
     var selectedSshKeyId: String = ""
     var selectedRsshKeyId: String = ""
 
-    /** Файл ключа, который ждёт парольной фразы в окне ввода (переживает поворот). */
     var pendingKeyUri: Uri? = null
 
-    /** Порты, запомненные для каждого протокола: 0 — FTP, 1 — FTPS. */
     var plainPort: Int = 21
     var securePort: Int = 21
     var currentAccess: Int = 1
 
-    /** В форме есть несохранённые правки (для вопроса при закрытии). */
     var dirty: Boolean = false
 
-    /** Своё расписание профиля. */
     var schedRows: MutableList<Schedule.Row> = ArrayList()
 
-    // ---------- черновик верхних полей формы ----------
-
-    /** Черновик заполнен (экран уже открывался и сохранял поля при уходе в фон). */
     var hasDraft: Boolean = false
     var name: String = ""
     var direction: String = ""

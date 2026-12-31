@@ -3,17 +3,12 @@ package org.rxsync.ui
 import org.rxsync.data.Direction
 import org.rxsync.data.ProfileSlot
 
-/**
- * Чистые правила формы профиля, вынесенные из [EditProfileActivity]: направление
- * в спиннере, доступность шифрования, вход по паролю SSH, разбор полей ввода и
- * отпечаток сертификата FTP. Без Android — проверяются юнит-тестом на JVM.
- */
+/** Чистые правила формы профиля, вынесенные из [EditProfileActivity]: направление в спиннере,
+ * доступность шифрования, вход по паролю SSH, разбор полей ввода и отпечаток сертификата FTP. */
 object ProfileForm {
 
-    /**
-     * Позиция направления в спиннере: у связанного профиля только «на сервер»
-     * и «только на устройстве» (без «с сервера»).
-     */
+    /** Позиция направления в спиннере: у связанного профиля только «на сервер» и «только на
+     * устройстве» (без «с сервера»). */
     fun dirPos(follower: Boolean, dir: String): Int = if (follower) {
         if (dir == Direction.LOCAL) 1 else 0
     } else when (dir) {
@@ -38,12 +33,8 @@ object ProfileForm {
         return dir != Direction.FROM_SERVER
     }
 
-    /**
-     * Используется ли где-либо в профиле вход по паролю SSH: обзор SFTP
-     * ([sftpAccess], вход по паролю [sshPassword]) или rsync через SSH ([protocolSsh]).
-     * Для rsync через SSH можно взять вход SFTP-обзора ([useBrowseAuth]) — тогда
-     * собственный вход rsync через SSH не считается.
-     */
+    /** Используется ли где-либо в профиле вход по паролю SSH: обзор SFTP ([sftpAccess], вход по
+     * паролю [sshPassword]) или rsync через SSH ([protocolSsh]). */
     fun usesSshPassword(
         sftpAccess: Boolean,
         sshPassword: Boolean,
@@ -64,13 +55,10 @@ object ProfileForm {
     fun sources(text: String): List<String> =
         text.lines().map { it.trim() }.filter { it.isNotEmpty() }
 
-    /** Путь к rsync на сервере: пустой — «rsync». */
     fun sshRsyncPath(path: String): String = path.ifEmpty { "rsync" }
 
-    /**
-     * Отпечаток сертификата FTP после сохранения: другой адрес или порт — другой
-     * сервер, поэтому сохранённый отпечаток [current] больше не подходит и сбрасывается.
-     */
+    /** Отпечаток сертификата FTP после сохранения: другой адрес или порт — другой сервер, поэтому
+     * сохранённый отпечаток [current] больше не подходит и сбрасывается. */
     fun ftpFingerprint(old: ProfileSlot, cur: ProfileSlot, current: String): String =
         if (cur.host != old.host || cur.port != old.port ||
             cur.ftpPort != old.ftpPort || cur.ftpsPort != old.ftpsPort

@@ -5,15 +5,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 
-/**
- * Приспособление разметки к крупному системному шрифту (например, 200 %).
- * Горизонтальные строки, помеченные в разметке тегом «stacklarge», при крупном шрифте
- * становятся вертикальными: подпись и поле (или поле и кнопка) встают друг под другом,
- * иначе правый край обрезается. При обычном шрифте разметка не меняется.
- */
+/** Приспособление разметки к крупному системному шрифту (например, 200 %). */
 object LargeFont {
 
-    /** Порог, с которого строки перестраиваются в столбик. */
     const val SCALE = 1.3f
 
     private const val TAG = "stacklarge"
@@ -21,7 +15,6 @@ object LargeFont {
     fun isLarge(ctx: Context): Boolean =
         ctx.resources.configuration.fontScale >= SCALE
 
-    /** Обходит дерево вида и перестраивает помеченные строки. */
     fun stackTaggedRows(ctx: Context, root: View) {
         if (!isLarge(ctx)) return
         if (root is LinearLayout && root.tag == TAG) {

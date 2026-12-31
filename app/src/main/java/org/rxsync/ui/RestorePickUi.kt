@@ -6,8 +6,6 @@ import org.rxsync.data.SshPaths
 
 /** Восстановление: шаг 2 — откуда взять архив вручную (папка на устройстве или на сервере). */
 
-// ---------- шаг 2: откуда взять архив вручную ----------
-
 internal fun RestoreActivity.pickSource() {
     if (archiveSideLocal()) openSourceLocal(sourceStartLocal())
     else if (hasServer) openSourceServer(sourceStartServer())

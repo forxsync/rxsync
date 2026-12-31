@@ -5,11 +5,7 @@ import androidx.fragment.app.FragmentActivity
 import org.rxsync.app.R
 import org.rxsync.util.Storage
 
-/**
- * Окно перед переходом в системные настройки на Android 11 и новее: нужен доступ
- * «Ко всем файлам». Ответ приходит экрану в слушатель [ConfirmDialog.listen];
- * утвердительный — открыть системный экран ([openAllFiles]).
- */
+/** Окно перед системными настройками на Android 11+: нужен доступ «Ко всем файлам». */
 object StoragePrompt {
 
     /** Показывает объяснение; ответ приходит экрану в его слушатель [ConfirmDialog.listen]. */
@@ -25,7 +21,6 @@ object StoragePrompt {
         )
     }
 
-    /** Открывает системный экран «Доступ ко всем файлам». */
     fun openAllFiles(activity: Activity) {
         Storage.openAllFilesSettings(activity)
     }

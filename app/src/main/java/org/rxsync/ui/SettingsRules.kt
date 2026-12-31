@@ -3,14 +3,10 @@ package org.rxsync.ui
 import org.rxsync.data.Backup
 import org.rxsync.data.Direction
 
-/**
- * Чистые правила экрана настроек: проверки перед экспортом, имя файла копии,
- * порядок предупреждений импорта, список профилей для общего расписания.
- * Без Android — проверяются юнит-тестом на JVM.
- */
+/** Чистые правила экрана настроек: проверки перед экспортом, имя файла копии, порядок
+ * предупреждений импорта, список профилей для общего расписания. */
 object SettingsRules {
 
-    /** Наименьшая длина пароля шифруемой копии настроек. */
     const val EXPORT_PASS_MIN = 8
 
     /** Что не так с паролем шифруемой копии (поля «Пароль» и «Повторите»). */
@@ -19,10 +15,8 @@ object SettingsRules {
     /** Какой вопрос задать после проверок перед экспортом. */
     enum class ExportStep { NONE, PLAIN_WARN, KEYS_WARN }
 
-    /**
-     * Проверка пароля при шифруемом экспорте: короче [EXPORT_PASS_MIN] — ошибка,
-     * повтор не совпал — ошибка. Без шифрования пароль не проверяется.
-     */
+    /** Проверка пароля при шифруемом экспорте: короче [EXPORT_PASS_MIN] — ошибка, повтор не совпал
+     * — ошибка. Без шифрования пароль не проверяется. */
     fun exportError(encrypt: Boolean, pw: String, pw2: String): ExportError? {
         if (!encrypt) return null
         if (pw.length < EXPORT_PASS_MIN) return ExportError.PASS_SHORT
@@ -30,14 +24,9 @@ object SettingsRules {
         return null
     }
 
-    /** Нужен ли выбор папки: папка экспорта ещё не выбрана. */
     fun needsDir(dir: String): Boolean = dir.isEmpty()
 
-    /**
-     * Какой вопрос задать перед вводом имени файла: для копии без шифрования —
-     * предупреждение, что файл не зашифрован; для шифруемой с ключами SSH — что
-     * ключи попадут в копию; иначе сразу имя файла.
-     */
+    /** Вопрос перед именем файла: предупреждение о копии без шифрования или с ключами SSH. */
     fun exportStep(encrypt: Boolean, exportKeys: Boolean): ExportStep = when {
         !encrypt -> ExportStep.PLAIN_WARN
         exportKeys -> ExportStep.KEYS_WARN
@@ -50,10 +39,8 @@ object SettingsRules {
         return "rxsync-backup-$stamp.$ext"
     }
 
-    /**
-     * Итоговое имя файла копии: пустое заменяется на [defaultName], к имени без
-     * нужного расширения оно дописывается (если уже есть — не дублируется).
-     */
+    /** Итоговое имя файла копии: пустое заменяется на [defaultName], к имени без нужного расширения
+     * оно дописывается (если уже есть — не дублируется). */
     fun exportFileName(name: String, encrypted: Boolean, defaultName: String): String {
         var n = name.trim().ifEmpty { defaultName }
         val ext = "." + (if (encrypted) Backup.EXT_ENCRYPTED else Backup.EXT_PLAIN)
@@ -64,10 +51,8 @@ object SettingsRules {
     /** Предупреждения в окне импорта настроек; текст по коду берёт экран. */
     enum class ImportWarn { PLAIN, PLAIN_REPLACE, NO_PASS, REPLACE, TRUST }
 
-    /**
-     * Состав предупреждений окна импорта: копия без шифрования, замена профилей без
-     * паролей, замена существующих профилей и всегда — о надёжном источнике копии.
-     */
+    /** Состав предупреждений окна импорта: копия без шифрования, замена профилей без паролей,
+     * замена существующих профилей и всегда — о надёжном источнике копии. */
     fun importWarnings(
         encrypted: Boolean,
         replace: Boolean,
@@ -93,10 +78,8 @@ object SettingsRules {
     /** На сервере ли назначение профиля: только при направлении «с устройства на сервер». */
     fun destOnServer(direction: String): Boolean = direction == Direction.TO_SERVER
 
-    /**
-     * На сервере ли источник профиля: только у «с сервера на устройство»; у связанного
-     * профиля источник — назначение ведущего, оно всегда на устройстве.
-     */
+    /** На сервере ли источник профиля: только у «с сервера на устройство»; у связанного профиля
+     * источник — назначение ведущего, оно всегда на устройстве. */
     fun sourceOnServer(direction: String, follower: Boolean): Boolean =
         !follower && direction == Direction.FROM_SERVER
 }

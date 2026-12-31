@@ -5,13 +5,10 @@ import java.io.File
 import org.rxsync.crypto.TransitCrypto
 import org.rxsync.data.Secrets
 
-/**
- * Рабочий индекс архива профиля на устройстве: рабочая папка профиля, наличие индекса,
- * число его записей и список файлов архива для кэша связанного профиля.
- */
+/** Рабочий индекс архива профиля на устройстве: рабочая папка профиля, наличие индекса, число его
+ * записей и список файлов архива для кэша связанного профиля. */
 internal object EncryptLocalIndex {
 
-    /** Рабочая папка профиля (stage по источникам). */
     fun workDir(context: Context, profileId: String): File =
         File(context.applicationContext.filesDir, "enc/$profileId")
 

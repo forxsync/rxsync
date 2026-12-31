@@ -30,7 +30,6 @@ internal fun SettingsActivity.setupLanguage() {
     }
 }
 
-/** Блок «Внешний вид»: тема, готовая тема, сброс и поправки. */
 internal fun SettingsActivity.rebuildAppearance() {
     val box = binding.setAppearanceBox
     AppearanceSettingsUi.build(this, box) { rebuild ->
@@ -70,7 +69,6 @@ internal fun SettingsActivity.bind() {
     updateDirLabel()
     updateSysNotifLink()
 }
-
 
 /** Пояснения к пунктам экрана «Настройки» (значок «i» у названия пункта). */
 object SettingsTips {

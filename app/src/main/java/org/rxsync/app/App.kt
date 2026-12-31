@@ -8,11 +8,7 @@ import org.rxsync.ui.Lang
 import org.rxsync.ui.LangPick
 import org.rxsync.ui.Str
 
-/**
- * Приложение целиком. Нужно, чтобы язык и строки для фона ([Str]) были готовы до
- * первого экрана: будильник и служба синхронизации могут поднять процесс, не открывая
- * Activity (после перезагрузки, по расписанию, после обновления).
- */
+/** Приложение целиком. */
 class App : Application() {
 
     override fun onCreate() {

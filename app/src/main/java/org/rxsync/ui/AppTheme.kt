@@ -6,13 +6,10 @@ import org.rxsync.data.ThemeData
 import org.rxsync.data.ThemeOverride
 import androidx.core.content.edit
 
-/**
- * Слой темы приложения: хранит действующую тему, считает палитру и подменяет
- * цвета ресурсов @color/… на лету (через [ThemeResources]).
- */
+/** Слой темы приложения: хранит действующую тему, считает палитру и подменяет цвета ресурсов
+ * @color/… на лету (через [ThemeResources]). */
 object AppTheme {
 
-    /** Действующая тема: готовая тема из настроек с поправками или простой вид. */
     @Volatile
     private var effective: ThemeData? = null
 
@@ -25,13 +22,10 @@ object AppTheme {
     @Volatile
     private var palTheme: ThemeData? = null
 
-    // ---------- тема приложения: как в системе / светлая / тёмная, готовая тема, поправки ----------
-
     const val MODE_SYSTEM = "system"
     const val MODE_LIGHT = "light"
     const val MODE_DARK = "dark"
 
-    /** Первичная загрузка темы при открытии экрана. */
     fun ensure(ctx: Context) {
         refresh(ctx)
     }
@@ -39,7 +33,6 @@ object AppTheme {
     private fun prefs(ctx: Context) =
         ctx.applicationContext.getSharedPreferences("rxsync_lab", Context.MODE_PRIVATE)
 
-    /** Кнопка «Как в системе» / «Светлая» / «Тёмная». */
     fun mode(ctx: Context): String {
         val m = prefs(ctx).getString("theme_mode", MODE_SYSTEM) ?: MODE_SYSTEM
         return if (m == MODE_LIGHT || m == MODE_DARK) m else MODE_SYSTEM
@@ -50,7 +43,6 @@ object AppTheme {
         refresh(ctx)
     }
 
-    /** Системная тема тёмная? */
     fun systemDark(ctx: Context): Boolean {
         val ui = ctx.applicationContext.resources.configuration.uiMode
         return (ui and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
@@ -79,10 +71,8 @@ object AppTheme {
         refresh(ctx)
     }
 
-    /**
-     * Галка «Простой вид» в «Настройках» → «Внешний вид»: утилитарное оформление
-     * без украшений (по умолчанию выключена).
-     */
+    /** Галка «Простой вид» в «Настройках» → «Внешний вид»: утилитарное оформление без украшений (по
+     * умолчанию выключена). */
     fun simpleOn(ctx: Context): Boolean = prefs(ctx).getBoolean("simple_on", false)
 
     fun setSimpleOn(ctx: Context, on: Boolean) {
@@ -110,17 +100,14 @@ object AppTheme {
         refresh(ctx)
     }
 
-    /** Тема, выбранная в настройках: готовая тема + поправки. */
     fun settingsTheme(ctx: Context): ThemeData {
         val kind = resolvedKind(ctx)
         val base = ThemeData.themeFor(kind, choice(ctx, kind))
         return overrideFor(ctx, kind).applyTo(base)
     }
 
-    /**
-     * Пересчитывает действующую тему и отпечаток [sig]. Вызывается при старте экранов
-     * и после смены настроек внешнего вида.
-     */
+    /** Пересчитывает действующую тему и отпечаток [sig]. Вызывается при старте экранов и после
+     * смены настроек внешнего вида. */
     fun refresh(ctx: Context) {
         val simple = simpleOn(ctx)
         effective = if (simple) {
@@ -155,11 +142,7 @@ object AppTheme {
         return p
     }
 
-    /**
-     * Цвет значков папок и значков сети в обзоре: тот же, что у папок на карточке —
-     * по галке «Иконки папок… в акцентный цвет» акцент (и в чёрно-белом режиме тоже),
-     * в чёрно-белом без галки — серый.
-     */
+    /** Цвет значков папок и сети в обзоре: акцент по галке «Иконки папок…», иначе серый. */
     fun folderTintColor(blue: Boolean): Int {
         val s = theme()
         val p = palette()

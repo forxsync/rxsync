@@ -18,16 +18,12 @@ import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.FragmentActivity
 import org.rxsync.app.R
 
-/**
- * Справочник опций rsync и окно их выбора, переживающее поворот; ответ приходит
- * в [ConfirmDialog.listen] со списком опций через пробел. Служебные опции всегда
- * включены и не переключаются.
- */
+/** Справочник опций rsync и окно их выбора, переживающее поворот; ответ приходит в
+ * [ConfirmDialog.listen] со списком опций через пробел. */
 object RsyncOptionsDialog {
 
     class Opt(val flag: String, @StringRes val title: Int, @StringRes val desc: Int, val service: Boolean = false)
 
-    /** Порядок отображения. */
     val ALL = listOf(
         Opt("-v", R.string.rsopt_verbose_output, R.string.rsopt_list_which_files_are_transferred),
         Opt("-r", R.string.rsopt_recursive, R.string.rsopt_walk_folders_recursively),
@@ -45,14 +41,12 @@ object RsyncOptionsDialog {
         Opt("-8", R.string.rsopt_8_bit_names, R.string.rsopt_service_file_names_in_the_log_without_es, true)
     )
 
-    /** Флаги, которые включает архивный режим -a. */
     internal val ARCHIVE_IMPLIED = listOf("-r", "-t", "--no-perms")
 
     /** Опции профиля при открытии окна. */
     internal const val ARG_CURRENT = "arg_current"
     internal const val ARG_SELECTED = "arg_selected"
 
-    /** Показывает окно выбора опций. */
     fun show(
         activity: FragmentActivity,
         id: String,
@@ -74,15 +68,9 @@ object RsyncOptionsDialog {
     internal fun tagOf(id: String): String = "rx_rsync_options_$id"
 }
 
-/**
- * Окно выбора опций rsync (см. [RsyncOptionsDialog]).
- *
- * Список опций и описания берутся из справочника, отмеченные опции — из аргументов окна
- * и сохранённого состояния, поэтому после поворота окно выглядит так же.
- */
+/** Окно выбора опций rsync (см. [RsyncOptionsDialog]). */
 class RsyncOptionsFragment : DialogFragment() {
 
-    /** Ответ уже отправлен: закрытие окна после нажатия кнопки отменой не считается. */
     private var answered = false
 
     private val selected = LinkedHashSet<String>()

@@ -3,22 +3,15 @@ package org.rxsync.sync
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Манифест (индекс) шифрованного архива: какие файлы есть, их размеры, время
- * изменения, SHA-256 и в каком объекте лежит содержимое. Хранится зашифрованным
- * в файле .rxsync-index в папке Encrypted на назначении.
- */
+/** Манифест (индекс) шифрованного архива: какие файлы есть, их размеры, время изменения, SHA-256 и
+ * в каком объекте лежит содержимое. */
 class ArchiveManifest(val entries: List<Entry> = emptyList()) {
 
     data class Entry(
-        /** Путь внутри архива: «имя папки источника/путь/файл». */
         val path: String,
         val size: Long,
-        /** Время изменения, мс от эпохи. */
         val mtime: Long,
-        /** SHA-256 открытого текста, hex. */
         val sha256: String,
-        /** Имя объекта в папке o/. */
         val obj: String
     )
 

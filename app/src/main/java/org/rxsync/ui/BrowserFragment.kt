@@ -15,11 +15,7 @@ import org.rxsync.app.databinding.DialogBrowserBinding
 import org.rxsync.data.Profile
 import org.rxsync.ops.OpsNames
 
-/**
- * Окно выбора папки: на устройстве или на сервере по FTP/FTPS/SFTP. Состояние
- * переживает поворот ([BrowserWindow]); отметки и меню действий — в [BrowserPickUi]
- * и [BrowserOpsUi], файловые операции — в [BrowserOpsRun] и [BrowserOpsResult].
- */
+/** Окно выбора папки: на устройстве или на сервере по FTP/FTPS/SFTP. */
 object BrowserDialog {
 
     internal const val KIND_PARENT = 0
@@ -32,16 +28,13 @@ object BrowserDialog {
         val name: String,
         val size: Long,
         var text: CharSequence = "",
-        /** Отмечен ли объект (только у папок и файлов при отметках). */
         var checked: Boolean = false
     )
 
     internal fun tagOf(id: String): String = "rx_browser_$id"
 
-    /**
-     * Открывает окно обзора. Экран должен реализовать [BrowserHost]; ответ придёт
-     * с тем же [id], что указан здесь.
-     */
+    /** Открывает окно обзора. Экран должен реализовать [BrowserHost]; ответ придёт с тем же [id],
+     * что указан здесь. */
     fun show(
         activity: Activity,
         id: String,
@@ -66,10 +59,8 @@ object BrowserDialog {
     }
 }
 
-/**
- * Окно обзора папок (см. [BrowserDialog]). Состояние берёт из [BrowserWindow] по номеру
- * окна: при повороте экрана окно создаётся заново и показывает ту же папку.
- */
+/** Окно обзора папок (см. [BrowserDialog]). Состояние берёт из [BrowserWindow] по номеру окна: при
+ * повороте экрана окно создаётся заново и показывает ту же папку. */
 class BrowserFragment : DialogFragment() {
 
     internal var binding: DialogBrowserBinding? = null
@@ -79,7 +70,6 @@ class BrowserFragment : DialogFragment() {
     internal var win: BrowserWindow? = null
     internal lateinit var host: BrowserHost
 
-    /** Вид окна уже уничтожен (поворот, закрытие): закрытие окна тогда не считаем ответом. */
     private var viewGone = false
 
     internal val windowId: String get() = arguments?.getString(ARG_ID) ?: ""
@@ -105,7 +95,6 @@ class BrowserFragment : DialogFragment() {
         }
     }
 
-    /** Ответ окна «Новая папка»: проверить имя и создать папку. */
     private fun newFolder(action: String, extra: String?) {
         if (action != ConfirmDialog.ACTION_POSITIVE) return
         val name = extra.orEmpty().trim()
@@ -179,8 +168,6 @@ class BrowserFragment : DialogFragment() {
         super.onDestroy()
     }
 
-    // ---------- показ состояния ----------
-
     internal fun refreshUi() {
         val b = binding ?: return
         val w = win ?: return
@@ -207,10 +194,8 @@ class BrowserFragment : DialogFragment() {
         internal const val CONFIRM_NO_FOLDER = "browser:no_folder"
         internal const val CONFIRM_NEW_FOLDER = "browser:new_folder"
 
-        /**
-         * Ключ ответа окон, которые открывает само окно обзора. У экрана на общий ключ
-         * один слушатель, поэтому у окон обзора он свой.
-         */
+        /** Ключ ответа окон, которые открывает само окно обзора. У экрана на общий ключ один
+         * слушатель, поэтому у окон обзора он свой. */
         internal const val BROWSER_RESULT = "rx_confirm_browser"
         private const val PREFS_NAME = "rxsync_browser"
         internal const val PREF_SHOW_FILES = "show_files"

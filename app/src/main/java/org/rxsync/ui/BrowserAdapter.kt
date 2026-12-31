@@ -10,10 +10,8 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import org.rxsync.app.R
 
-/**
- * Строка списка обзора: название и значок сети одной картинкой в TextView; при отметках
- * справа появляется квадратик с галкой (см. [BrowserPickUi]).
- */
+/** Строка списка обзора: название и значок сети одной картинкой в TextView; при отметках справа
+ * появляется квадратик с галкой (см. [BrowserPickUi]). */
 internal class BrowserAdapter(
     private val ctx: Context,
     private val remote: Boolean,

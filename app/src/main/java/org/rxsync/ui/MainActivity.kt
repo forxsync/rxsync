@@ -38,7 +38,6 @@ class MainActivity : ThemedActivity(), BrowserHost {
     /** Меню профиля и действия из него. */
     internal lateinit var profileMenu: MainProfileMenu
 
-    /** Аниматор списка до входа в правку порядка: в правке он выключен, чтобы карточки не мерцали. */
     internal var savedAnimator: RecyclerView.ItemAnimator? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -138,10 +137,6 @@ class MainActivity : ThemedActivity(), BrowserHost {
         super.onDestroy()
     }
 
-    /**
-     * Ход фонового запуска: строка прогресса на карточке; когда запуск закончился —
-     * карточка возвращается к итогу (он уже записан в профиль).
-     */
     internal val runBusListener = object : RunBus.Listener {
         override fun onRunProgress(profileId: String, line: String?) {
             uiScope.launch {
@@ -155,10 +150,8 @@ class MainActivity : ThemedActivity(), BrowserHost {
         }
     }
 
-    /**
-     * Android 13 и новее: при первом запуске просим разрешение на уведомления — без него
-     * не будет ни хода синхронизации, ни её итога в шторке. true — окно показано.
-     */
+    /** Android 13 и новее: при первом запуске просим разрешение на уведомления — без него не будет
+     * ни хода синхронизации, ни её итога в шторке. true — окно показано. */
     internal fun promptNotifications(): Boolean {
         if (state.notifPromptChecked) return false
         state.notifPromptChecked = true
@@ -177,11 +170,8 @@ class MainActivity : ThemedActivity(), BrowserHost {
         return true
     }
 
-    /**
-     * После установки — один раз: если приложению не разрешена работа в фоне (экономия
-     * батареи не отключена), предлагаем сразу перейти в системное окно и разрешить.
-     * Иначе синхронизация по расписанию может не сработать.
-     */
+    /** После установки — один раз: если приложению не разрешена работа в фоне (экономия батареи не
+     * отключена), предлагаем сразу перейти в системное окно и разрешить. */
     internal fun maybePromptBackground() {
         if (state.bgPromptChecked) return
         state.bgPromptChecked = true
@@ -209,10 +199,8 @@ class MainActivity : ThemedActivity(), BrowserHost {
         binding.empty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
     }
 
-    /**
-     * Обновление экрана из фоновой задачи. Область экрана отменяется в [onDestroy],
-     * поэтому в закрытый экран обновление не попадёт.
-     */
+    /** Обновление экрана из фоновой задачи. Область экрана отменяется в [onDestroy], поэтому в
+     * закрытый экран обновление не попадёт. */
     internal fun onUi(block: (MainActivity) -> Unit) {
         state.ui(block)
     }
@@ -222,14 +210,8 @@ class MainActivity : ThemedActivity(), BrowserHost {
         recordOutcome(profile.id, outcome)
     }
 
-    // ---------- меню профиля (долгий тап) ----------
-
-    // ---------- обзор папок с карточки ----------
-
     internal fun openFolder(profile: Profile, isSource: Boolean, startOverride: String?) =
         MainFolderUi.openFolder(this, profile, isSource, startOverride)
-
-    // ---------- ответы окна обзора папок ----------
 
     override fun onBrowserPick(id: String, path: String) {
         val (profile, isSource) = MainFolderUi.mainBrowser(id) ?: return
@@ -262,8 +244,6 @@ class MainActivity : ThemedActivity(), BrowserHost {
             clearPendingStorage(R.string.main_no_storage)
         }
     }
-
-    // ---------- ответы окон сообщений и подтверждений ----------
 
     companion object {
         internal const val REQ_STORAGE = 1

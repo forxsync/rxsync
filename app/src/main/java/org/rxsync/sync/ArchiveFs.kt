@@ -10,13 +10,10 @@ import org.rxsync.data.Diag
 import org.rxsync.ui.Str
 import org.rxsync.app.R
 
-/**
- * Файловые операции шифрованного архива и восстановления: обход источника, контрольная
- * сумма, атомарная копия, чтение индекса, уборка. Без Android — проверяется JVM-тестами.
- */
+/** Файловые операции шифрованного архива и восстановления: обход источника, контрольная сумма,
+ * атомарная копия, чтение индекса, уборка. Без Android — проверяется JVM-тестами. */
 internal object ArchiveFs {
 
-    /** Предел размера индекса: свой индекс — единицы килобайт; больше — ошибка, а не падение. */
     const val MAX_INDEX_BYTES = 64L * 1024 * 1024
 
     /** Файл источника в плане шифрования. */
@@ -27,7 +24,6 @@ internal object ArchiveFs {
         val mtime: Long,
         val old: ArchiveManifest.Entry?
     ) {
-        /** Файл новый или изменился (размер либо время относительно индекса). */
         val needsWork: Boolean
             get() = old == null || old.size != size || old.mtime != mtime
     }
@@ -54,7 +50,6 @@ internal object ArchiveFs {
         }
     }
 
-    /** Контрольная сумма SHA-256 файла (hex). */
     fun sha256(file: File): String {
         val d = MessageDigest.getInstance("SHA-256")
         FileInputStream(file).use { ins ->
@@ -68,7 +63,6 @@ internal object ArchiveFs {
         return TransitCrypto.hex(d.digest())
     }
 
-    /** Копия через .part + fsync + переименование. */
     fun copyAtomic(src: File, dst: File) {
         val part = File(dst.parentFile, dst.name + ".part")
         try {
@@ -105,7 +99,6 @@ internal object ArchiveFs {
         }
     }
 
-    /** Есть ли в папках-источниках хоть один незашифрованный файл. */
     fun hasPlain(sources: List<File>): Boolean {
         for (s in sources) {
             if (!s.isDirectory) continue
@@ -114,7 +107,6 @@ internal object ArchiveFs {
         return false
     }
 
-    /** Есть ли файлы в папке (рекурсивно). */
     fun containsFile(dir: File): Boolean {
         val list = dir.listFiles() ?: return false
         for (f in list) {

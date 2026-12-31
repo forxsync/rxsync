@@ -12,18 +12,12 @@ import org.rxsync.data.SshConfig
 import org.rxsync.net.Ssh
 import org.rxsync.util.Io
 
-/**
- * Сессия доступа к архиву профиля: индекс `.rxsync-index`, объекты из `data/` и листинг
- * папок — на устройстве (направление «Только на устройстве») или на сервере профиля
- * (rsync-демон или rsync через SSH). Для удалённого назначения держит SSH-транспорт,
- * пока открыта. Потокобезопасностью не занимается: вызывать из одного рабочего потока.
- */
+/** Сессия доступа к архиву: на устройстве или на сервере; у удалённого — свой SSH-транспорт. */
 class RestoreSession(
     private val context: Context,
     val profile: Profile,
     prompt: Ssh.HostKeyPrompt?,
     private val log: (String) -> Unit,
-    /** true — архив и папка на устройстве, false — на сервере профиля (rsync-демон или SSH). */
     val local: Boolean = profile.direction != Direction.TO_SERVER
 ) : java.io.Closeable {
     private val isSsh = !local && profile.protocol == Protocol.SSH
@@ -120,12 +114,8 @@ class RestoreSession(
         }
     }
 
-    /**
-     * Объект архива на устройстве: локальный файл как есть или копия во временной папке
-     * [tmpDir] (её удаляет вызывающий). null — объекта нет.
-     * [onProgress] получает, сколько байт объекта уже скачано с сервера (опрос размера
-     * временного файла: rsync при обычном выводе о ходе не сообщает).
-     */
+    /** Объект архива на устройстве: локальный файл как есть или копия во временной папке [tmpDir]
+     * (её удаляет вызывающий). */
     fun objectFile(
         archiveDir: String,
         obj: String,
@@ -188,10 +178,8 @@ class RestoreSession(
         }
     }
 
-    /**
-     * Содержимое папки: (имя, это папка). null — папки нет или нет доступа.
-     * На сервере список берётся через `rsync --list-only`.
-     */
+    /** Содержимое папки: (имя, это папка). null — папки нет или нет доступа. На сервере список
+     * берётся через `rsync --list-only`. */
     fun listEntries(dir: String): List<Pair<String, Boolean>>? {
         if (local) {
             val list = File(dir).listFiles() ?: return null
@@ -214,12 +202,8 @@ class RestoreSession(
         return out
     }
 
-    /**
-     * Отправляет расшифрованные файлы из [stageDir] на сервер в папку [destPath]
-     * (путь в пространстве профиля, как назначение). Ничего не удаляется; при
-     * [skipExisting] уже лежащие на сервере файлы не перезаписываются.
-     * Возвращает число переданных файлов.
-     */
+    /** Отправляет расшифрованные файлы из [stageDir] на сервер в папку [destPath] (путь в
+     * пространстве профиля, как назначение). */
     fun upload(stageDir: File, destPath: String, skipExisting: Boolean): Int {
         if (local) throw RestoreRunner.RestoreError(context.getString(R.string.rr_err_no_server))
         val dir = destPath.trim().trimEnd('/')
@@ -256,7 +240,6 @@ class RestoreSession(
         return sent
     }
 
-    /** Прерывает текущую команду rsync (кнопка «Остановить»). */
     fun cancel() {
         cancelled = true
         try {

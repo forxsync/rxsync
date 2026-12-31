@@ -3,19 +3,10 @@ package org.rxsync.ui
 import org.rxsync.app.R
 import org.rxsync.data.ThemeData
 
-/**
- * Перекраска видов по теме: подмена статических цветов из разметки, цвета текста,
- * кнопок, полей ввода и значков, фоны-фигуры, списки и галки; общий проход по дереву вида.
- */
+/** Перекраска видов по теме: подмена статических цветов из разметки, цвета текста, кнопок, полей
+ * ввода и значков, фоны-фигуры, списки и галки; общий проход по дереву вида. */
 internal object ThemeRepaint {
 
-    // ---------- подмена статических цветов из разметки ----------
-
-    /**
-     * Цвета в разметке (@color/lab_text_primary и т. п.) берутся из ресурсов напрямую
-     * и не видят тему приложения. Здесь они заменяются на цвета палитры по совпадению
-     * с исходными значениями из colors.xml.
-     */
     internal fun mapStaticColor(c: Int): Int? {
         val pal = AppTheme.palette()
         val rgb = c and 0x00FFFFFF
@@ -41,7 +32,6 @@ internal object ThemeRepaint {
         }
     }
 
-    /** Перекрашивает текст и значки вида по палитре. */
     internal fun recolor(v: android.view.View) {
         val t = AppTheme.theme()
         val pal = AppTheme.palette()

@@ -7,11 +7,8 @@ import android.util.AttributeSet
 import android.view.MotionEvent
 import android.widget.HorizontalScrollView
 
-/**
- * Горизонтальный ряд меток на карточке: если содержимое не помещается по ширине,
- * ряд сам медленно прокручивается до конца, замирает, возвращается и повторяет.
- * Если помещается — стоит на месте. Пока пользователь касается ряда, автопрокрутка ждёт.
- */
+/** Горизонтальный ряд меток на карточке: если содержимое не помещается по ширине, ряд сам медленно
+ * прокручивается до конца, замирает, возвращается и повторяет. */
 class AutoScrollRow @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
@@ -113,7 +110,6 @@ class AutoScrollRow @JvmOverloads constructor(
         }
     }
 
-    /** Нажатие на ряд не обрабатывается: он только прокручивается, но метод нужен для доступности. */
     override fun performClick(): Boolean = super.performClick()
 
     // Касание здесь — только пауза автопрокрутки; нажатия на карточку обрабатывает её корневой вид.

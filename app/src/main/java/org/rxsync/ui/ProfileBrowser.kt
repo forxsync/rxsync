@@ -12,24 +12,19 @@ import org.rxsync.data.Profile
 import org.rxsync.data.SshPaths
 import org.rxsync.util.Storage
 
-/**
- * Выбор папки для профиля: обзор локальных папок и папок на FTP/FTPS/SFTP и запрос
- * доступа к общей памяти. Выбранный путь пишется в поле «Источник» или «Назначение».
- */
+/** Выбор папки для профиля: обзор локальных папок и папок на FTP/FTPS/SFTP и запрос доступа к общей
+ * памяти. Выбранный путь пишется в поле «Источник» или «Назначение». */
 class ProfileBrowser(
     private val activity: Activity,
     private val profile: () -> Profile,
-    /** Значение выбранного направления ([Direction.…]). */
     private val direction: () -> String,
     private val source: EditText,
     private val destination: EditText,
-    /** Перед открытием обзора экран сохраняет введённое в профиль. */
     private val beforeOpen: () -> Unit,
     private val onFingerprint: (String) -> Unit,
     private val onClosed: () -> Unit
 ) {
 
-    /** Какую папку пользователь хотел открыть, когда запрашивалось разрешение на память. */
     private var pendingSource: Boolean? = null
 
     /** Кнопка-папка: диалог выбора локальной папки или папки на FTP/FTPS. */
@@ -58,7 +53,6 @@ class ProfileBrowser(
         open(want)
     }
 
-    /** Результат запроса разрешения на память (Android 10 и ниже). */
     fun onRequestPermissionsResult(requestCode: Int, grantResults: IntArray) {
         if (requestCode != REQ_STORAGE) return
         val want = pendingSource
@@ -108,15 +102,12 @@ class ProfileBrowser(
         )
     }
 
-    /** Номер окна обзора: сторона профиля (источник или назначение). */
     private fun idOf(isSource: Boolean): String = if (isSource) ID_SOURCE else ID_DEST
 
-    /** Ответ окна обзора: выбрана папка. */
     fun onPick(id: String, path: String) {
         applyPick(id == ID_SOURCE, path)
     }
 
-    /** Ответ окна обзора: переключение на другую сторону профиля. */
     fun onSwitch(id: String, path: String) {
         show(id == ID_SOURCE, path)
     }
@@ -126,12 +117,10 @@ class ProfileBrowser(
         onClosed()
     }
 
-    /** В обзоре подтверждён отпечаток сертификата FTPS. */
     fun onFingerprint(id: String, fp: String) {
         onFingerprint(fp)
     }
 
-    /** Выбранный путь: в источник — новой строкой (без повторов), в назначение — заменой. */
     private fun applyPick(isSource: Boolean, path: String) {
         if (isSource) {
             val lines = source.text.toString().lines().map { it.trim() }
@@ -143,7 +132,6 @@ class ProfileBrowser(
         }
     }
 
-    /** Куда ведёт путь для этой стороны: на устройство или на сервер. */
     private fun sideLocal(isSource: Boolean): Boolean = when (direction()) {
         Direction.LOCAL -> true
         Direction.FROM_SERVER -> !isSource
@@ -154,10 +142,6 @@ class ProfileBrowser(
 
     private fun hasStorage(): Boolean = Storage.hasAccess(activity)
 
-    /**
-     * Запрос доступа к папкам в общей памяти: на Android 11 и новее — системный экран
-     * «Доступ ко всем файлам», на Android 10 и ниже — обычный запрос разрешения на память.
-     */
     private fun requestStorage() {
         if (Storage.needsAllFiles()) {
             val act = activity as? FragmentActivity
@@ -185,7 +169,6 @@ class ProfileBrowser(
         const val ID_SOURCE = "edit:s"
         const val ID_DEST = "edit:d"
 
-        /** Окно перехода в системные настройки «Доступ ко всем файлам». */
         const val ID_STORAGE = "edit:storage"
     }
 }

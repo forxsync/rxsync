@@ -3,22 +3,15 @@ package org.rxsync.sync
 import org.rxsync.data.Links
 import org.rxsync.data.Profile
 
-/**
- * Запуск связанного профиля после успешного выполнения ведущего. Не запускается при
- * ошибке или остановке ведущего; при «Нет изменений» — только если ведомый ещё не
- * завершался успешно или у него сменился источник либо назначение.
- */
+/** Запуск связанного профиля после успешного выполнения ведущего. */
 object LinkedRun {
 
-    /**
-     * Отпечаток источника, назначения и режима шифрования ведомого: по нему видно, что
-     * назначение сменилось или шифрование включили/выключили после прошлого успешного запуска.
-     */
+    /** Отпечаток источника, назначения и режима шифрования ведомого: по нему видно, что назначение
+     * сменилось или шифрование включили/выключили после прошлого успешного запуска. */
     fun key(follower: Profile): String =
         (Links.sources(follower).firstOrNull() ?: "") + "\n" + follower.destination +
             (if (follower.encrypt) "\nenc" else "")
 
-    /** Нужно ли запускать ведомого после такого итога ведущего. */
     fun shouldRunAfter(context: android.content.Context, leaderOutcome: SyncOutcome, follower: Profile): Boolean {
         if (!follower.active || !follower.runAfterLeader) return false
         if (!leaderOutcome.ok || leaderOutcome.stopped) return false
@@ -37,7 +30,6 @@ object LinkedRun {
         return leaderOutcome.files != 0
     }
 
-    /** Остались ли незашифрованные файлы в источнике ведомого (назначении ведущего). */
     private fun plainLeft(follower: Profile): Boolean {
         for (path in Links.sources(follower)) {
             val dir = java.io.File(path)

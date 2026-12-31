@@ -13,11 +13,8 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/**
- * Шифрование секретов ключом Android Keystore (AES-256-GCM): "enc2:" + base64(IV(12) ||
- * шифртекст с тегом). Имя поля ([aad]) входит в AAD — значение нельзя переставить
- * на место другого поля. Записи старого формата "enc1:" не открываются.
- */
+/** Шифрование секретов ключом Android Keystore (AES-256-GCM): "enc2:" + base64(IV(12) || шифртекст
+ * с тегом). */
 object KeystoreSecret {
 
     private const val ALIAS = "rxsync_secrets_v1"
@@ -47,11 +44,6 @@ object KeystoreSecret {
         return gen.generateKey()
     }
 
-    /**
-     * Шифрует значение. [aad] — имя поля (например, ключ настройки или id профиля):
-     * при расшифровке должно совпадать. Открытый текст после вызова не остаётся
-     * ни на диске, ни в возвращаемом значении.
-     */
     fun seal(plain: CharArray, aad: String): String {
         var bytes: ByteArray? = null
         try {
@@ -70,10 +62,8 @@ object KeystoreSecret {
         }
     }
 
-    /**
-     * Расшифровывает значение. Возвращает null, если значение повреждено или ключ недоступен
-     * (например, после переноса данных на другое устройство).
-     */
+    /** Расшифровывает значение. Возвращает null, если значение повреждено или ключ недоступен
+     * (например, после переноса данных на другое устройство). */
     fun open(sealed: String, aad: String): CharArray? {
         if (!sealed.startsWith(PREFIX)) return null
         var bytes: ByteArray? = null
@@ -92,10 +82,8 @@ object KeystoreSecret {
         }
     }
 
-    /**
-     * Открывает запись старого формата "enc1:" (без AAD). Только для разовой миграции:
-     * вызывающий код сразу перешифровывает значение через [seal] с AAD.
-     */
+    /** Открывает запись старого формата "enc1:" (без AAD). Только для разовой миграции: вызывающий
+     * код сразу перешифровывает значение через [seal] с AAD. */
     fun openLegacy(sealed: String): CharArray? {
         if (!sealed.startsWith(OLD_PREFIX)) return null
         var bytes: ByteArray? = null

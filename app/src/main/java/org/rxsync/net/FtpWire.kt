@@ -10,19 +10,14 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import org.rxsync.util.Io
 
-/**
- * Канал управления FTP: TCP-соединение, чтение ответов сервера, отправка команд
- * (включая PASS без создания строки из пароля) и закрытие соединения.
- * После перехода на TLS [FtpClient] заменяет соединение канала и его потоки
- * через [promote].
- */
+/** Канал управления FTP: TCP-соединение, чтение ответов сервера, отправка команд (включая PASS без
+ * создания строки из пароля) и закрытие соединения. */
 internal class FtpWire {
 
     private var socket: Socket? = null
     private var input: InputStream? = null
     private var output: OutputStream? = null
 
-    /** TCP-соединение с сервером и приветствие 220. */
     fun open(host: String, port: Int) {
         val s = Socket()
         s.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT)
@@ -34,7 +29,6 @@ internal class FtpWire {
         if (r.code !in 200..299) throw IOException(r.text)
     }
 
-    /** Текущее соединение канала управления — для перехода на TLS. */
     fun socket(): Socket? = socket
 
     /** Заменяет соединение канала управления его TLS-обёрткой и её потоками. */
@@ -133,7 +127,6 @@ internal class FtpWire {
 
     companion object {
         private val CRLF = byteArrayOf('\r'.code.toByte(), '\n'.code.toByte())
-        /** Предел строки ответа сервера — защита от вредного или сломанного сервера. */
         private const val MAX_LINE = 8 * 1024
         const val CONNECT_TIMEOUT = 12000
         const val READ_TIMEOUT = 20000

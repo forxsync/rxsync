@@ -13,14 +13,9 @@ import androidx.core.content.ContextCompat
 import org.rxsync.app.R
 import org.rxsync.app.databinding.ActivityTextPageBinding
 
-/**
- * Текстовая страница из assets: текст лицензии или руководство пользователя.
- * В руководстве строки оглавления и ссылки в тексте («раздел 12», «см. «…»»)
- * нажимаются и прокручивают страницу к нужному разделу.
- */
+/** Текстовая страница из assets: текст лицензии или руководство пользователя. */
 class TextPageActivity : ThemedActivity() {
 
-    /** Текст лицензии и руководства — без тени: он для чтения. */
     override fun textShadowAllowed(): Boolean = false
 
     private lateinit var binding: ActivityTextPageBinding
@@ -45,7 +40,6 @@ class TextPageActivity : ThemedActivity() {
         if (asset.startsWith(GUIDE_PREFIX)) showGuide(text) else binding.pageText.text = text
     }
 
-    /** Руководство: обычный текст, но строки оглавления и перекрёстные ссылки — нажимаемые. */
     private fun showGuide(text: String) {
         val lines = text.split("\n")
         val starts = IntArray(lines.size)
@@ -125,7 +119,6 @@ class TextPageActivity : ThemedActivity() {
     companion object {
         private const val EXTRA_ASSET = "asset"
         private const val EXTRA_TITLE = "title"
-        /** Все руководства лежат в assets как guide-ru.txt, guide-en.txt, guide-zh.txt. */
         private const val GUIDE_PREFIX = "guide-"
 
         fun open(context: Context, asset: String, title: String) {

@@ -11,8 +11,6 @@ import org.rxsync.sync.ScheduleAlarm
 
 /** Настройки: системные уведомления, разрешение работы в фоне и точные будильники. */
 
-    // ---------- системные уведомления ----------
-
     /** Статус справа от кнопки «Разрешить»: «Разрешено» или «Запрещено». */
     internal fun SettingsActivity.updateBackgroundUi() {
         val ok = BackgroundWork.allowed(this)
@@ -21,10 +19,8 @@ import org.rxsync.sync.ScheduleAlarm
         binding.setBgStatus.setTextColor(if (ok) pal.ok else pal.accent)
     }
 
-    /**
-     * Блок точных будильников (Android 12+): показывается, когда расписание используется,
-     * — с кнопкой перехода в системный экран разрешения и статусом.
-     */
+    /** Блок точных будильников (Android 12+): показывается, когда расписание используется, — с
+     * кнопкой перехода в системный экран разрешения и статусом. */
     internal fun SettingsActivity.updateExactUi() {
         val used = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ScheduleAlarm.nextTrigger(this) > 0
         binding.setExactBlock.visibility = if (used) View.VISIBLE else View.GONE
@@ -35,7 +31,6 @@ import org.rxsync.sync.ScheduleAlarm
         binding.setExactStatus.setTextColor(if (ok) pal.ok else pal.accent)
     }
 
-    /** Системный экран разрешения точных будильников (Android 12+). */
     internal fun SettingsActivity.openExactAlarmSettings() {
         if (!ScheduleAlarm.openExactSettings(this)) {
             Toast.makeText(this, R.string.settings_err_sys_settings, Toast.LENGTH_SHORT).show()
@@ -56,4 +51,3 @@ import org.rxsync.sync.ScheduleAlarm
             Toast.makeText(this, R.string.settings_err_sys_settings, Toast.LENGTH_SHORT).show()
         }
     }
-

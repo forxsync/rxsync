@@ -78,23 +78,16 @@ class EditProfileActivity : ThemedActivity(), BrowserHost {
     /** Верхние поля формы, слоты и сохранение профиля. */
     internal lateinit var form: ProfileFormUi
 
-    /**
-     * Пункты спиннеров, выставленные самой формой. Спиннер присылает onItemSelected
-     * ещё и после программного выбора — такой приход правкой не считается.
-     */
     internal var selAccess = 0
     internal var selProtocol = 0
 
-    /** Экран загружен: слушатели полей считают изменения правкой. */
     internal var initialized = false
 
     /** Состояние экрана, переживающее пересоздание (смена темы, языка). */
     internal lateinit var state: EditProfileState
 
-    /** Идёт загрузка полей из слота — слушатели переключателей в это время молчат. */
     internal var loading = false
 
-    /** Профиль связан с ведущим (транзитная синхронизация). */
     internal fun isFollower(): Boolean = profile.linkLeaderId.isNotEmpty()
 
     /** Позиция направления в спиннере: у связанного только «на сервер» и «только на устройстве». */
@@ -105,25 +98,19 @@ class EditProfileActivity : ThemedActivity(), BrowserHost {
     /** Выбранное направление с учётом того, что у связанного профиля пунктов меньше. */
     internal fun selectedDir(): String = dirAt(direction.selectedItemPosition)
 
-    /** Текущее назначение ведущего — источник связанного профиля. */
     internal fun leaderDestination(): String = Links.leaderOf(profile)?.destination?.trim().orEmpty()
 
-    /** Экран с полями ввода: при открытой клавиатуре содержимое поднимается над ней. */
     override fun imeInsetEnabled(): Boolean = true
 
-    /** Кнопка создания связанного профиля уже создана. */
     internal fun hasCreateLinked(): Boolean = ::createLinked.isInitialized
 
-    /** Блок шифрования уже создан. */
     internal fun hasBlockEncrypt(): Boolean = ::blockEncrypt.isInitialized
 
-    /** Галка «режим совместимости FTPS» уже создана. */
     internal fun hasFtpCompat(): Boolean = ::ftpCompat.isInitialized
 
     /** Поле спиннера типа доступа уже создано (при первом показе формы может быть ещё нет). */
     internal fun hasAccessField(): Boolean = ::access.isInitialized
 
-    /** Поле спиннера протокола уже создано. */
     internal fun hasProtocolField(): Boolean = ::protocol.isInitialized
 
     /** Тень текста для перекраски раздутых блоков: у этого экрана она всегда разрешена. */
@@ -210,11 +197,6 @@ class EditProfileActivity : ThemedActivity(), BrowserHost {
         super.onPause()
     }
 
-    /**
-     * Диалоги обзора папок и подтверждения ключа сервера закрываются в этой же активности,
-     * поэтому onResume не вызывается. При возврате фокуса окну перечитываем доверие:
-     * иначе после подтверждения host key или сертификата FTPS строка остаётся «ещё не проверялся».
-     */
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus && initialized) refreshTrustUi()
@@ -247,13 +229,10 @@ class EditProfileActivity : ThemedActivity(), BrowserHost {
         }
     }
 
-    /** Правка формы: поля, переключатели и расписание помечают форму изменённой. */
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         browser.onRequestPermissionsResult(requestCode, grantResults)
     }
-
-    // ---------- ответы окна обзора папок ----------
 
     override fun onBrowserPick(id: String, path: String) {
         browser.onPick(id, path)
@@ -270,8 +249,6 @@ class EditProfileActivity : ThemedActivity(), BrowserHost {
     override fun onBrowserFingerprint(id: String, fingerprint: String) {
         browser.onFingerprint(id, fingerprint)
     }
-
-    // ---------- ответы окон сообщений и подтверждений ----------
 
     companion object {
         const val EXTRA_ID = "profile_id"

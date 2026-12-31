@@ -18,26 +18,18 @@ import org.rxsync.data.SshKey
 import org.rxsync.data.SshKeys
 import org.rxsync.util.appScope
 
-/**
- * Секция «Ключ SSH» экрана профиля: список ключей, импорт из файла, создание (Ed25519),
- * показ публичного ключа, удаление. Результат — через [onPicked] и [onDeleted].
- */
+/** Секция «Ключ SSH» экрана профиля: список ключей, импорт из файла, создание (Ed25519), показ
+ * публичного ключа, удаление. Результат — через [onPicked] и [onDeleted]. */
 class SshKeySection(
     private val activity: Activity,
-    /** Id выбранного ключа: true — для rsync через SSH, false — для обзора SFTP. */
     private val selectedId: (rsync: Boolean) -> String,
-    /** Выбран ключ: экран ставит его в нужное соединение. */
     private val onPicked: (rsync: Boolean, key: SshKey) -> Unit,
-    /** Ключ удалён: экран сбрасывает его из соединений и обновляет подписи. */
     private val onDeleted: (key: SshKey) -> Unit,
-    /** Файл ключа ждёт парольную фразу: экран запоминает его до ответа окна ввода. */
     private val onPassphraseNeeded: (Uri) -> Unit
 ) {
 
-    /** Для какого соединения открыт список/импорт/создание. */
     private var targetRsync = false
 
-    /** Системное окно выбора файла ключа (открывается из списка). */
     fun startImport(rsync: Boolean) {
         targetRsync = rsync
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
@@ -55,7 +47,6 @@ class SshKeySection(
         importFromUri(uri, null)
     }
 
-    /** Список ключей и действия с ними. */
     fun show(rsync: Boolean) {
         val act = activity as? FragmentActivity ?: return
         val keys = SshKeys.all(activity)
@@ -73,7 +64,6 @@ class SshKeySection(
         )
     }
 
-    /** Номер окна списка ключей: с какой стороны профиля его открыли. */
     private fun idOfList(rsync: Boolean): String = ID_LIST + if (rsync) ":r" else ":s"
 
     /** Выбран пункт списка ключей: ключ, импорт, создание или удаление. */
@@ -104,7 +94,6 @@ class SshKeySection(
         )
     }
 
-    /** Создаёт ключ с введённым именем (пустое имя — «Ключ N») в фоновом потоке. */
     private fun createKey(rsync: Boolean, name: String) {
         val keyName = name.trim().ifEmpty { activity.getString(R.string.ssh_key_n, SshKeys.all(activity).size + 1) }
         // Ключ создаётся и сохраняется в файл — в фоновом потоке.
@@ -225,7 +214,6 @@ class SshKeySection(
         )
     }
 
-    /** Импорт ключа из файла [uri] с введённой парольной фразой. */
     fun importWithPassphrase(uri: Uri, passphrase: String) {
         importFromUri(uri, passphrase.toCharArray())
     }
@@ -242,7 +230,6 @@ class SshKeySection(
     }
 
     companion object {
-        /** Начало номеров окон секции: по нему экран отличает её окна. */
         const val ID_PREFIX = "edit:ssh:"
         private const val ID_IN_USE = ID_PREFIX + "in_use"
         private const val ID_DELETE = ID_PREFIX + "delete"
@@ -251,10 +238,8 @@ class SshKeySection(
         private const val ID_CREATE = ID_PREFIX + "create"
         private const val ID_LIST = ID_PREFIX + "list"
 
-        /** Окно парольной фразы при импорте ключа: файл ждёт экран в своём состоянии. */
         const val ID_PASSPHRASE = ID_PREFIX + "passphrase"
 
-        /** Код запроса окна выбора файла ключа (обрабатывается в экране). */
         const val REQ_KEY_IMPORT = 3
     }
 }

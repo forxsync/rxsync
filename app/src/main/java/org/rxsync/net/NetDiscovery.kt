@@ -16,11 +16,8 @@ import java.util.ArrayDeque
 import org.rxsync.data.Diag
 import org.rxsync.util.Io
 
-/**
- * Поиск устройств в локальной сети: mDNS (NsdManager: _ftp._tcp, _smb._tcp,
- * _workstation._tcp) и SSDP (M-SEARCH на 239.255.255.250:1900). Ответы приходят
- * в главный поток.
- */
+/** Поиск устройств в локальной сети: mDNS (NsdManager: _ftp._tcp, _smb._tcp, _workstation._tcp) и
+ * SSDP (M-SEARCH на 239.255.255.250:1900). Ответы приходят в главный поток. */
 object NetDiscovery {
 
     interface Listener {
@@ -28,7 +25,6 @@ object NetDiscovery {
         fun onFinished()
     }
 
-    /** Сколько всего идёт поиск. */
     private const val TOTAL_MS = 12000L
     /** Сколько ждём ответы SSDP. */
     internal const val SSDP_MS = 4000L
@@ -68,7 +64,6 @@ object NetDiscovery {
             }
         }
 
-        /** Прервать поиск (диалог закрыт). */
         fun stop() {
             synchronized(lock) {
                 if (stopped) return
@@ -91,7 +86,6 @@ object NetDiscovery {
             listener.onFinished()
         }
 
-        /** Останавливает прослушивание mDNS и закрывает SSDP-сокет. */
         private fun stopListeners() {
             val manager = nsd
             for (l in ArrayList(activeListeners)) Io.close { manager?.stopServiceDiscovery(l) }
@@ -114,10 +108,7 @@ object NetDiscovery {
             handler.post { if (!stopped) listener.onFound(snapshot) }
         }
 
-        /** Список устройств из накопленных данных; вызывать под lock. */
         private fun snapshotLocked(): List<NetDevices.Device> = synchronized(lock) { found.snapshot() }
-
-        // ---------- mDNS (NsdManager) ----------
 
         private fun startType(manager: NsdManager, type: String) {
             val l = object : NsdManager.DiscoveryListener {
@@ -202,6 +193,5 @@ object NetDiscovery {
 
     }
 
-    /** Для отладки и тестов: все имена служб, которые ищем. */
     fun searchTypes(): List<String> = TYPES
 }

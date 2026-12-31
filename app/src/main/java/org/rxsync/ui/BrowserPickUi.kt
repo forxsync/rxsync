@@ -2,11 +2,7 @@ package org.rxsync.ui
 
 import android.view.View
 
-/**
- * Отметки объектов в окне обзора: долгое нажатие включает отметки, короткое нажатие
- * при отметках отмечает или снимает отметку, кнопки над списком отмечают все показанные
- * объекты или сбрасывают выбор.
- */
+/** Отметки в окне обзора: долгое нажатие включает, короткое отмечает или снимает. */
 internal object BrowserPickUi {
 
     /** Долгое нажатие на строке: включает отметки и отмечает объект. */
@@ -19,7 +15,6 @@ internal object BrowserPickUi {
         refresh(f)
     }
 
-    /** Короткое нажатие при отметках: отметить или снять отметку. */
     fun toggle(f: BrowserFragment, row: BrowserDialog.Row) {
         val w = f.win ?: return
         if (!w.picked.remove(row.name)) w.picked.add(row.name)
@@ -39,7 +34,6 @@ internal object BrowserPickUi {
         refresh(f)
     }
 
-    /** Сбросить выбор и выйти из отметок. */
     fun none(f: BrowserFragment) {
         val w = f.win ?: return
         w.picked.clear()
@@ -48,11 +42,7 @@ internal object BrowserPickUi {
         refresh(f)
     }
 
-    /**
-     * Показать или скрыть кнопки «Выбрать все» и «Сбросить выбор» над списком
-     * и обновить доступность кнопки «Выбрать»: при отметках она недоступна —
-     * отметки ведут к файловым операциям, а не к выбору папки.
-     */
+    /** Кнопки «Выбрать все» и «Сбросить выбор» над списком; при отметках «Выбрать» недоступна. */
     fun refresh(f: BrowserFragment) {
         val b = f.binding ?: return
         val w = f.win ?: return

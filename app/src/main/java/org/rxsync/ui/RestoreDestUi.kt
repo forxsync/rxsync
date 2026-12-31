@@ -13,10 +13,8 @@ import java.io.File
 
     internal fun RestoreActivity.destPrefs() = getSharedPreferences("rxsync_restore", Context.MODE_PRIVATE)
 
-    /**
-     * Папка восстановления: прошлая выбранная (если ещё доступна), иначе умолчание.
-     * Умолчание — /Download/Rxsync на устройстве; без доступа к общей памяти — своя папка.
-     */
+    /** Папка восстановления: прошлая выбранная (если ещё доступна), иначе умолчание. Умолчание —
+     * /Download/Rxsync на устройстве; без доступа к общей памяти — своя папка. */
     internal fun RestoreActivity.loadDest() {
         val p = destPrefs()
         val root = Storage.publicRoot(this)
@@ -80,10 +78,8 @@ import java.io.File
 
     internal fun RestoreActivity.hasStorage(): Boolean = Storage.hasAccess(this)
 
-    /**
-     * Доступ к папкам в общей памяти; false — показан запрос (или окно перехода в настройки),
-     * продолжим в onRequestPermissionsResult или onResume.
-     */
+    /** Доступ к папкам в общей памяти; false — показан запрос (или окно перехода в настройки),
+     * продолжим в onRequestPermissionsResult или onResume. */
     internal fun RestoreActivity.ensureStorage(what: Int): Boolean {
         if (hasStorage()) return true
         state.pendingPick = what
@@ -144,4 +140,3 @@ import java.io.File
             serverRoot = SshPaths.normalize(profile.sshRoot)
         )
     }
-

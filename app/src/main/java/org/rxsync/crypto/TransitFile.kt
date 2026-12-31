@@ -10,13 +10,10 @@ import java.security.MessageDigest
 import javax.crypto.spec.SecretKeySpec
 import org.rxsync.data.Diag
 
-/**
- * Объекты транзитного архива (формат RXSE1): заголовок, чанки, шифрование и расшифровка
- * файлов. Ключи и параметры формата — в [TransitCrypto].
- */
+/** Объекты транзитного архива (формат RXSE1): заголовок, чанки, шифрование и расшифровка файлов.
+ * Ключи и параметры формата — в [TransitCrypto]. */
 internal object TransitFile {
 
-/** Длина заголовка объекта — для проверки файла. */
 fun isObjectFile(file: File): Boolean {
     if (file.length() < TransitCrypto.OBJ_HEADER_LEN) return false
     return try {
@@ -30,10 +27,8 @@ fun isObjectFile(file: File): Boolean {
     }
 }
 
-/**
- * Размер зашифрованного объекта для файла размером [plainSize]: заголовок, у каждого
- * чанка — поле длины (4 байта) и тег. Нужен, чтобы оценить ход скачивания объекта.
- */
+/** Размер зашифрованного объекта для файла размером [plainSize]: заголовок, у каждого чанка — поле
+ * длины (4 байта) и тег. Нужен, чтобы оценить ход скачивания объекта. */
 fun objectSize(plainSize: Long): Long {
     if (plainSize < 0) return TransitCrypto.OBJ_HEADER_LEN.toLong()
     // Пустой файл — один пустой чанк; полный чанк в конце не дополняется пустым.
@@ -41,10 +36,8 @@ fun objectSize(plainSize: Long): Long {
     return TransitCrypto.OBJ_HEADER_LEN + plainSize + chunks * (TransitCrypto.TAG_BITS / 8 + 4)
 }
 
-/**
- * Шифрует файл [src] в объект [dst] (через .part + fsync + переименование).
- * Возвращает SHA-256 открытого текста (TransitCrypto.hex). onProgress — сколько байт обработано.
- */
+/** Шифрует файл [src] в объект [dst] (через .part + fsync + переименование). Возвращает SHA-256
+ * открытого текста (TransitCrypto.hex). onProgress — сколько байт обработано. */
 fun encryptFile(src: File, dst: File, dataKey: ByteArray, fileId: ByteArray, onProgress: ((Long) -> Unit)? = null): String {
     val prefix = TransitCrypto.randomBytes(TransitCrypto.PREFIX_LEN)
     val header = ByteBuffer.allocate(TransitCrypto.OBJ_HEADER_LEN)
@@ -119,13 +112,7 @@ private fun nonceFor(prefix: ByteArray, index: Int): ByteArray =
 private fun chunkAad(header: ByteArray, index: Int, last: Boolean): ByteArray =
     header + ByteBuffer.allocate(5).putInt(index).put(if (last) 1.toByte() else 0.toByte()).array()
 
-/**
- * Расшифровывает объект в [dst] и возвращает SHA-256 открытого текста (TransitCrypto.hex).
- * [onProgress] получает, сколько байт открытого текста уже расшифровано.
- * Признак последнего чанка в AAD обязателен: после него не должно быть данных,
- * а до него — обрыва. Если задан [expectedSha256], он сверяется с полученным —
- * отрезанный хвост или подмена объекта обнаруживаются.
- */
+/** Расшифровывает объект в [dst] и возвращает SHA-256 открытого текста (TransitCrypto.hex). */
 fun decryptFile(
     src: File,
     dst: File,
@@ -211,7 +198,6 @@ fun decryptFile(
     }
 }
 
-/** Затирает файл нулями (по возможности) и удаляет его. */
 private fun wipeFile(f: File) {
     try {
         if (f.exists() && f.isFile) {

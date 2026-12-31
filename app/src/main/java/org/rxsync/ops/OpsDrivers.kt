@@ -7,13 +7,10 @@ import org.rxsync.data.Secrets
 import org.rxsync.ui.FtpPromptUi
 import org.rxsync.ui.HostKeyPromptUi
 
-/**
- * Драйвер файловых операций для стороны профиля: устройство, SFTP или FTP/FTPS.
- * Новый протокол подключается здесь своим драйвером [FileOps].
- */
+/** Драйвер файловых операций для стороны профиля: устройство, SFTP или FTP/FTPS. Новый протокол
+ * подключается здесь своим драйвером [FileOps]. */
 object OpsDrivers {
 
-    /** [local] — сторона устройства, иначе сторона сервера профиля. */
     fun open(ctx: Context, profile: Profile, local: Boolean): FileOps {
         if (local) return LocalOps()
         if (profile.access == Access.SFTP) return SftpOps(ctx, profile, HostKeyPromptUi.create())

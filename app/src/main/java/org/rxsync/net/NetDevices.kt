@@ -3,11 +3,8 @@ package org.rxsync.net
 import java.net.URI
 import java.util.regex.Pattern
 
-/**
- * Чистые правила поиска устройств в сети: слияние нескольких служб одного адреса
- * в одну строку, выбор имени и порта службы, разбор ответа SSDP. Без Android —
- * проверяются юнит-тестом на JVM.
- */
+/** Чистые правила поиска устройств в сети: слияние нескольких служб одного адреса в одну строку,
+ * выбор имени и порта службы, разбор ответа SSDP. Без Android — проверяются юнит-тестом на JVM. */
 object NetDevices {
 
     /** Найденное устройство: имя, адрес, порт службы (если есть) и виды служб (FTP, SMB, UPnP). */
@@ -24,7 +21,6 @@ object NetDevices {
 
     private val CIFS_SUFFIX = Pattern.compile("\\s*\\(CIFS\\)\\s*$", Pattern.CASE_INSENSITIVE)
 
-    /** Имя без хвостов вроде «[c4:3d:c7:5f:07:63]» и «(CIFS)». */
     fun cleanName(raw: String): String {
         var n = raw.trim()
         val br = n.indexOf('[')
@@ -50,10 +46,8 @@ object NetDevices {
         return Ssdp(server, location)
     }
 
-    /**
-     * Имя устройства из ответа SSDP, пока описание не прочитано: строка SERVER
-     * не длиннее 48 знаков, иначе запасное имя ([fallback]).
-     */
+    /** Имя устройства из ответа SSDP, пока описание не прочитано: строка SERVER не длиннее 48
+     * знаков, иначе запасное имя ([fallback]). */
     fun fallbackName(server: String, fallback: String): String = server.take(48).ifEmpty { fallback }
 
     /** Хост из проверенной ссылки на описание; пусто или ошибка разбора — адрес отправителя [from]. */
@@ -67,10 +61,8 @@ object NetDevices {
         }
     }
 
-    /**
-     * Одно устройство может объявлять несколько служб (например, NAS: _smb._tcp на 445 и
-     * _workstation._tcp на 9) и отвечать ещё и по SSDP. Всё это склеивается в одну строку по адресу.
-     */
+    /** Одно устройство может объявлять несколько служб (например, NAS: _smb._tcp на 445 и
+     * _workstation._tcp на 9) и отвечать ещё и по SSDP. */
     class Found {
 
         private class Item(val host: String) {
@@ -106,7 +98,6 @@ object NetDevices {
             if (port > 0 && port != 9 && port != 1900 && f.port < 0) f.port = port
         }
 
-        /** Список устройств из накопленных данных. */
         fun snapshot(): List<Device> = items.values.map {
             Device(it.name.ifEmpty { it.host }, it.host, it.port, it.kinds.joinToString(", "))
         }

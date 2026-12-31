@@ -8,13 +8,10 @@ import java.io.IOException
 import java.io.InputStream
 import org.rxsync.crypto.BackupCrypto
 
-/**
- * Файл резервной копии настроек: сборка и запись в выбранную папку, чтение и разбор
- * выбранного файла. Экран только спрашивает пароль и показывает итог.
- */
+/** Файл резервной копии настроек: сборка и запись в выбранную папку, чтение и разбор выбранного
+ * файла. Экран только спрашивает пароль и показывает итог. */
 object BackupFiles {
 
-    /** Наибольший размер файла резервной копии (байт). */
     const val MAX_SIZE = 8 * 1024 * 1024
 
     /** Прочитанный файл: расшифрованный или требующий пароля. */
@@ -25,11 +22,8 @@ object BackupFiles {
         class Encrypted(val bytes: ByteArray) : Opened()
     }
 
-    /**
-     * Собирает резервную копию и записывает её файлом [name] в папку [tree]
-     * (адрес из системного выбора папки). Пароль передаётся только для шифрования
-     * и затирается вызывающим. Работа с файлом — в фоновом потоке.
-     */
+    /** Собирает резервную копию и записывает её файлом [name] в папку [tree] (адрес из системного
+     * выбора папки). */
     fun export(
         context: Context,
         tree: Uri,
@@ -62,11 +56,8 @@ object BackupFiles {
         out.use { it.write(bytes) }
     }
 
-    /**
-     * Читает выбранный файл (не больше [MAX_SIZE]) и разбирает его: незашифрованный —
-     * сразу в данные, зашифрованный — возвращается байтами до ввода пароля.
-     * Фоновый поток; ошибки — [BackupFormatException] или исключение чтения.
-     */
+    /** Читает выбранный файл (не больше [MAX_SIZE]) и разбирает его: незашифрованный — сразу в
+     * данные, зашифрованный — возвращается байтами до ввода пароля. */
     fun open(context: Context, uri: Uri): Opened {
         val bytes = context.contentResolver.openInputStream(uri)?.use { readLimited(it, MAX_SIZE) }
             ?: throw BackupFormatException(Backup.NOT_BACKUP)
@@ -74,7 +65,6 @@ object BackupFiles {
         return Opened.Plain(Backup.parse(String(bytes, Charsets.UTF_8)))
     }
 
-    /** Разбор зашифрованного файла с паролем; пароль затирается. */
     fun parseEncrypted(bytes: ByteArray, password: CharArray): Backup.Data {
         // decrypt затирает переданный массив пароля.
         val plain = BackupCrypto.decrypt(bytes, password)
@@ -83,7 +73,6 @@ object BackupFiles {
         return Backup.parse(text)
     }
 
-    /** Файл начинается с метки зашифрованной копии «RXSB». */
     private fun isEncrypted(bytes: ByteArray): Boolean = bytes.size >= 4 &&
         bytes[0] == 'R'.code.toByte() && bytes[1] == 'X'.code.toByte() &&
         bytes[2] == 'S'.code.toByte() && bytes[3] == 'B'.code.toByte()

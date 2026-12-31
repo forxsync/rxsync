@@ -97,10 +97,6 @@ class AboutActivity : ThemedActivity() {
         ThemePaint.applyShadows(findViewById(android.R.id.content), resources.displayMetrics.density, true)
     }
 
-    /**
-     * Список постквантовых обменов ключами: название основным цветом, расшифровка
-     * в скобках — серым строкой ниже. Если недоступен ни один — одна строка об этом.
-     */
     private fun showPq(mlkem: Boolean) {
         val box = binding.aboutPqBox
         box.removeAllViews()
@@ -125,7 +121,6 @@ class AboutActivity : ThemedActivity() {
         box.addView(line)
     }
 
-    /** Добавляет строку в список компонентов; возвращает её для поздней правки текста. */
     private fun addComponent(
         box: LinearLayout,
         inflater: LayoutInflater,
@@ -143,7 +138,6 @@ class AboutActivity : ThemedActivity() {
         return row
     }
 
-    /** Список используемых компонентов и лицензий. */
     private fun components(): List<Component> = listOf(
         Component(R.drawable.ic_comp_rsync, "rsync 3.5.2", getString(R.string.about_license_rsync_desc)),
         Component(R.drawable.ic_comp_androidx, getString(R.string.about_comp_androidx), "Apache License 2.0"),
@@ -154,10 +148,6 @@ class AboutActivity : ThemedActivity() {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt().coerceAtLeast(1)
 
-    /**
-     * Добровольное безвозмездное пожертвование: строка о проекте и спойлер с криптовалютами.
-     * Пока ни один адрес не заполнен, раздела нет.
-     */
     private fun buildDonate(pal: Palette) {
         val rows = listOf(
             R.string.about_coin_tron to ADDR_TRON,
@@ -251,15 +241,10 @@ class AboutActivity : ThemedActivity() {
     }
 
     companion object {
-        /**
-         * Публичные адреса для добровольных пожертвований (раздел показывается в EN и ZH).
-         * Пустая строка — строка не показывается; пока пусты все, раздела нет.
-         */
         private const val ADDR_TRON = "TNrajcnwWDD7g8DHn89s76hHxZpPSydaUY"
         private const val ADDR_SOL = "JC1HU7M7GFrksSvPX48zU6jVr8vmXkUs5xdq95esKfDU"
         private const val ADDR_LTC = "ltc1qjju8w5u0tgtxmtjal9fd4cd4j4ynn70dwdxdct"
 
-        /** Руководство на действующем языке приложения: ru / en / zh. */
         private fun guideAsset(context: Context): String = when (Lang.active(context)) {
             Lang.ZH -> "guide-zh.txt"
             Lang.EN -> "guide-en.txt"

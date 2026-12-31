@@ -5,13 +5,7 @@ import android.util.Base64
 import org.rxsync.crypto.KeystoreSecret
 import androidx.core.content.edit
 
-/**
- * Пароли rsync и FTP по профилям.
- *
- * Значения шифруются ключом Android Keystore (AES-256-GCM) и хранятся только в зашифрованном виде.
- * Открытый текст возвращается в CharArray, который вызывающий код обязан затереть
- * после использования (KeystoreSecret.wipe). Пустой массив — пароля нет.
- */
+/** Пароли rsync и FTP по профилям. */
 object Secrets {
     private const val PREFS = "rxsync_secrets"
     private const val RSYNC = "pass_"
@@ -36,7 +30,6 @@ object Secrets {
     fun hasFtpPassword(context: Context, profileId: String): Boolean =
         prefs(context).contains(FTP + profileId)
 
-    /** Пароль SSH (вход по паролю). */
     fun sshPassword(context: Context, profileId: String): CharArray = read(context, SSH + profileId)
 
     fun hasSshPassword(context: Context, profileId: String): Boolean =
@@ -45,7 +38,6 @@ object Secrets {
     fun setSshPassword(context: Context, profileId: String, value: CharArray) =
         write(context, SSH + profileId, value)
 
-    /** Пароль SSH отдельного подключения для rsync через SSH. */
     fun rsyncSshPassword(context: Context, profileId: String): CharArray = read(context, RSSH + profileId)
 
     fun hasRsyncSshPassword(context: Context, profileId: String): Boolean =
@@ -54,7 +46,6 @@ object Secrets {
     fun setRsyncSshPassword(context: Context, profileId: String, value: CharArray) =
         write(context, RSSH + profileId, value)
 
-    /** Парольная фраза приватного ключа SSH (хранится по id ключа). */
     fun keyPassphrase(context: Context, keyId: String): CharArray = read(context, KEYPASS + keyId)
 
     fun hasKeyPassphrase(context: Context, keyId: String): Boolean =
@@ -67,7 +58,6 @@ object Secrets {
         prefs(context).edit { remove(KEYPASS + keyId) }
     }
 
-    /** Пустой пароль равнозначен удалению. */
     fun setRsyncPassword(context: Context, profileId: String, value: CharArray) =
         write(context, RSYNC + profileId, value)
 
@@ -96,7 +86,6 @@ object Secrets {
         KeystoreSecret.wipe(chars)
     }
 
-    /** Пароль шифрованного архива профиля. */
     fun encPassword(context: Context, profileId: String): CharArray = read(context, ENCPASS + profileId)
 
     fun hasEncPassword(context: Context, profileId: String): Boolean =

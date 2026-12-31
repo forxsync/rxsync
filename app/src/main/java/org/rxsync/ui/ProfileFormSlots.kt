@@ -72,10 +72,8 @@ internal fun ProfileFormUi.slotKeyNow(): String {
     return Profile.slotKey(selectedDir(), net)
 }
 
-/**
- * Переключение направления или сети: запоминаем введённое в старый слот и показываем
- * настройки нового экрана — сохранённые ранее, изменённые в этой сессии или умолчания.
- */
+/** Переключение направления или сети: запоминаем введённое в старый слот и показываем настройки
+ * нового экрана — сохранённые ранее, изменённые в этой сессии или умолчания. */
 internal fun ProfileFormUi.switchSlot() {
     if (activity.loading) return
     val newKey = slotKeyNow()

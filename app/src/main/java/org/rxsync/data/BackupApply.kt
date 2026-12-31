@@ -2,11 +2,8 @@ package org.rxsync.data
 
 import org.rxsync.crypto.KeystoreSecret
 
-/**
- * Применение разобранной резервной копии ([Backup.Data]) к приложению: настройки,
- * ключи SSH, доверенные ключи серверов и профили с паролями. Пароли копии затирает
- * [Backup.apply] после вызова — и при успехе, и при ошибке.
- */
+/** Применение разобранной резервной копии ([Backup.Data]) к приложению: настройки, ключи SSH,
+ * доверенные ключи серверов и профили с паролями. */
 internal object BackupApply {
 
     fun apply(
@@ -88,10 +85,6 @@ internal object BackupApply {
         return Backup.ApplyResult(linked.size, passFailed)
     }
 
-    /**
-     * Ключи SSH: добавляем в локальное хранилище (с перешифровкой под этот Android Keystore).
-     * id с другим отпечатком заменяем на новый; профили переводим на новый id.
-     */
     private fun importKeys(store: BackupStore, keys: List<Backup.ImportedKey>): Map<String, String> {
         val keyMap = HashMap<String, String>()
         for (k in keys) {
@@ -132,7 +125,6 @@ internal object BackupApply {
         return keyMap
     }
 
-    /** Пароли импортированных профилей; несохранённые отмечаются именем профиля. */
     private fun applyAllPasswords(
         store: BackupStore,
         linked: List<Profile>,
@@ -148,7 +140,6 @@ internal object BackupApply {
         }
     }
 
-    /** Имя для копии: «X Дубль», «X Дубль 2», … — первое свободное. */
     private fun uniqueName(base: String, used: Set<String>): String {
         val dup = org.rxsync.ui.Str.get(org.rxsync.app.R.string.backup_dup)
         var name = "$base $dup"
@@ -160,11 +151,6 @@ internal object BackupApply {
         return name
     }
 
-    /**
-     * Ведомый из той же копии должен идти за своим ведущим: если ведущему при импорте
-     * сменили id, ссылка ведомого переводится на новый id (раньше она оставалась на
-     * старом id — пара молча распадалась или привязывалась к чужому профилю).
-     */
     private fun relink(list: List<Profile>, idMap: Map<String, String>): List<Profile> {
         if (idMap.isEmpty()) return list
         return list.map { p ->
@@ -173,7 +159,6 @@ internal object BackupApply {
         }
     }
 
-    /** Ключи SSH профиля и его настроек других экранов — на id, под которыми они лежат на устройстве. */
     private fun remapProfileKeys(p: Profile, keyMap: Map<String, String>): Profile {
         var out = p
         if (out.sshKeyId.isNotEmpty() && keyMap.containsKey(out.sshKeyId)) {
@@ -185,7 +170,6 @@ internal object BackupApply {
         return remapSlotKeys(out, keyMap)
     }
 
-    /** Переносит сопоставление импортированных ключей на слоты других направлений и сетей. */
     private fun remapSlotKeys(p: Profile, keyMap: Map<String, String>): Profile {
         if (p.slots.isEmpty() || keyMap.isEmpty()) return p
         var changed = false

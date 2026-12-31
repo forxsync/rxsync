@@ -7,12 +7,7 @@ import org.rxsync.data.Diag
 import org.rxsync.data.Profile
 import org.rxsync.net.Ssh
 
-/**
- * Запуск rsync по профилю: локально, через rsync-демон (порт, логин, пароль) и через
- * rsync SSH. Здесь — общее состояние запусков (занятые профили, процессы, транспорты
- * SSH, отметки остановки) и открытый интерфейс; сам запуск — в [RsyncRun], расчёт по
- * профилю — в [RsyncProfile].
- */
+/** Запуск rsync по профилю: локально, через rsync-демон (порт, логин, пароль) и через rsync SSH. */
 object RsyncRunner {
 
     interface Listener {
@@ -26,17 +21,10 @@ object RsyncRunner {
 
     internal val running = ConcurrentHashMap<String, Process>()
 
-    /**
-     * Занятые профили: запуск из приложения, батч или расписание. Занятие берётся до старта
-     * работы ([claim]) и снимается после ([release]) — так ручной и фоновый запуск одного
-     * профиля не могут пойти одновременно.
-     */
     private val busy = ConcurrentHashMap.newKeySet<String>()
 
-    /** Транспорты rsync через SSH по профилям (для остановки и уборки). */
     internal val transports = ConcurrentHashMap<String, SshTransport>()
 
-    /** Профили, которые пользователь остановил вручную: их обрыв чтения — не ошибка. */
     internal val stoppedIds = java.util.Collections.synchronizedSet(HashSet<String>())
 
     fun isRunning(profileId: String): Boolean = busy.contains(profileId) || running.containsKey(profileId)
@@ -47,12 +35,10 @@ object RsyncRunner {
     /** Занимает профиль перед запуском. false — профиль уже занят другим запуском. */
     fun claim(profileId: String): Boolean = busy.add(profileId)
 
-    /** Снимает занятость после окончания запуска. */
     fun release(profileId: String) {
         busy.remove(profileId)
     }
 
-    /** Останавливает идущую синхронизацию профиля. */
     fun stop(profileId: String) {
         stoppedIds.add(profileId)
         running.remove(profileId)?.destroy()
@@ -62,10 +48,8 @@ object RsyncRunner {
     fun logFile(context: Context, profileId: String) =
         File(context.filesDir, "log_$profileId.txt")
 
-    /**
-     * Короткая запись в конец журнала профиля, не стирая прошлый запуск: так отмечается
-     * пропущенный запуск (например, по расписанию не по Wi-Fi).
-     */
+    /** Короткая запись в конец журнала профиля, не стирая прошлый запуск: так отмечается
+     * пропущенный запуск (например, по расписанию не по Wi-Fi). */
     fun appendNote(context: Context, profileId: String, text: String) {
         try {
             logFile(context, profileId).appendText(text + "\n")
@@ -99,7 +83,6 @@ object RsyncRunner {
     /** Проверка заполненности профиля: null — всё готово, иначе причина, почему запуск невозможен. */
     fun validate(context: Context, profile: Profile): String? = RsyncProfile.validate(context, profile)
 
-    /** Один запуск синхронизации по профилю (см. [RsyncRun.run]). */
     fun run(
         context: Context,
         profile: Profile,

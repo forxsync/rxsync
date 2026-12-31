@@ -19,11 +19,7 @@ import org.rxsync.ops.OpsItem
 import org.rxsync.ops.OpsProgress
 import org.rxsync.ops.OpsSummary
 
-/**
- * Запуск файловых операций в фоне для окна обзора: задание идёт в области окна
- * ([BrowserWindow.scope]) и не теряется при повороте; ход и вопросы — окнами [OpsDialogs],
- * итог показывается после завершения ([BrowserOpsResult]).
- */
+/** Запуск файловых операций в фоне для окна обзора: область окна, окна хода, итог. */
 internal object BrowserOpsRun {
 
     const val KIND_COPY = 0
@@ -31,12 +27,7 @@ internal object BrowserOpsRun {
     const val KIND_DELETE = 2
     const val KIND_RENAME = 3
 
-    /**
-     * Запускает задание: [items] — объекты стороны [srcLocal] профиля [srcProfile],
-     * [destDir] — папка стороны [dstLocal] профиля окна (для удаления и переименования
-     * профиль и сторона совпадают); [clearClip] — очистить буфер после удачного
-     * «Вырезать → Вставить»: только если перенесено всё, без сбоев и пропусков.
-     */
+    /** Запускает задание: [items] — объекты стороны [srcLocal], [destDir] — папка окна. */
     fun start(
         f: BrowserFragment,
         kind: Int,
@@ -79,7 +70,6 @@ internal object BrowserOpsRun {
         job.invokeOnCompletion { if (job.isCancelled) OpsDialogs.finish() }
     }
 
-    /** Задание целиком в рабочем потоке: движок на двух сторонах, соединения закрываются. */
     private fun run(
         app: Context,
         srcProfile: Profile,
@@ -160,10 +150,8 @@ internal object BrowserOpsRun {
     }
 }
 
-/**
- * Итог файловых операций: сколько объектов сделано и пропущено, где были сбои.
- * Показывается окном сообщения; список сбоев — не больше [MAX_LINES] строк.
- */
+/** Итог файловых операций: сколько объектов сделано и пропущено, где были сбои. Показывается окном
+ * сообщения; список сбоев — не больше [MAX_LINES] строк. */
 internal object BrowserOpsResult {
 
     private const val RESULT_ID = "browser:ops_result"

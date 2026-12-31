@@ -9,8 +9,6 @@ import org.rxsync.data.ProfileStore
 
 /** Главный экран: правка порядка карточек профилей. */
 
-// ---------- порядок карточек ----------
-
 /** Долгое нажатие в режиме правки поднимает карточку; порядок сохраняется сразу. */
 internal fun MainActivity.attachReorder(list: RecyclerView) {
     val cb = object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) {
@@ -75,4 +73,3 @@ internal fun MainActivity.applyEditUi() {
     header.headerCancel.visibility = editVis
     header.headerDone.visibility = editVis
 }
-

@@ -55,7 +55,6 @@ class ScheduleReceiver : BroadcastReceiver() {
         }
     }
 
-    /** Android 12+ не разрешила запустить фоновую службу из фонового будильника. */
     private fun onBlocked(context: Context, due: List<Profile>, now: Long, note: Int) {
         val text = context.getString(note)
         for (p in due) {

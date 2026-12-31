@@ -7,11 +7,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * Записи о сбоях, перенесённых молча: тег, тип исключения и сообщение. Файл только
- * на устройстве (`filesDir/diag.log`), строка дублируется в Log.w. Пароли, ключи,
- * имена профилей и пути не пишутся.
- */
+/** Записи о сбоях, перенесённых молча: тег, тип исключения и сообщение. */
 object Diag {
 
     private const val FILE_NAME = "diag.log"
@@ -30,7 +26,6 @@ object Diag {
         if (appContext == null) appContext = context.applicationContext
     }
 
-    /** Запоминает пережитый сбой. */
     fun warn(tag: String, e: Throwable) {
         val message = e.message?.take(MAX_MESSAGE).orEmpty()
         // Диагностика сама не должна ронять работу: на JVM (юнит-тесты) Log недоступен.
@@ -50,7 +45,6 @@ object Diag {
         }
     }
 
-    /** Срезает старую часть, оставляя хвост с целой строки. */
     private fun trim(file: File) {
         val all = file.readBytes()
         var from = all.size - KEEP_BYTES

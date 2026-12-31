@@ -6,11 +6,8 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
 
-/**
- * Хранилище профилей: один JSON-файл в приватной папке приложения.
- * Запись атомарная: сначала во временный файл, затем rename поверх старого.
- * Все методы потокобезопасны.
- */
+/** Хранилище профилей: один JSON-файл в приватной папке приложения. Запись атомарная: сначала во
+ * временный файл, затем rename поверх старого. Все методы потокобезопасны. */
 object ProfileStore {
     private const val FILE_NAME = "profiles.json"
     private val lock = Any()
@@ -40,11 +37,8 @@ object ProfileStore {
         }
     }
 
-    /**
-     * Атомарно меняет профиль в хранилище: [block] получает актуальную версию профиля
-     * (её могли править, пока шла синхронизация) и изменения сразу сохраняются.
-     * Возвращает обновлённый профиль или null, если такого id нет.
-     */
+    /** Атомарно меняет профиль в хранилище: [block] получает актуальную версию профиля (её могли
+     * править, пока шла синхронизация) и изменения сразу сохраняются. */
     fun update(id: String, block: (Profile) -> Unit): Profile? {
         synchronized(lock) {
             val p = profiles.firstOrNull { it.id == id } ?: return null
@@ -82,7 +76,6 @@ object ProfileStore {
         }
     }
 
-    /** Связанный профиль без ведущего становится обычным. */
     fun sanitizeLinks() {
         synchronized(lock) {
             val ids = profiles.map { it.id }.toHashSet()
@@ -98,7 +91,6 @@ object ProfileStore {
         }
     }
 
-    /** Вставляет связанный профиль сразу после ведущего. */
     fun insertAfterLeader(leaderId: String, follower: Profile) {
         synchronized(lock) {
             if (profiles.none { it.id == follower.id }) profiles.add(follower)
@@ -115,7 +107,6 @@ object ProfileStore {
     /** Порядок карточек (id) — для синхронизации порядка после перетаскивания. */
     fun orderIds(): List<String> = synchronized(lock) { profiles.map { it.id } }
 
-    /** Все id связанных профилей ведущего [leaderId]. */
     fun followerIds(leaderId: String): List<String> = synchronized(lock) {
         profiles.filter { it.linkLeaderId == leaderId }.map { it.id }
     }
@@ -147,7 +138,6 @@ object ProfileStore {
         }
     }
 
-    /** Заменяет весь список профилей (импорт с полной заменой). */
     fun replaceAll(list: List<Profile>) {
         synchronized(lock) {
             profiles.clear()
@@ -156,7 +146,6 @@ object ProfileStore {
         }
     }
 
-    /** Добавляет профили к существующим (импорт с добавлением). */
     fun addAll(list: List<Profile>) {
         if (list.isEmpty()) return
         synchronized(lock) {

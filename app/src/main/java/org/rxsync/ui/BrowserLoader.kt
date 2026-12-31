@@ -21,29 +21,22 @@ import java.io.File
 /** Загрузка списка папки в окне обзора: на устройстве, по SFTP, по FTP/FTPS или по rsync-демону. */
 internal object BrowserLoader {
 
-    // ---------- пути SFTP: пространство имён окна и канонический путь профиля ----------
-
     private fun toNamespace(w: BrowserWindow, p: String): String = when {
         w.local || w.profile.access != Access.SFTP -> p
         p.isBlank() -> ""
         else -> SshPaths.canonicalToBrowse(w.serverRoot, p)
     }
 
-    /** Корень путей подключения: «Корень путей (SFTP-обзор)» профиля. */
     private fun rootOf(profile: Profile): String = SshPaths.normalize(profile.sshRoot)
 
-    /**
-     * Путь окна обзора (или буфера операций) → путь на сервере: у SFTP добавляется корень
-     * профиля, у остальных сторон путь не меняется.
-     */
+    /** Путь окна обзора (или буфера операций) → путь на сервере: у SFTP добавляется корень профиля,
+     * у остальных сторон путь не меняется. */
     fun toServer(profile: Profile, local: Boolean, p: String): String =
         if (local || profile.access != Access.SFTP) p else SshPaths.browseToSftp(rootOf(profile), p)
 
     /** Путь на сервере → путь окна обзора: у SFTP убирается корень профиля. */
     fun toWindow(profile: Profile, local: Boolean, p: String): String =
         if (local || profile.access != Access.SFTP) p else SshPaths.canonicalToBrowse(rootOf(profile), p)
-
-    // ---------- загрузка списка папки ----------
 
     fun load(f: BrowserFragment, path: String) {
         val w = f.win ?: return
@@ -193,7 +186,6 @@ internal object BrowserLoader {
         }
     }
 
-    /** Загруженный список: строка состояния с числом папок и файлов и перерисовка. */
     private fun finishLoad(f: BrowserFragment, w: BrowserWindow) {
         val b = f.binding
         val hide = b?.browserHideHidden?.isChecked == true
@@ -216,11 +208,7 @@ internal object BrowserLoader {
         f.refreshUi()
     }
 
-    /**
-     * Ошибка загрузки: текст в строке состояния и всплывающей строкой. [path] — прежний
-     * путь: список на экране остался от прежней папки, и строка пути показывает её же,
-     * а не папку, в которую войти не удалось.
-     */
+    /** Ошибка загрузки: текст в строке состояния и всплывающей строкой. */
     fun showError(f: BrowserFragment, message: String, path: String? = null) {
         val w = f.win ?: return
         if (path != null) w.pathText = path
@@ -231,12 +219,10 @@ internal object BrowserLoader {
         f.refreshUi()
     }
 
-    /** Сообщает обновлённое состояние показанному окну. */
     private fun publish(f: BrowserFragment) {
         f.win?.onUi?.invoke()
     }
 
-    /** Начальный путь окна с учётом пространства имён SFTP. */
     fun startPath(f: BrowserFragment) {
         val w = f.win ?: return
         load(f, toNamespace(w, w.startPath))

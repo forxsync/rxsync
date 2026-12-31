@@ -4,13 +4,9 @@ import kotlin.math.roundToInt
 import org.rxsync.data.ThemeData
 import org.rxsync.data.ThemeTint
 
-/**
- * Расчёт цветов по теме приложения: преобразования цветов, палитра, окантовка меток,
- * направление градиента, цвет тени объекта. Действующая тема и палитра — в [AppTheme].
- */
+/** Расчёт цветов по теме приложения: преобразования цветов, палитра, окантовка меток, направление
+ * градиента, цвет тени объекта. Действующая тема и палитра — в [AppTheme]. */
 object ThemeColors {
-
-    // ---------- цветовые преобразования (чистая математика, без android.graphics) ----------
 
     fun r(c: Int): Int = (c shr 16) and 0xFF
     fun g(c: Int): Int = (c shr 8) and 0xFF
@@ -21,7 +17,6 @@ object ThemeColors {
 
     fun luma(c: Int): Int = (299 * r(c) + 587 * g(c) + 114 * b(c)) / 1000
 
-    /** Смешивает цвета: f = 0 — [a], f = 1 — [b]. */
     fun blend(a: Int, b: Int, f: Float): Int {
         val k = f.coerceIn(0f, 1f)
         return opaque(
@@ -34,7 +29,6 @@ object ThemeColors {
     fun withAlpha(c: Int, alpha: Int): Int =
         ((alpha.coerceIn(0, 255)) shl 24) or (c and 0x00FFFFFF)
 
-    /** RGB → HSV: h 0…360, s 0…1, v 0…1. */
     fun rgbToHsv(c: Int): FloatArray {
         val rr = r(c) / 255f
         val gg = g(c) / 255f
@@ -55,7 +49,6 @@ object ThemeColors {
         return floatArrayOf(h, s, max)
     }
 
-    /** HSV → RGB (альфа FF). */
     fun hsvToRgb(h: Float, s: Float, v: Float): Int {
         val hh = ((h % 360f) + 360f) % 360f
         val ss = s.coerceIn(0f, 1f)
@@ -81,11 +74,8 @@ object ThemeColors {
         )
     }
 
-    /**
-     * Применяет к цвету поправки: чёрно-белый → яркость → контраст.
-     * Яркость и контраст работают по шкале V (0…1): яркость сдвигает на ±0.5,
-     * контраст растягивает вокруг 0.5.
-     */
+    /** Применяет к цвету поправки: чёрно-белый → яркость → контраст. Яркость и контраст работают по
+     * шкале V (0…1): яркость сдвигает на ±0.5, контраст растягивает вокруг 0.5. */
     fun adjust(t: ThemeTint): Int {
         var base = t.color or (0xFF shl 24)
         if (t.mono) {
@@ -101,8 +91,6 @@ object ThemeColors {
         }
         return hsvToRgb(hsv[0], hsv[1], v)
     }
-
-    // ---------- палитра ----------
 
     fun paletteFor(t: ThemeData): Palette {
         // «Чёрно-белый» у основного фона — всё приложение серое (кроме плашек статусов,
@@ -212,10 +200,8 @@ object ThemeColors {
         )
     }
 
-    /**
-     * Цвет окантовки меток: без акцента — от белого (−100) через серый (0) к чёрному (+100);
-     * с акцентом — сам акцент, светлее (−100) или темнее (+100).
-     */
+    /** Цвет окантовки меток: без акцента — от белого (−100) через серый (0) к чёрному (+100); с
+     * акцентом — сам акцент, светлее (−100) или темнее (+100). */
     fun tagBorderColor(value: Int, accent: Boolean, acc: Int): Int {
         val v = value.coerceIn(-100, 100)
         if (accent) {
@@ -228,10 +214,8 @@ object ThemeColors {
         else blend(gray, 0xFF000000.toInt(), (t - 0.5f) * 2f)
     }
 
-    /**
-     * Направление градиента (0–360°, по часовой от «светлее сверху») в ориентацию
-     * GradientDrawable — для карточек и всплывающих окон: ближайшее из 8 направлений.
-     */
+    /** Направление градиента (0–360°, по часовой от «светлее сверху») в ориентацию GradientDrawable
+     * — для карточек и всплывающих окон: ближайшее из 8 направлений. */
     fun gradientOrientation(deg: Int): android.graphics.drawable.GradientDrawable.Orientation {
         val d = ((deg % 360) + 360) % 360
         return when ((d + 22) / 45 % 8) {
@@ -246,16 +230,12 @@ object ThemeColors {
         }
     }
 
-    /** Цвет #RRGGBB для журнала и подписей. */
     fun hex6(c: Int): String = String.format("#%06X", c and 0x00FFFFFF)
 
-    /** Цвет #AARRGGBB. */
     fun hex8(c: Int): String = String.format("#%08X", c)
 
-    /**
-     * Цвет тени по цвету объекта: на светлом фоне — темнее, на тёмном — светлее.
-     * Оттенок остаётся тем же, меняется только светлота.
-     */
+    /** Цвет тени по цвету объекта: на светлом фоне — темнее, на тёмном — светлее. Оттенок остаётся
+     * тем же, меняется только светлота. */
     fun shadowOf(objectColor: Int, onDark: Boolean): Int {
         val c = (objectColor and 0x00FFFFFF) or 0xFF000000.toInt()
         return if (onDark) blend(c, 0xFFFFFFFF.toInt(), 0.22f)

@@ -9,11 +9,8 @@ import org.rxsync.app.R
 import org.rxsync.data.ThemeData
 import org.rxsync.data.ThemeOverride
 
-/**
- * Общее состояние сборки блока «Внешний вид» на экране настроек: палитра, выбранная
- * тема и её поправки, плотность экрана и действие сохранения поправки. Здесь же —
- * общие построители строк блока (подпись, примечание, галка с «i», ползунок).
- */
+/** Общее состояние сборки блока «Внешний вид» на экране настроек: палитра, выбранная тема и её
+ * поправки, плотность экрана и действие сохранения поправки. */
 internal class AppearanceBuild(
     val host: ThemedActivity,
     val box: LinearLayout,
@@ -31,10 +28,8 @@ internal class AppearanceBuild(
     var ovr = AppTheme.overrideFor(ctx, kind)
     val eff = ovr.applyTo(base)
 
-    /** Простой вид: готовые темы и дополнительные настройки не действуют. */
     val simple = AppTheme.simpleOn(ctx)
     val term = AppTheme.simpleTerm(ctx)
-    /** Крупный системный шрифт: подписи и кнопки ставятся в две строки. */
     val twoLines = ctx.resources.configuration.fontScale >= 1.3f
 
     fun dp(v: Int): Int = (v * density).toInt().coerceAtLeast(1)
@@ -67,7 +62,6 @@ internal class AppearanceBuild(
         box.addView(label(text, 12f, pal.textSecondary, 4))
     }
 
-    /** Галка с коротким пояснением «i» справа. */
     fun checkRow(
         text: Int, checked: Boolean, left: Int,
         tipTitle: Int, tipText: Int,

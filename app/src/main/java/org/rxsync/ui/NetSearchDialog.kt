@@ -12,10 +12,8 @@ import org.rxsync.app.databinding.DialogNetSearchBinding
 import org.rxsync.net.NetDevices
 import org.rxsync.net.NetDiscovery
 
-/**
- * Окно «Поиск в сети»: устройства из mDNS и SSDP; выбор подставляет адрес в поле.
- * Ответ приходит в [ConfirmDialog.listen] с адресом в строке extra.
- */
+/** Окно «Поиск в сети»: устройства из mDNS и SSDP; выбор подставляет адрес в поле. Ответ приходит в
+ * [ConfirmDialog.listen] с адресом в строке extra. */
 object NetSearchDialog {
 
     internal const val ARG_LABELS = "arg_labels"
@@ -24,7 +22,6 @@ object NetSearchDialog {
     internal const val ARG_HINT = "arg_hint"
     internal const val ARG_FINISHED = "arg_finished"
 
-    /** Показывает окно поиска в сети. */
     fun show(
         activity: FragmentActivity,
         id: String,
@@ -44,13 +41,10 @@ object NetSearchDialog {
     internal fun tagOf(id: String): String = "rx_net_search_$id"
 }
 
-/**
- * Окно поиска в сети: найденное и надпись состояния переживают поворот, поиск
- * продолжается заново; закрытие окна поиск останавливает.
- */
+/** Окно поиска в сети: найденное и надпись состояния переживают поворот, поиск продолжается заново;
+ * закрытие окна поиск останавливает. */
 class NetSearchFragment : DialogFragment() {
 
-    /** Ответ уже отправлен: закрытие окна после выбора отменой не считается. */
     private var answered = false
 
     private val labels = ArrayList<String>()

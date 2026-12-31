@@ -3,12 +3,6 @@ package org.rxsync.ui
 import android.view.View
 import android.view.ViewGroup
 
-/**
- * Порядок блоков редактора профиля. При типе доступа «Rsync (демон)» блок входа в демон
- * (способ входа, порт, логин, пароль) и дополнительные опции rsync стоят выше выбора
- * источника и назначения: сначала настройки подключения, затем папки. В остальных случаях
- * сохраняется обычный порядок разметки.
- */
 internal fun EditProfileBlocks.arrangeRsync(rsyncFirst: Boolean) {
     val parent = binding.blockOptions.parent as? ViewGroup ?: return
     val auth = vRsyncAuth ?: binding.stubRsyncAuth
@@ -41,7 +35,6 @@ internal fun EditProfileBlocks.arrangeRsync(rsyncFirst: Boolean) {
     }
 }
 
-/** Самый верхний предок [view], который лежит прямо в [parent] (мимо строк-обёрток). */
 private fun childIn(parent: ViewGroup, view: View): View? {
     var v: View = view
     while (true) {

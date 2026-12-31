@@ -10,12 +10,8 @@ import org.rxsync.data.SshKnownHosts
 import org.rxsync.net.FtpTls
 import org.rxsync.net.SshKex
 
-/**
- * Доверие серверу в редакторе профиля: ключ сервера обзора SFTP, ключ сервера rsync
- * через SSH, сертификат FTPS, строка о версии TLS и пометки об обмене ключами.
- * Блоки формы раздуваются по требованию, поэтому все поля ищутся в корне блока,
- * а нераздутый блок пропускается.
- */
+/** Доверие серверу в редакторе профиля: ключ сервера обзора SFTP, ключ сервера rsync через SSH,
+ * сертификат FTPS, строка о версии TLS и пометки об обмене ключами. */
 class ProfileTrustUi(
     private val activity: ThemedActivity,
     private val state: EditProfileState,
@@ -31,7 +27,6 @@ class ProfileTrustUi(
     private val tlsNote: () -> TextView
 ) {
 
-    /** Обновление после возврата на экран и после закрытия обзора. */
     fun refresh() {
         if (vSsh() != null) {
             updateHostKeyUi()
@@ -41,7 +36,6 @@ class ProfileTrustUi(
         if (vFtpAuth() != null) updateFtpCertUi()
     }
 
-    /** Спойлер «Ключ сервера (SSH)»: состояние доверия и сброс. */
     fun updateHostKeyUi() {
         val root = vSsh() ?: return
         val stateView = root.findViewById<TextView>(R.id.ssh_hostkey_state)
@@ -115,11 +109,8 @@ class ProfileTrustUi(
         updateFtpsTlsNote(h)
     }
 
-    /**
-     * Строка о версии TLS последнего подключения к FTPS-серверу: зелёная для TLS 1.2/1.3
-     * и предупреждение для TLS 1.0/1.1. Скрыта, если «Режим совместимости» не совпадает
-     * с версией прошлого подключения.
-     */
+    /** Строка о версии TLS последнего подключения к FTPS-серверу: зелёная для TLS 1.2/1.3 и
+     * предупреждение для TLS 1.0/1.1. */
     fun updateFtpsTlsNote(hostValue: String) {
         val note = tlsNote()
         if (state.currentAccess != 1 || hostValue.isEmpty()) {
@@ -151,7 +142,6 @@ class ProfileTrustUi(
         note.visibility = View.VISIBLE
     }
 
-    /** Пометки об обмене ключами SSH в раздутых блоках. */
     fun updateSshKexNotes() {
         val ssh = vSsh()
         val rssh = vRssh()
@@ -181,7 +171,6 @@ class ProfileTrustUi(
         }
     }
 
-    /** Сброс доверия к ключу сервера обзора SFTP. */
     fun confirmResetHostKey() {
         val h = HostSpec.bare(hostText())
         if (h.isEmpty()) return
@@ -197,7 +186,6 @@ class ProfileTrustUi(
         )
     }
 
-    /** Сброс доверия к ключу сервера rsync через SSH. */
     fun confirmResetRsshHostKey() {
         val h = HostSpec.bare(hostText())
         if (h.isEmpty()) return
@@ -213,7 +201,6 @@ class ProfileTrustUi(
         )
     }
 
-    /** Сброс доверия к сертификату сервера FTPS. */
     fun confirmResetFtpCert() {
         val h = HostSpec.bare(hostText())
         if (h.isEmpty()) return

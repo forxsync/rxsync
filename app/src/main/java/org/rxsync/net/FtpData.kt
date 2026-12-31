@@ -12,27 +12,18 @@ import org.bouncycastle.jsse.BCSSLSocket
 import org.bouncycastle.tls.TlsNoCloseNotifyException
 import org.rxsync.util.Io
 
-/**
- * Канал данных FTP/FTPS: пассивное соединение (PASV, затем EPSV), шифрование канала
- * при PROT P с проверкой отпечатка сертификата и возобновлением TLS-сессии канала
- * управления, чтение листинга. Команды идут через канал управления [FtpWire].
- */
+/** Канал данных FTP/FTPS: пассивное соединение, шифрование при PROT P, чтение листинга. */
 internal class FtpData(
     private val wire: FtpWire,
     private val legacyOnly: Boolean
 ) {
 
-    /** Адрес сервера и порт канала управления (PASV/EPSV, возобновление сессии TLS). */
     var host: String = ""
     var serverPort: Int = 21
 
-    /** Канал данных шифруется (FTPS: после PROT P). */
     var encrypted: Boolean = false
-    /** Отпечаток SHA-256 сертификата, закреплённый на канале управления. */
     var pinned: String? = null
-    /** Сессия канала управления: её же возобновляет канал данных (BCJSSE, TLS 1.2). */
     var controlSession: BCExtendedSSLSession? = null
-    /** Версии TLS канала управления: канал данных предлагает те же, иначе сессия не возобновится. */
     var protocols: Array<String> = FtpTls.MODERN
 
     /** Листинг по команде [cmd] (MLSD, LIST): строки ответа канала данных. */
@@ -60,10 +51,8 @@ internal class FtpData(
         return text.split('\n')
     }
 
-    /**
-     * Чтение файла по команде [cmd] (RETR): поток канала данных. Закрытие потока читает
-     * итоговый ответ сервера и при отказе бросает [FtpClient.FtpException].
-     */
+    /** Чтение файла по команде [cmd] (RETR): поток канала данных. Закрытие потока читает итоговый
+     * ответ сервера и при отказе бросает [FtpClient.FtpException]. */
     fun receive(cmd: String): InputStream {
         val sock = start(cmd)
         val inp = sock.getInputStream()
@@ -91,10 +80,8 @@ internal class FtpData(
         }
     }
 
-    /**
-     * Запись файла по команде [cmd] (STOR): поток канала данных. Закрытие потока закрывает
-     * канал, читает итоговый ответ сервера и при отказе бросает [FtpClient.FtpException].
-     */
+    /** Запись файла по команде [cmd] (STOR): поток канала данных. Закрытие потока закрывает канал,
+     * читает итоговый ответ сервера и при отказе бросает [FtpClient.FtpException]. */
     fun send(cmd: String): OutputStream {
         val sock = start(cmd)
         val out = sock.getOutputStream()
@@ -119,11 +106,6 @@ internal class FtpData(
         }
     }
 
-    /**
-     * Дочитывает служебные сообщения сервера перед закрытием канала записи: при TLS 1.3
-     * это билеты сессии; иначе сокет закрывается разрывом (RST) и vsftpd отвечает 426
-     * вместо 226. Ожидание прерывается по короткому таймауту.
-     */
     private fun drain(sock: Socket) {
         try {
             val old = sock.soTimeout
@@ -144,7 +126,6 @@ internal class FtpData(
         }
     }
 
-    /** Начало передачи: пассивный канал данных, команда [cmd], ответ 150 и защита канала. */
     private fun start(cmd: String): Socket {
         val sock = open()
         val r = wire.command(cmd)
@@ -163,7 +144,6 @@ internal class FtpData(
         }
     }
 
-    /** Итоговый ответ сервера после передачи данных (обычно 226). */
     private fun finish() {
         val fin = wire.reply()
         if (fin.code !in 200..299) throw FtpClient.FtpException(fin.code, fin.text)
@@ -243,10 +223,8 @@ internal class FtpData(
     }
 
     companion object {
-        /** Предел объёма листинга — защита от вредного или сломанного сервера. */
         private const val MAX_LISTING = 64 * 1024 * 1024
         private const val DATA_TIMEOUT = 30000
-        /** Ожидание служебных сообщений сервера перед закрытием канала записи. */
         private const val DRAIN_TIMEOUT = 300
     }
 }

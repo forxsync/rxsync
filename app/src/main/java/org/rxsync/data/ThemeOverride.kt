@@ -2,16 +2,9 @@ package org.rxsync.data
 
 import org.json.JSONObject
 
-/**
- * Поправки экрана «Настройки» → «Внешний вид» поверх выбранной готовой темы.
- * Поля null значат «не менять, как в теме». Хранятся отдельно от темы, поэтому
- * при переключении темы в списке поправки остаются и применяются к новой теме,
- * а кнопка «Сброс» возвращает выбранной теме её значения по умолчанию.
- */
+/** Поправки экрана «Настройки» → «Внешний вид» поверх выбранной готовой темы. */
 data class ThemeOverride(
-    /** «Чёрно-белое» (обесцветить всё приложение). */
     val mono: Boolean? = null,
-    /** «Метки статуса оставить цветными» (нижний ряд плашек на карточке). */
     val statusesColored: Boolean? = null,
     val stripesOn: Boolean? = null,
     val stripesStep: Int? = null,
@@ -29,7 +22,6 @@ data class ThemeOverride(
     val tagAccent: Boolean? = null,
     val tagBorder: Int? = null
 ) {
-    /** Тема с применёнными поправками. */
     fun applyTo(b: ThemeData): ThemeData {
         var t = b
         if (mono != null) t = t.copy(bg = t.bg.copy(mono = mono))

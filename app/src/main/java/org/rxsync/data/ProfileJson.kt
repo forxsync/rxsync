@@ -129,7 +129,6 @@ internal object ProfileJson {
             slots = parseSlots(o.optJSONObject("slots"))
         )
 
-        /** Старые версии хранили один флаг sshRsyncSame вместо двух; по умолчанию он был true. */
         private fun legacyUseBrowseLogin(o: JSONObject): Boolean =
             if (o.has("rsyncSshUseBrowseLogin")) o.optBoolean("rsyncSshUseBrowseLogin", false)
             else o.optBoolean("sshRsyncSame", true)
@@ -150,7 +149,6 @@ internal object ProfileJson {
             return out
         }
 
-        /** Файлы версии 0.6.0 и раньше хранили только текст итога — восстанавливаем по нему флаги. */
         private fun legacyOk(o: JSONObject): Boolean {
             if (o.has("lastRun")) return false
             val s = o.optString("lastStatus", "")

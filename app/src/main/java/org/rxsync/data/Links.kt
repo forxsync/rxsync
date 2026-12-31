@@ -1,21 +1,13 @@
 package org.rxsync.data
 
-/**
- * Связь «ведущий → связанный (транзитный) профиль».
- * У ведущего не больше одного связанного; у связанного источник — всегда текущее
- * назначение ведущего (динамически, в самом профиле не хранится).
- */
+/** Связь «ведущий → связанный (транзитный) профиль». */
 object Links {
 
-    /** Связанный профиль ведущего [leaderId] или null. */
     fun followerOf(leaderId: String): Profile? =
         ProfileStore.all().firstOrNull { it.linkLeaderId == leaderId }
 
-    /**
-     * Порядок карточек: связанный профиль стоит сразу под ведущим, одиночный профиль
-     * между ними невозможен. Список переставляется: ведомый переносится сразу за ведущим
-     * (порядок остальных карточек сохраняется); ведомый без ведущего остаётся на месте.
-     */
+    /** Порядок карточек: связанный профиль стоит сразу под ведущим, одиночный профиль между ними
+     * невозможен. */
     fun normalizeOrder(list: List<Profile>): List<Profile> {
         val ids = list.map { it.id }.toSet()
         val followers = list.filter { it.linkLeaderId.isNotEmpty() && it.linkLeaderId in ids }
@@ -40,7 +32,6 @@ object Links {
         return if (out.map { it.id } == list.map { it.id }) list else out
     }
 
-    /** Ведущий связанного профиля или null (ведущий удалён). */
     fun leaderOf(profile: Profile): Profile? {
         val id = profile.linkLeaderId
         if (id.isEmpty()) return null

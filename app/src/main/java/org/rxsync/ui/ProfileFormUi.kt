@@ -21,32 +21,21 @@ import org.rxsync.data.Secrets
 import org.rxsync.ops.OpsClipboard
 import org.rxsync.sync.ScheduleAlarm
 
-/**
- * Верхние поля редактора профиля, слоты (направление и сеть) и сохранение: значения
- * из профиля, черновик при пересоздании экрана, переключение слотов, сбор значений
- * полей в слот и запись профиля.
- */
+/** Верхние поля редактора профиля, слоты и сохранение: черновик, переключение слотов, запись. */
 class ProfileFormUi(
     internal val activity: EditProfileActivity,
     internal val state: EditProfileState,
     internal val blocks: EditProfileBlocks,
     internal val schedule: ScheduleSection,
     internal val profile: () -> Profile,
-    /** Поля верхней части формы. */
     val fields: Fields,
-    /** Профиль связан с ведущим (транзитная синхронизация). */
     internal val isFollower: () -> Boolean,
-    /** Выбранное направление с учётом того, что у связанного профиля пунктов меньше. */
     internal val selectedDir: () -> String,
-    /** Позиция направления в спиннере: у связанного только «на сервер» и «только на устройстве». */
     internal val dirPos: (String) -> Int,
-    /** Текущее назначение ведущего — источник связанного профиля. */
     internal val leaderDestination: () -> String,
     internal val setSelAccess: (Int) -> Unit,
     internal val setSelProtocol: (Int) -> Unit,
-    /** Слот не изменился: экран только перерисовывает вид формы. */
     internal val updateAccessUi: () -> Unit,
-    /** Показан другой слот: экран перерисовывает вид формы и отмечает правку. */
     internal val onSlotSwitched: () -> Unit
 ) {
 
@@ -67,14 +56,11 @@ class ProfileFormUi(
         val deletePlain: CheckBox,
         val encPass: EditText
     ) {
-        /**
-         * Поля, которые есть на экране всегда: изменение — правка.
-         * Поля блоков (ViewStub) подключаются при раздувании блока.
-         */
+        /** Поля, которые есть на экране всегда: изменение — правка. Поля блоков (ViewStub)
+         * подключаются при раздувании блока. */
         fun textFields(): List<EditText> = listOf(name, host, source, destination, optionsView, encPass)
     }
 
-    /** Поля формы из профиля: слоты, тексты, расписание, галки. */
     fun loadFromProfile() {
         val p = profile()
         val f = fields
@@ -120,11 +106,7 @@ class ProfileFormUi(
         f.encPass.setText(if (Secrets.hasEncPassword(activity, profile().id)) SecretFieldUi.MASK else "")
     }
 
-    /**
-     * Черновик верхних полей при уходе экрана в фон (onPause): переживает пересоздание
-     * экрана. Пароли не сохраняются — поле восстановится маской, если пароль уже сохранён.
-     * Зовётся, только когда экран загружен (initialized).
-     */
+    /** Черновик верхних полей при уходе экрана в фон (onPause): переживает пересоздание экрана. */
     fun captureDraft() {
         val f = fields
         state.hasDraft = true
@@ -144,10 +126,6 @@ class ProfileFormUi(
     fun encryptAllowed(): Boolean =
         ProfileForm.encryptAllowed(isFollower(), Links.followerOf(profile().id) != null, selectedDir())
 
-    /**
-     * Профиль ещё в хранилище и это тот же экземпляр. Пока редактор открыт, профиль могли
-     * удалить или заменить (импорт с заменой) — тогда сохранять его поля нельзя.
-     */
     private fun stillStored(): Boolean = ProfileStore.get(profile().id) === profile()
 
     private fun warnGone() {
@@ -193,7 +171,6 @@ class ProfileFormUi(
         activity.finish()
     }
 
-    /** Используется ли где-либо в профиле вход по паролю SSH. */
     private fun usesSshPassword(): Boolean = ProfileForm.usesSshPassword(
         sftpAccess = state.currentAccess == 2,
         sshPassword = blocks.sshAuthPos() == 1,

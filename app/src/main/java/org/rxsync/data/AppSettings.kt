@@ -4,11 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 
-/**
- * Настройки приложения (не профилей): уведомления, вид обзора папок,
- * расписание, ограничение по Wi-Fi и последняя папка экспорта резервной копии.
- * Хранятся в приватных SharedPreferences; секретов здесь нет.
- */
+/** Настройки приложения (не профилей): уведомления, вид обзора папок, расписание, ограничение по
+ * Wi-Fi и последняя папка экспорта резервной копии. */
 object AppSettings {
     private const val PREFS = "rxsync_settings"
     private const val BROWSER_PREFS = "rxsync_browser"
@@ -26,10 +23,8 @@ object AppSettings {
     private const val K_WIFI_SSID_ONLY = "wifi_ssid_only"
     private const val K_WIFI_SSIDS = "wifi_ssids"
 
-    /** Предложение отключить экономию батареи уже показывали при запуске приложения. */
     private const val K_BG_PROMPT_SHOWN = "bg_prompt_shown"
 
-    /** Просьба разрешить уведомления (Android 13+) уже показывалась. */
     private const val K_NOTIF_PROMPT_SHOWN = "notif_prompt_shown"
 
     private const val K_SHOW_FILES = "show_files"
@@ -40,8 +35,6 @@ object AppSettings {
 
     private fun browser(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(BROWSER_PREFS, Context.MODE_PRIVATE)
-
-    // ---------- Уведомления ----------
 
     fun notificationsEnabled(context: Context): Boolean =
         prefs(context).getBoolean(K_NOTIFICATIONS_ENABLED, true)
@@ -57,8 +50,6 @@ object AppSettings {
         prefs(context).edit { putBoolean(K_NOTIFICATIONS_SILENT, value) }
     }
 
-    // ---------- Обзор папок (те же ключи, что использует BrowserDialog) ----------
-
     fun showFiles(context: Context): Boolean =
         browser(context).getBoolean(K_SHOW_FILES, true)
 
@@ -72,8 +63,6 @@ object AppSettings {
     fun setHideHidden(context: Context, value: Boolean) {
         browser(context).edit { putBoolean(K_HIDE_HIDDEN, value) }
     }
-
-    // ---------- Синхронизация по расписанию (общее расписание) ----------
 
     fun scheduleEnabled(context: Context): Boolean =
         prefs(context).getBoolean(K_SCHEDULE_ENABLED, false)
@@ -106,9 +95,6 @@ object AppSettings {
         prefs(context).edit { putInt(K_SCHEDULE_RETRY_COUNT, value) }
     }
 
-    // ---------- Ограничение запуска по сети ----------
-
-    /** Запускать синхронизацию только при подключении к Wi-Fi. */
     fun wifiOnly(context: Context): Boolean =
         prefs(context).getBoolean(K_WIFI_ONLY, false)
 
@@ -132,8 +118,6 @@ object AppSettings {
         prefs(context).edit { putString(K_WIFI_SSIDS, value) }
     }
 
-    // ---------- Работа в фоне ----------
-
     /** Показывали ли уже окно-предложение отключить оптимизацию батареи (один раз после установки). */
     fun bgPromptShown(context: Context): Boolean =
         prefs(context).getBoolean(K_BG_PROMPT_SHOWN, false)
@@ -142,8 +126,6 @@ object AppSettings {
         prefs(context).edit { putBoolean(K_BG_PROMPT_SHOWN, value) }
     }
 
-    // ---------- Уведомления в системе ----------
-
     /** Показывали ли уже просьбу разрешить уведомления (один раз после установки). */
     fun notifPromptShown(context: Context): Boolean =
         prefs(context).getBoolean(K_NOTIF_PROMPT_SHOWN, false)
@@ -151,8 +133,6 @@ object AppSettings {
     fun setNotifPromptShown(context: Context, value: Boolean) {
         prefs(context).edit { putBoolean(K_NOTIF_PROMPT_SHOWN, value) }
     }
-
-    // ---------- Экспорт настроек ----------
 
     /** URI папки последнего сохранения резервной копии (дерево SAF); пусто — не выбирали. */
     fun exportDir(context: Context): String =

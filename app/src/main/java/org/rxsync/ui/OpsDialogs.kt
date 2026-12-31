@@ -17,36 +17,27 @@ object OpsDialogs {
 
     private val main = Handler(Looper.getMainLooper())
 
-    /** Экран на переднем плане: в нём показываются окна. Ссылка снимается в onPause. */
     @Volatile
     private var foreground: FragmentActivity? = null
 
-    // ---------- ход задания ----------
-
-    /** Идёт задание: второе одновременно не запускается. */
     @Volatile
     var running: Boolean = false
         private set
 
-    /** Попросили остановить (кнопка «Остановить»). */
     @Volatile
     var stopping: Boolean = false
         private set
 
-    /** Остановка запрошена — задание останавливается между файлами. */
     val cancelled: Boolean get() = stopping
 
-    /** Название задания (строка ресурса). */
     @Volatile
     var titleRes: Int = 0
         private set
 
-    /** Последняя строка хода. */
     @Volatile
     var progress: OpsProgress? = null
         private set
 
-    /** Показанное окно хода: перерисовать по новому состоянию. */
     @Volatile
     var listener: (() -> Unit)? = null
 
@@ -93,8 +84,6 @@ object OpsDialogs {
         f.dismissAllowingStateLoss()
     }
 
-    // ---------- вопрос об объекте назначения ----------
-
     /** Ожидающий вопрос: варианты ответа и защёлка. */
     class Ask(val title: String, val message: String, val options: List<String>, val choices: List<OpsChoice>) {
         val latch = CountDownLatch(1)
@@ -116,7 +105,6 @@ object OpsDialogs {
         }
     }
 
-    /** Вопрос, который сейчас ждёт ответа (одно задание — один вопрос за раз). */
     @Volatile
     var pending: Ask? = null
         private set
@@ -183,8 +171,6 @@ object OpsDialogs {
         val f = act.supportFragmentManager.findFragmentByTag(TAG_ASK) as? DialogFragment ?: return
         f.dismissAllowingStateLoss()
     }
-
-    // ---------- передний экран ----------
 
     /** Экран вышел на передний план: показать ожидающие окна в нём, а окна, которых быть не должно
      * (задание завершилось, пока приложение было в фоне; вопрос уже снят), — убрать. */

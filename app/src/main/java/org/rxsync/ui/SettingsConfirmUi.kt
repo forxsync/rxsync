@@ -9,8 +9,6 @@ import org.rxsync.sync.ScheduleAlarm
 
 /** Настройки: ответы окон сообщений и подтверждений. */
 
-    // ---------- ответы окон сообщений и подтверждений ----------
-
     internal fun SettingsActivity.onConfirm(id: String, action: String, extra: String?) {
         val positive = action == ConfirmDialog.ACTION_POSITIVE
         if (id.startsWith(ScheduleEditorUi.DAY_PREFIX) || id.startsWith(ScheduleEditorUi.TIME_PREFIX)) {
@@ -75,11 +73,7 @@ import org.rxsync.sync.ScheduleAlarm
         }
     }
 
-    /**
-     * Выбор дня недели или времени в строке общего расписания (строка она одна).
-     * Новое время или день идут тем же путём, что и правка строки: с предупреждением,
-     * если от общего расписания зависят профили.
-     */
+    /** Выбор дня недели или времени в строке общего расписания (строка она одна). */
     internal fun SettingsActivity.onSchedulePicked(id: String, action: String, extra: String?) {
         val row = state.schedRow
         if (id.startsWith(ScheduleEditorUi.DAY_PREFIX)) {
@@ -104,4 +98,3 @@ import org.rxsync.sync.ScheduleAlarm
             positive = getString(R.string.browser_got_it)
         )
     }
-

@@ -11,7 +11,6 @@ data class SyncOutcome(
     val deleted: Int = 0,
     val bytes: Long = 0,
     val stopped: Boolean = false,
-    /** Остались ли на устройстве незашифрованные данные (шифрованный запуск решает сам); null — не задано. */
     val plainWarn: Boolean? = null
 )
 
@@ -36,11 +35,6 @@ fun Profile.applyOutcome(outcome: SyncOutcome) {
     else if (!encrypt || !deletePlain) plainWarn = false
 }
 
-/**
- * Записывает итог запуска в актуальный профиль из хранилища. Сохранять снимок профиля,
- * взятый в начале запуска, нельзя: пока шла синхронизация, профиль могли отредактировать,
- * и такой снимок стёр бы правки.
- */
 fun recordOutcome(profileId: String, outcome: SyncOutcome) {
     ProfileStore.update(profileId) { it.applyOutcome(outcome) }
 }

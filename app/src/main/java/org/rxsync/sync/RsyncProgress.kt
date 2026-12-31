@@ -1,10 +1,6 @@
 package org.rxsync.sync
 
-/**
- * Разбор строк хода и итогов rsync: строка хода передачи файла («to-chk=… 45% …»)
- * и итоговые строки «Number of … files transferred», «Number of deleted files»,
- * «Total transferred file size».
- */
+/** Разбор строк хода и итогов rsync: проценты передачи и счётчики файлов. */
 internal object RsyncProgress {
 
     /** Ход передачи файла: процент, скорость, оставшееся время и переданный объём. */
@@ -17,7 +13,6 @@ internal object RsyncProgress {
     private val statDeletedPattern = Regex("^Number of deleted files:\\s+([\\d.,]+)")
     private val statSizePattern = Regex("^Total transferred file size:\\s+([\\d.,]+)\\s+bytes")
 
-    /** Строка хода передачи; null — строка не про ход. */
     fun parse(line: String): Step? {
         val m = progressPattern.matchEntire(line) ?: return null
         val pct = m.groupValues[2].toIntOrNull() ?: 0

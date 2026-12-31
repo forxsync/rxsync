@@ -22,8 +22,6 @@ import java.util.Locale
 
 /** Настройки: экспорт профилей, ключей и настроек в файл и импорт из файла. */
 
-// ---------- выбор папки экспорта ----------
-
 internal fun SettingsActivity.pickExportDir() {
     val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
     startPicker(intent, SettingsActivity.REQ_DIR)
@@ -38,8 +36,6 @@ internal fun SettingsActivity.startPicker(intent: Intent, requestCode: Int) {
         Toast.makeText(this, R.string.settings_err_sys_picker, Toast.LENGTH_SHORT).show()
     }
 }
-
-// ---------- экспорт ----------
 
 internal fun SettingsActivity.onExportClick() {
     val encrypt = export.encrypt
@@ -125,8 +121,6 @@ internal fun SettingsActivity.doExport(
     }
 }
 
-// ---------- импорт ----------
-
 internal fun SettingsActivity.pickImportFile() {
     val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
         .addCategory(Intent.CATEGORY_OPENABLE)
@@ -149,7 +143,6 @@ internal fun SettingsActivity.pickImportFile() {
 
 internal fun SettingsActivity.hasStorageForRestore(): Boolean = Storage.hasAccess(this)
 
-/** Выбор папки на устройстве для поиска архива (без профиля). */
 internal fun SettingsActivity.pickRestoreFolder() {
     if (!hasStorageForRestore()) {
         pendingRestoreFolder = true

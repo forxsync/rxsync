@@ -11,11 +11,8 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
-/**
- * Второй слой под элементом: такая же фигура со сдвигом (dx, dy) и расширением expand,
- * поверх — основная. Рисуется внутри границ вида, поэтому основная фигура ужимается
- * на поля pad*, куда помещается выступ.
- */
+/** Второй слой под элементом: такая же фигура со сдвигом (dx, dy) и расширением expand, поверх —
+ * основная. */
 class ContourDrawable(
     base: Drawable,
     private val color: Int,

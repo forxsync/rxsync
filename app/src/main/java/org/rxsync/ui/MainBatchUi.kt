@@ -88,7 +88,6 @@ internal object MainBatchUi {
         }
     }
 
-    /** Ведомый в батче: одно уведомление на пару, итог — после ведомого. */
     private suspend fun runFollower(
         a: MainActivity,
         leader: Profile,

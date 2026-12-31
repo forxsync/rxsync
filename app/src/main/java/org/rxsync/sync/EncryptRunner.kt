@@ -9,17 +9,10 @@ import org.rxsync.data.Secrets
 import org.rxsync.net.Ssh
 import org.rxsync.ui.Lang
 
-/**
- * Зашифрованная синхронизация: каждый источник шифруется в «<назначение>/<имя>-Encrypted»
- * (объекты в data/ и индекс .rxsync-index), поэтому обычная синхронизация с --delete
- * архив не трогает. Открытый текст на диск не пишется.
- */
+/** Зашифрованная синхронизация: каждый источник шифруется в «<назначение>/<имя>-Encrypted» (объекты
+ * в data/ и индекс .rxsync-index), поэтому обычная синхронизация с --delete архив не трогает. */
 object EncryptRunner {
 
-    /**
-     * Памятка в корне архива: как расшифровать, если приложения под рукой нет.
-     * Имя файла — на языке приложения (сейчас русский).
-     */
     const val NOTE_NAME = "КАК-РАСШИФРОВАТЬ-ENCRYPTED.txt"
 
     /** Имя файла-памятки в корне архива — на языке приложения в момент создания архива. */
@@ -48,7 +41,6 @@ object EncryptRunner {
         }
     }
 
-    /** Рабочая папка профиля (stage по источникам). */
     fun workDir(context: Context, profileId: String): java.io.File =
         EncryptLocalIndex.workDir(context, profileId)
 
@@ -56,17 +48,13 @@ object EncryptRunner {
     fun hasLocalIndex(context: Context, profileId: String): Boolean =
         EncryptLocalIndex.hasLocalIndex(context, profileId)
 
-    /**
-     * Сколько записей в рабочем индексе архива на устройстве (0 — индекса нет или он пуст).
-     * Нужно ведущему: если архив ведомого пуст, кэш списка файлов не годится — качать всё заново.
-     */
+    /** Сколько записей в рабочем индексе архива на устройстве (0 — индекса нет или он пуст). Нужно
+     * ведущему: если архив ведомого пуст, кэш списка файлов не годится — качать всё заново. */
     fun localIndexEntries(context: Context, profileId: String): Int =
         EncryptLocalIndex.localIndexEntries(context, profileId)
 
-    /**
-     * Файлы из архива на устройстве в виде кэша списка файлов ведущего ([LeaderCache]):
-     * имя папки-источника отрезается — оно и есть назначение ведущего.
-     */
+    /** Файлы из архива на устройстве в виде кэша списка файлов ведущего ([LeaderCache]): имя
+     * папки-источника отрезается — оно и есть назначение ведущего. */
     fun archivedEntries(context: Context, profileId: String): Map<String, LeaderCache.Item> =
         EncryptLocalIndex.archivedEntries(context, profileId)
 }

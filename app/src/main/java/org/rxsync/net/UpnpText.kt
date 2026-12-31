@@ -3,20 +3,14 @@ package org.rxsync.net
 import java.net.URI
 import java.util.regex.Pattern
 
-/**
- * Правила чтения описания UPnP-устройства: адрес, запрос, тело и имя устройства.
- * Без Android — проверяются юнит-тестом. Соединение открывает [NetDiscovery] обычным
- * TCP-сокетом: HttpURLConnection на части прошивок Android 12 падает с AssertionError.
- */
+/** Правила чтения описания UPnP-устройства: адрес, запрос, тело и имя устройства. */
 object UpnpText {
 
     private val FRIENDLY =
         Pattern.compile("<friendlyName>\\s*(.*?)\\s*</friendlyName>", Pattern.DOTALL)
 
-    /**
-     * Адрес описания UPnP, который можно запрашивать: только http и только
-     * приватный адрес IPv4 (10.x, 172.16–31.x, 192.168.x). Иначе null.
-     */
+    /** Адрес описания UPnP, который можно запрашивать: только http и только приватный адрес IPv4
+     * (10.x, 172.16–31.x, 192.168.x). Иначе null. */
     fun safeLocation(location: String): String? {
         return try {
             val uri = URI(location.trim())
@@ -40,7 +34,6 @@ object UpnpText {
         }
     }
 
-    /** Порт HTTP для адреса описания: указанный в адресе или 80. */
     fun port(uri: URI): Int = if (uri.port > 0) uri.port else 80
 
     /** Запрос описания по проверенному http-адресу: обычный GET без TLS, соединение закрывается после ответа. */

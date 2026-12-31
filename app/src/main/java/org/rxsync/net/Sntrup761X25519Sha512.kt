@@ -22,11 +22,8 @@ import org.bouncycastle.pqc.crypto.ntruprime.SNTRUPrimeParameters
 import org.bouncycastle.pqc.crypto.ntruprime.SNTRUPrimePrivateKeyParameters
 import org.bouncycastle.pqc.crypto.ntruprime.SNTRUPrimePublicKeyParameters
 
-/**
- * Гибридный обмен ключами `sntrup761x25519-sha512` по описанию OpenSSH (PROTOCOL,
- * раздел 10), собранный из классов sshj и Bouncy Castle: в sshj 0.50.0 его нет.
- * Общий секрет K = SHA-512(секрет sntrup761 ‖ секрет X25519).
- */
+/** Гибридный обмен ключами `sntrup761x25519-sha512` по описанию OpenSSH (PROTOCOL, раздел 10),
+ * собранный из классов sshj и Bouncy Castle: в sshj 0.50.0 его нет. */
 class Sntrup761X25519Sha512 : KeyExchangeBase(SHA512()) {
 
     private val random = SecureRandom()
@@ -100,10 +97,6 @@ class Sntrup761X25519Sha512 : KeyExchangeBase(SHA512()) {
         return true
     }
 
-    /**
-     * Подпись сервера под обменным хешем и, для сертификата ключа, проверка сертификата.
-     * В проверку сертификата идёт сырой блоб ключа хоста [kS] (как в sshj), а не обменный хеш.
-     */
     private fun verifyHost(key: PublicKey, exchangeHash: ByteArray, kS: ByteArray, signature: ByteArray) {
         val verifier = trans.hostKeyAlgorithm.newSignature()
         verifier.initVerify((key as? Certificate<*>)?.key ?: key)
@@ -135,13 +128,10 @@ class Sntrup761X25519Sha512 : KeyExchangeBase(SHA512()) {
 
     companion object {
 
-        /** Имя обмена в SSH (IANA; OpenSSH 9.9 и новее). */
         const val IANA_NAME = "sntrup761x25519-sha512"
 
-        /** Прежнее имя того же обмена (OpenSSH 8.5 и новее). */
         const val OPENSSH_NAME = "sntrup761x25519-sha512@openssh.com"
 
-        /** Размеры sntrup761 в OpenSSH; при других размерах обмен несовместим. */
         private const val PUBLIC_KEY_LEN = 1158
         private const val CIPHERTEXT_LEN = 1039
         private const val X25519_LEN = 32

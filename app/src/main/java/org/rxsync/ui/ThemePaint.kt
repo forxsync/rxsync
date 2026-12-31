@@ -5,19 +5,10 @@ import kotlin.math.roundToInt
 import org.rxsync.app.R
 import org.rxsync.data.ThemeData
 
-/**
- * Отрисовка по теме: тени текста и видов, второй слой-контур, подмена статических
- * цветов из разметки, перекраска видов. Действующая тема и палитра — в [AppTheme].
- */
+/** Отрисовка по теме: тени текста и видов, второй слой-контур, подмена статических цветов из
+ * разметки, перекраска видов. Действующая тема и палитра — в [AppTheme]. */
 object ThemePaint {
 
-    // ---------- тень текста ----------
-
-    /**
-     * Цвет тени для цвета текста. Без тон-поправки (tone = 0) тень подбирается сама:
-     * у чёрного текста — средне-серая, у белого — светло-серая, у цветного — темнее
-     * своего оттенка. Ползунок «Тон тени текста» сдвигает её к белому (−100) или чёрному (+100).
-     */
     fun textShadowColorFor(textColor: Int, alphaPct: Int, tone: Int, onDark: Boolean = false): Int {
         val hsv = FloatArray(3)
         Color.colorToHSV(textColor or 0xFF000000.toInt(), hsv)
@@ -75,8 +66,6 @@ object ThemePaint {
         }
     }
 
-    // ---------- тени карточки, кнопок, меток и папок ----------
-
     /** Цвет тени по силе из темы: в темной теме — светлая (свечение), в светлой — чёрная. */
     fun shadowColorFor(pct: Int, dark: Boolean): Int {
         val p = pct.coerceIn(0, 100)
@@ -84,10 +73,8 @@ object ThemePaint {
         else Color.argb((170f * p / 100f).roundToInt(), 0, 0, 0)
     }
 
-    /**
-     * Тень по высоте (dp) через elevation + собственный контур (roundRect или овал).
-     * Контур рисуем сами: у фона-фигуры он бывает без скругления, и тень пропадает.
-     */
+    /** Тень по высоте (dp) через elevation + собственный контур (roundRect или овал). Контур рисуем
+     * сами: у фона-фигуры он бывает без скругления, и тень пропадает. */
     fun applyShadow(
         v: android.view.View,
         density: Float,
@@ -115,10 +102,8 @@ object ThemePaint {
         if (elevationDp > 0 && s.shadowAlpha > 0) unclip(v)
     }
 
-    /**
-     * Снимает обрезание тени у родителей вверх по дереву. Списки и прокрутку
-     * не трогаем: иначе их содержимое при листании вылезает за свои границы.
-     */
+    /** Снимает обрезание тени у родителей вверх по дереву. Списки и прокрутку не трогаем: иначе их
+     * содержимое при листании вылезает за свои границы. */
     fun unclip(v: android.view.View) {
         // Снимаем обрезание только у контейнеров, помеченных в разметке тегом
         // «themeunclip» (карточка профиля, верхняя строка).
@@ -150,12 +135,8 @@ object ThemePaint {
         applyShadow(v, density, s.itemShadowElevation, r, shape?.oval == true)
     }
 
-    // ---------- второй слой под элементами (сдвинутый контур) — в ThemeContour ----------
-
     /** Второй слой под фоном-фигурой: сдвинутый и расширенный контур (см. [ThemeContour]). */
     fun applyContour(v: android.view.View, density: Float) = ThemeContour.applyContour(v, density)
-
-    // ---------- подмена статических цветов и перекраска — в ThemeRepaint ----------
 
     /** Цвет из разметки, замененный цветом палитры по совпадению с исходным (см. [ThemeRepaint]). */
     fun mapStaticColor(c: Int): Int? = ThemeRepaint.mapStaticColor(c)
@@ -164,7 +145,6 @@ object ThemePaint {
     fun applyShadows(v: android.view.View, density: Float, allowed: Boolean) =
         ThemeRepaint.applyShadows(v, density, allowed)
 
-    /** Фильтр «чёрно-белое»: полностью убирает цвет у значка. */
     fun monoFilter(): android.graphics.ColorFilter {
         val m = android.graphics.ColorMatrix()
         m.setSaturation(0f)
@@ -193,7 +173,6 @@ object ThemePaint {
     /** Фон всплывающего окна (AlertDialog) по теме — как фон карточек. */
     fun dialogBackground(density: Float): android.graphics.drawable.Drawable = cardShape(density)
 
-    /** Фон выпадающего списка по теме — как фон карточек. */
     fun popupBackground(density: Float): android.graphics.drawable.Drawable = cardShape(density)
 
     private fun cardShape(density: Float): android.graphics.drawable.Drawable {

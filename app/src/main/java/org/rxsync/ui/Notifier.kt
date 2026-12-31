@@ -21,15 +21,11 @@ import org.rxsync.sync.SyncOutcome
 /** Уведомления о синхронизации: ход работы и итог (успех, ошибка, остановка). */
 object Notifier {
 
-    /** Тихий канал: ход синхронизации и итог при включённом «Без звука». */
     private const val CHANNEL_ID = "rxsync_sync"
-    /** Звучный канал: итог при выключенном «Без звука». */
     private const val CHANNEL_SOUND_ID = "rxsync_sync_sound"
 
-    /** Начало номеров уведомлений итога: своя область, не пересекается с номерами хода (чётные). */
     private const val RESULT_ID_BASE = 100000
 
-    /** Каналы создаются при первом показе; важность канала после создания не меняется. */
     private fun ensureChannels(ctx: Context) {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (nm.getNotificationChannel(CHANNEL_ID) == null) {
@@ -47,7 +43,6 @@ object Notifier {
 
     private const val FG_REQUEST = 7102
 
-    /** id показанных сейчас уведомлений о ходе работы — чтобы погасить их при отключении уведомлений. */
     private val activeOngoing = java.util.Collections.synchronizedSet(HashSet<Int>())
 
     /** Гасит все идущие уведомления (уведомления выключили в настройках). */
@@ -61,11 +56,6 @@ object Notifier {
 
     private val idLock = Any()
 
-    /**
-     * Постоянный числовой id профиля для уведомлений. Берётся из счётчика и хранится
-     * в настройках: у разных профилей id не совпадают (хэш строки мог совпасть),
-     * а после перезапуска приложения уведомление профиля остаётся тем же.
-     */
     private fun allocId(ctx: Context, profileId: String): Int {
         val prefs = ctx.applicationContext.getSharedPreferences("rxsync_notif", Context.MODE_PRIVATE)
         synchronized(idLock) {
@@ -83,15 +73,8 @@ object Notifier {
         }
     }
 
-    /** Ход работы: чётный номер уведомления, переход — свой requestCode. */
     private fun ongoingId(ctx: Context, profile: Profile): Int = allocId(ctx, profile.id) * 2
 
-    /**
-     * Номер уведомления итога. Каждый итог получает новый номер: Android считает повтор
-     * с тем же номером обновлением уже висящей в шторке записи и, если текст не изменился,
-     * не подаёт ни звука, ни всплывающего окна («Нет изменений» раз за разом — тишина).
-     * Прежний итог этого профиля перед новым убирается: в шторке по-прежнему один итог.
-     */
     private fun newResultId(ctx: Context, profile: Profile): Int {
         val prefs = ctx.applicationContext.getSharedPreferences("rxsync_notif", Context.MODE_PRIVATE)
         synchronized(idLock) {
@@ -123,10 +106,8 @@ object Notifier {
         )
     }
 
-    /**
-     * Уведомление фоновой службы синхронизации по расписанию: висит, пока идёт работа.
-     * Android требует его для любой фоновой службы, даже если уведомления Rxsync выключены.
-     */
+    /** Уведомление фоновой службы синхронизации по расписанию: висит, пока идёт работа. Android
+     * требует его для любой фоновой службы, даже если уведомления Rxsync выключены. */
     fun foreground(ctx: Context, text: String): Notification {
         ensureChannels(ctx)
         val intent = Intent(ctx, MainActivity::class.java)
@@ -146,15 +127,10 @@ object Notifier {
             .build()
     }
 
-    /** Заголовок уведомления пары: «ведущий → ведомый». */
     fun pairTitle(ctx: Context, leader: Profile, follower: Profile): String =
         leader.name.ifBlank { "Rxsync" } + " → " + follower.name.ifBlank { ctx.getString(R.string.ssh_no_name) }
 
-    /**
-     * Идущая синхронизация: тихий канал, обновляется по ходу, не издаёт звук и не мигает.
-     * [profile] задаёт уведомление (его id и журнал по тапу), [title] — видимый заголовок:
-     * у пары это заголовок с обоими именами, а уведомление одно на всю пару.
-     */
+    /** Идущая синхронизация: тихий канал, обновляется по ходу, не издаёт звук и не мигает. */
     fun progress(ctx: Context, profile: Profile, text: String, title: String = profile.name) {
         // Android 13+: без разрешения POST_NOTIFICATIONS уведомление не покажется.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -189,10 +165,8 @@ object Notifier {
         showResult(ctx, profile, title, outcomeText(ctx, outcome))
     }
 
-    /**
-     * Итог пары одним уведомлением: заголовок «ведущий → ведомый», текст — общий итог.
-     * Уведомление занимает место хода ведущего, поэтому у пары в шторке всегда одна строка.
-     */
+    /** Итог пары одним уведомлением: заголовок «ведущий → ведомый», текст — общий итог. Уведомление
+     * занимает место хода ведущего, поэтому у пары в шторке всегда одна строка. */
     fun pairResult(
         ctx: Context,
         leader: Profile,
@@ -242,10 +216,6 @@ object Notifier {
         else -> ctx.getString(R.string.notif_error, outcome.message)
     }
 
-    /**
-     * Общий итог пары: если обе половины прошли без ошибок, показываются оба сообщения
-     * (одинаковые — одно); иначе — итог ведомого, на котором работа и остановилась.
-     */
     private fun pairText(ctx: Context, leader: SyncOutcome, follower: SyncOutcome): String {
         val bothOk = leader.ok && !leader.stopped && follower.ok && !follower.stopped
         if (!bothOk) return outcomeText(ctx, follower)

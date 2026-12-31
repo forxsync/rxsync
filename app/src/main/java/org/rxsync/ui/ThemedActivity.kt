@@ -15,27 +15,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 
-/**
- * Общий предок экранов Rxsync: подставляет цвета темы (через [ThemeResources])
- * и перерисовывает экран, когда параметры темы поменялись в настройках.
- */
+/** Общий предок экранов Rxsync: подставляет цвета темы (через [ThemeResources]) и перерисовывает
+ * экран, когда параметры темы поменялись в настройках. */
 open class ThemedActivity : AppCompatActivity() {
 
     private var shownSig: String? = null
     private var edgeReady = false
 
-    /**
-     * Корутинная область экрана: фоновые операции запускаются в ней и переходят
-     * в главный поток через [withContext] или простой вызов после возврата.
-     * Отменяется в [onDestroy], поэтому результат не придёт в закрытый экран.
-     */
     val uiScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    /** Фон окна из темы (цвет, полосы, шум). */
     protected var labBackground: ThemeBackgroundDrawable? = null
         private set
 
-    /** Язык приложения: контекст с нужной локалью (для системных надписей вроде «Отмена» и «ОК»). */
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(Lang.wrap(newBase))
     }
@@ -51,7 +42,6 @@ open class ThemedActivity : AppCompatActivity() {
         shownSig = AppTheme.sig()
     }
 
-    /** Ставит окну фон из текущей темы и красит системные поля. */
     internal fun applyBackground() {
         try {
             val bg = ThemeBackgroundDrawable.create(this, AppTheme.theme(), AppTheme.palette())
@@ -64,11 +54,6 @@ open class ThemedActivity : AppCompatActivity() {
         applySystemBars()
     }
 
-    /**
-     * Содержимое экрана под системными полосами: окно рисуется от края до края, содержимое
-     * получает отступы по высоте полос и выреза экрана. Клавиатурный отступ — только на
-     * экранах с вводом ([imeInsetEnabled]).
-     */
     private fun setupEdgeToEdge() {
         try {
             WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -96,10 +81,6 @@ open class ThemedActivity : AppCompatActivity() {
     /** Добавлять ли к отступу снизу высоту экранной клавиатуры (экраны с вводом). */
     protected open fun imeInsetEnabled(): Boolean = false
 
-    /**
-     * Системные полосы прозрачные (под ними — фон темы), значки контрастные ему:
-     * тёмные на светлом фоне и светлые на тёмном, иначе системные надписи не читаются.
-     */
     private fun applySystemBars() {
         try {
             val pal = AppTheme.palette()
@@ -119,10 +100,6 @@ open class ThemedActivity : AppCompatActivity() {
         }
     }
 
-    /**
-     * Система может сбросить значки системных полей (возврат из полноэкранного окна,
-     * смена фокуса) — при получении фокуса ставим цвет и значки заново.
-     */
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) applySystemBars()

@@ -17,11 +17,7 @@ import org.rxsync.sync.RestoreRunner
 import org.rxsync.sync.RsyncRunner
 import org.rxsync.sync.ScheduleAlarm
 
-/**
- * Меню «⋮» редактора профиля и действия из него: восстановление архива, включение
- * и выключение профиля, сброс настроек неактивных экранов, удаление, а также создание
- * связанного профиля и предупреждение о удалении незашифрованных данных.
- */
+/** Меню «⋮» редактора профиля: восстановление архива, включение, сброс, удаление. */
 class ProfileMenuUi(
     private val activity: ThemedActivity,
     private val profile: () -> Profile,
@@ -30,12 +26,10 @@ class ProfileMenuUi(
     private val captureSlot: () -> ProfileSlot
 ) {
 
-    /** Окно «⋮» редактора. */
     fun showMenu() {
         ListDialog.show(activity, CONFIRM_MENU, items = menuItems())
     }
 
-    /** Пункты меню «⋮» редактора: восстановление, активность, сброс, удаление. */
     private fun menuItems(): List<String> {
         val items = ArrayList<String>()
         // Архив мог остаться и при выключенном шифровании — пункт зависит только от путей профиля.
@@ -46,7 +40,6 @@ class ProfileMenuUi(
         return items
     }
 
-    /** Выбран пункт меню «⋮». */
     fun onMenu(which: Int) {
         val item = menuItems().getOrNull(which) ?: return
         when (item) {
@@ -57,14 +50,12 @@ class ProfileMenuUi(
         }
     }
 
-    /** Восстановление шифрованного архива профиля из меню редактора. */
     private fun openRestore() {
         activity.startActivity(
             Intent(activity, RestoreActivity::class.java).putExtra(RestoreActivity.EXTRA_PROFILE_ID, profile().id)
         )
     }
 
-    /** Удаление из редактора: у ведущего спрашиваем, отвязать связанный или удалить оба. */
     private fun confirmDeleteProfile() {
         val p = profile()
         val follower = Links.followerOf(p.id)
@@ -91,7 +82,6 @@ class ProfileMenuUi(
         )
     }
 
-    /** Удаление профиля и, при согласии, его связанного ведомого. */
     fun doDeleteProfile(follower: Profile?, deleteFollower: Boolean) {
         val p = profile()
         if (follower != null) {
@@ -114,7 +104,6 @@ class ProfileMenuUi(
         activity.finish()
     }
 
-    /** Понятное название слота для пояснений в диалогах. */
     private fun slotLabel(key: String): String {
         if (key == Profile.SLOT_LOCAL) return activity.getString(R.string.edit_dir_local)
         val dir = when (key.substringBefore('/')) {
@@ -128,7 +117,6 @@ class ProfileMenuUi(
         return "$dir · $net"
     }
 
-    /** Сброс настроек неактивных экранов: сначала список, потом подтверждение. */
     private fun confirmResetInactive() {
         val p = profile()
         val others = ProfileSlots.inactiveKeys(
@@ -200,10 +188,8 @@ class ProfileMenuUi(
         activity.finish()
     }
 
-    /**
-     * Включение галки «Удалять незашифрованные транзитные данные на устройстве»:
-     * сначала предупреждение, без согласия галка снимается.
-     */
+    /** Включение галки «Удалять незашифрованные транзитные данные на устройстве»: сначала
+     * предупреждение, без согласия галка снимается. */
     fun confirmDeletePlain() {
         ConfirmDialog.show(
             activity,

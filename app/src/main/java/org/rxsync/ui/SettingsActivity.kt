@@ -46,13 +46,11 @@ class SettingsActivity : ThemedActivity(), BrowserHost {
     /** Окно «Выберите данные для расшифровки» и действия из него. */
     internal lateinit var decrypt: DecryptSection
 
-    /** Идёт загрузка значений в элементы — слушатели не сохраняют настройки. */
     internal var loading = false
 
     /** Состояние экрана, переживающее пересоздание (смена языка, темы). */
     internal lateinit var state: SettingsState
 
-    /** Экран с полями ввода: при открытой клавиатуре содержимое поднимается над ней. */
     override fun imeInsetEnabled(): Boolean = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -154,10 +152,8 @@ class SettingsActivity : ThemedActivity(), BrowserHost {
         updateExactUi()
     }
 
-    /** Ожидает ли выбор папки для поиска архива доступа к общей памяти. */
     internal var pendingRestoreFolder = false
 
-    /** Можно ли было ставить точные будильники при прошлом показе экрана. */
     internal var exactWasAllowed = true
 
     override fun onStop() {
@@ -208,7 +204,6 @@ class SettingsActivity : ThemedActivity(), BrowserHost {
 
     override fun onBrowserFingerprint(id: String, fingerprint: String) {}
 
-    /** Восстановление архива профиля (автопоиск по его назначению). */
     internal fun openRestoreProfile(profileId: String) {
         startActivity(
             Intent(this, RestoreActivity::class.java)

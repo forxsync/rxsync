@@ -12,7 +12,6 @@ object FtpLs {
         var tlsCipher: String? = null
     }
 
-    /** Отказ входа: коды 530 (неверный логин или пароль), 503, 430. */
     private fun isLoginRefusal(code: Int): Boolean = code == 530 || code == 503 || code == 430
 
     /** Текст ошибки для пользователя: отказ входа — понятной фразой с ответом сервера. */
@@ -79,12 +78,6 @@ object FtpLs {
         }
     }
 
-    /**
-     * Листинг каталога [path].
-     * @param secure true — FTPS (AUTH TLS); false — обычный FTP.
-     * @param knownFingerprint сохранённый отпечаток сертификата ("" — спросить при первом подключении).
-     * @param prompt подтверждение сертификата нового FTPS-сервера (показывается пользователю).
-     */
     fun list(
         host: String?,
         port: Int,
@@ -122,16 +115,11 @@ object FtpLs {
         }
     }
 
-    /** Путь на сервере в каноническом виде: всегда с ведущим «/». */
     private fun normalizePath(path: String?): String =
         if (path.isNullOrEmpty()) "/" else (if (path.startsWith("/")) path else "/$path")
 
-    /**
-     * Соединение с FTP/FTPS-сервером, пока открыто окно обзора: переход по папкам
-     * не открывает новое соединение и не повторяет TLS-рукопожатие (на медленном
-     * сервере это секунды). Если сервер закрыл соединение, подключение одноразово
-     * повторяется; пароль не хранится, а каждый раз читается из [password].
-     */
+    /** Соединение с FTP/FTPS-сервером, пока открыто окно обзора: переход по папкам не открывает
+     * новое соединение и не повторяет TLS-рукопожатие (на медленном сервере это секунды). */
     class Session(
         host: String?,
         port: Int,
@@ -140,10 +128,8 @@ object FtpLs {
         knownFingerprint: String?,
         private val prompt: FtpClient.FingerprintPrompt?,
         private val password: () -> CharArray,
-        /** Режим совместимости FTPS: только устаревшие TLS 1.1/1.0. */
         private val legacyOnly: Boolean = false
     ) {
-        /** Отпечаток сертификата, которому доверяем (обновляется после первого подключения). */
         var fingerprint: String? = knownFingerprint
         var tlsProtocol: String? = null
             private set
@@ -151,7 +137,6 @@ object FtpLs {
         private val portValue = if (port > 0) port else 21
         private var client: FtpClient? = null
 
-        /** Открывает соединение и входит на сервер, если его ещё нет. */
         private fun open() {
             if (client != null) return
             val pass = password()
@@ -170,7 +155,6 @@ object FtpLs {
             tlsProtocol = c.tlsProtocol ?: tlsProtocol
         }
 
-        /** Закрывает текущее соединение (сервер мог его закрыть, пока окно было открыто). */
         private fun reset() {
             try {
                 client?.close()
@@ -179,7 +163,6 @@ object FtpLs {
             client = null
         }
 
-        /** Обрыв соединения, а не ответ сервера с отказом (530, 550 и прочие). */
         private fun lost(e: Exception): Boolean =
             e is java.io.IOException && (e !is FtpClient.FtpException || e.code == 421 || e.code == 425)
 

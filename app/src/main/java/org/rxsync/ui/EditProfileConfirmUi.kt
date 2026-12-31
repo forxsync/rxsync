@@ -5,8 +5,6 @@ import org.rxsync.app.R
 import org.rxsync.data.Links
 import org.rxsync.data.SshKnownHosts
 
-/** Ответы окон сообщений и подтверждений редактора профиля. */
-
     internal fun EditProfileActivity.onConfirm(id: String, action: String, extra: String?) {
         val positive = action == ConfirmDialog.ACTION_POSITIVE
         // Выбор дня недели и времени в строке расписания профиля.
@@ -109,7 +107,6 @@ import org.rxsync.data.SshKnownHosts
         }
     }
 
-    /** Адрес и порт из строки ответа окна: «адрес|порт». */
     internal fun EditProfileActivity.splitHostPort(extra: String?): Pair<String, Int>? {
         val text = extra ?: return null
         val i = text.lastIndexOf('|')
@@ -120,4 +117,3 @@ import org.rxsync.data.SshKnownHosts
 
     /** Число для поля ввода: только цифры, без разделителей группы и местных цифр. */
     internal fun EditProfileActivity.num(v: Int): String = String.format(java.util.Locale.ROOT, "%d", v)
-

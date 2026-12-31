@@ -9,11 +9,8 @@ import java.io.Writer
 import org.rxsync.app.R
 import org.rxsync.data.Diag
 
-/**
- * Журнал запуска rsync: строки пишутся на диск по ходу работы (чтобы его можно было
- * смотреть во время синхронизации), в конце дописывается итог. Ошибки записи не
- * прерывают запуск — только отмечаются в диагностике.
- */
+/** Журнал запуска rsync: строки пишутся на диск по ходу работы (чтобы его можно было смотреть во
+ * время синхронизации), в конце дописывается итог. */
 internal class RsyncJournal(private val context: Context, logFile: File) {
 
     private var writer: Writer? = null

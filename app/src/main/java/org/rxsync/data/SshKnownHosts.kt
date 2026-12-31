@@ -5,11 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/**
- * Доверенные ключи SSH-серверов (host key): общий список для всего приложения.
- * Хранится в приватной папке приложения (known_hosts.json); ключ записи — host:port.
- * Приватных данных здесь нет: только тип ключа и отпечаток SHA-256.
- */
+/** Доверенные ключи SSH-серверов (host key): общий список для всего приложения. */
 object SshKnownHosts {
     private const val FILE_NAME = "known_hosts.json"
     private val lock = Any()
@@ -115,7 +111,6 @@ object SshKnownHosts {
         ArrayList(entries)
     }
 
-    /** Импорт: полная замена списка (перенос на другое устройство). */
     fun replaceAll(context: Context, list: List<Entry>) {
         synchronized(lock) {
             ensureFile(context)

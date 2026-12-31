@@ -3,10 +3,8 @@ package org.rxsync.ui
 import android.content.Context
 import android.view.View
 
-/**
- * Всплывающие окна, которые после показа получают тень текста из темы приложения
- * (как и текст на экранах). Замена обычному AlertDialog.Builder.
- */
+/** Всплывающие окна, которые после показа получают тень текста из темы приложения (как и текст на
+ * экранах). Замена обычному AlertDialog.Builder. */
 class ThemedDialog {
     class Builder(ctx: Context) : android.app.AlertDialog.Builder(ctx) {
         override fun show(): android.app.AlertDialog {
@@ -38,7 +36,6 @@ class ThemedDialog {
             }
         }
 
-        /** Списки внутри вида: каждая новая строка получает цвета и тень текста темы. */
         private fun fixLists(v: View, density: Float) {
             if (v is android.widget.ListView) {
                 v.setOnHierarchyChangeListener(object : android.view.ViewGroup.OnHierarchyChangeListener {
@@ -56,7 +53,6 @@ class ThemedDialog {
             }
         }
 
-        /** То же для любого экрана/окна. */
         fun applyTo(view: View?, allowed: Boolean = true) {
             if (view == null) return
             try {

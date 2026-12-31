@@ -14,7 +14,6 @@ object Fmt {
         else -> ctx.getString(R.string.size_bytes, n)
     }
 
-    /** Дата и время коротко: «20.12.2026 23:16». */
     fun dateTime(ms: Long): String {
         val c = java.util.Calendar.getInstance()
         c.timeInMillis = ms
@@ -39,11 +38,9 @@ object Fmt {
         return days.getOrElse(i) { "" }
     }
 
-    /** Окончание слова по числу: 1 файл, 2 файла, 5 файлов. */
     fun files(ctx: Context, n: Int): String =
         ctx.resources.getQuantityString(R.plurals.fmt_files, n, n)
 
-    /** «Передан 1 файл» / «Передано 2 файла» / «Передано 5 файлов». */
     fun transferred(ctx: Context, files: Int): String =
         ctx.resources.getQuantityString(R.plurals.fmt_transferred, files, files)
 
@@ -51,7 +48,6 @@ object Fmt {
     fun encrypted(ctx: Context, files: Int): String =
         ctx.resources.getQuantityString(R.plurals.fmt_encrypted, files, files)
 
-    /** «Удалён 1 файл» / «Удалено 5 файлов». */
     fun deleted(ctx: Context, files: Int): String =
         ctx.resources.getQuantityString(R.plurals.fmt_deleted_files, files, files)
 

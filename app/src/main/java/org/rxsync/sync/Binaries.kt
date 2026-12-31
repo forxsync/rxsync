@@ -3,17 +3,13 @@ package org.rxsync.sync
 import android.content.Context
 import java.io.File
 
-/**
- * Исполняемые файлы rsync и rxssh лежат в APK как библиотеки lib/<abi>/librsync.so и
- * librxssh.so: с Android 10 запускать файлы из своей папки данных (filesDir) нельзя.
- * При установке система извлекает их в nativeLibraryDir, откуда запуск разрешён.
- */
+/** Исполняемые файлы rsync и rxssh лежат в APK как библиотеки lib/<abi>/librsync.so и librxssh.so:
+ * с Android 10 запускать файлы из своей папки данных (filesDir) нельзя. */
 object Binaries {
 
     private const val RSYNC = "rsync"
     private const val RXSSH = "rxssh"
 
-    /** Старые копии из filesDir уже убраны в этом запуске приложения. */
     @Volatile
     private var cleaned = false
 
@@ -39,10 +35,6 @@ object Binaries {
         return if (f.isFile && f.canExecute()) f else null
     }
 
-    /**
-     * Прежние версии извлекали rsync и rxssh в filesDir (rsync_<версия>, rxssh_<версия>,
-     * rsync, rxssh). Теперь они не нужны: убираем, чтобы не занимать место.
-     */
     private fun cleanupOldExtracted(context: Context) {
         val dir = context.filesDir
         for (f in dir.listFiles() ?: emptyArray()) {
