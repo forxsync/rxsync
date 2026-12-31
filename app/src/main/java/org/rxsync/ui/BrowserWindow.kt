@@ -34,7 +34,9 @@ class BrowserWindow(
     val otherPath: String?,
     val otherMissingMessage: String,
     val serverRoot: String,
-    val startPath: String
+    val startPath: String,
+    /** Открытие папки `*-Encrypted` показывает окно просмотра архива (а не список папки). */
+    val archiveView: Boolean = false
 ) {
     var pathText: String = ""
 

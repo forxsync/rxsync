@@ -62,7 +62,8 @@ internal object MainFolderUi {
             switchLabel = switchLabel,
             otherPath = otherPath,
             otherMissingMessage = missing,
-            serverRoot = org.rxsync.data.SshPaths.normalize(profile.sshRoot)
+            serverRoot = org.rxsync.data.SshPaths.normalize(profile.sshRoot),
+            archiveView = true
         )
     }
 

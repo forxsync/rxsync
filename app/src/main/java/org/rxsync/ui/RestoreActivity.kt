@@ -101,6 +101,10 @@ class RestoreActivity : ThemedActivity(), BrowserHost {
         refreshSourceDefault()
 
         binding.restoreOpen.setOnClickListener { openWithPassword() }
+        binding.restoreBrowse.setOnClickListener {
+            val f = state.selected ?: return@setOnClickListener
+            ArchiveViewActivity.open(this, if (noProfile) null else profile.id, f.local, f.archiveDir)
+        }
         binding.restoreDestPick.setOnClickListener { pickDest() }
         binding.restoreSourcePick.setOnClickListener { pickSource() }
         binding.restoreStart.setOnClickListener { run.startRestore() }

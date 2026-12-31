@@ -74,12 +74,22 @@ internal fun BrowserFragment.fillDialog(act: androidx.fragment.app.FragmentActiv
                 }
                 BrowserDialog.KIND_NEW_DIR -> BrowserFolderOps.createFolder(this)
                 BrowserDialog.KIND_DIR -> {
-                    if (cur.local) BrowserLoader.load(this, File(cur.currentDir, row.name).absolutePath)
-                    else if (cur.profile.access == Access.RSYNC) {
-                        BrowserLoader.load(this, RsyncList.join(cur.pathText, row.name))
-                    } else if (cur.profile.access == Access.SMB) {
-                        BrowserLoader.load(this, SmbPaths.join(cur.pathText, row.name))
-                    } else BrowserLoader.load(this, FtpLs.join(cur.pathText, row.name))
+                    val path = when {
+                        cur.local -> File(cur.currentDir, row.name).absolutePath
+                        cur.profile.access == Access.RSYNC -> RsyncList.join(cur.pathText, row.name)
+                        cur.profile.access == Access.SMB -> SmbPaths.join(cur.pathText, row.name)
+                        else -> FtpLs.join(cur.pathText, row.name)
+                    }
+                    // Папка зашифрованного архива в обзоре с главного экрана открывается окном просмотра.
+                    if (cur.archiveView && row.name.endsWith(org.rxsync.sync.RestoreRunner.ARCHIVE_SUFFIX)) {
+                        dismiss()
+                        ArchiveViewActivity.open(
+                            act, cur.profile.id, cur.local,
+                            BrowserLoader.toServer(cur.profile, cur.local, path)
+                        )
+                    } else {
+                        BrowserLoader.load(this, path)
+                    }
                 }
                 BrowserDialog.KIND_FILE -> {
                     val size = if (row.size >= 0) " · " + BrowserFragment.formatSize(act, row.size) else ""
