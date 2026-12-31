@@ -48,13 +48,10 @@ class ScheduleReceiver : BroadcastReceiver() {
             AppSettings.setScheduleRetryCount(context, 0)
             return
         }
-        // Время срабатывания отмечаем только после того, как служба действительно
-        // запущена: иначе при сбое старта запуск потерялся бы до следующего раза.
-        when (SyncService.start(context, due.map { it.id })) {
-            SyncStart.Result.STARTED -> {
-                AppSettings.setScheduleLastFire(context, now)
-                AppSettings.setScheduleRetryCount(context, 0)
-            }
+        // Время срабатывания отмечает сама служба, когда передний план действительно
+        // включился: иначе при отказе службы запуск потерялся бы до следующего раза.
+        when (SyncService.start(context, due.map { it.id }, now)) {
+            SyncStart.Result.STARTED -> {}
             SyncStart.Result.BLOCKED -> onBlocked(context, due, now)
             SyncStart.Result.FAILED, SyncStart.Result.EMPTY -> {}
         }

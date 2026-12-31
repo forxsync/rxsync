@@ -49,14 +49,19 @@ class SftpOps(
         return sftp!!
     }
 
-    /** Действие с каналом; ошибка — [OpsException] с текстом для пользователя. */
+    /**
+     * Действие с каналом; ошибка — [OpsException] с текстом для пользователя. После
+     * ошибки соединение закрывается: следующее действие откроет новое.
+     */
     private inline fun <T> act(path: String, block: (SFTPClient) -> T): T {
         val c = open()
         return try {
             block(c)
         } catch (e: Ssh.SshException) {
+            close()
             throw OpsException(Ssh.trimMsg(e.message ?: Str.get(R.string.sftp_err)))
         } catch (e: Exception) {
+            close()
             throw OpsException(Ssh.trimMsg(SftpLs.describeSftp(e, path)))
         }
     }

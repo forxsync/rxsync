@@ -33,7 +33,11 @@ internal object FtpTlsSupport {
     /** Краткая причина для сообщения: класс и текст последнего звена цепочки причин. */
     fun causeText(e: Throwable): String {
         var t: Throwable = e
-        while (t.cause != null && t.cause !== t) t = t.cause!!
+        var next = t.cause
+        while (next != null && next !== t) {
+            t = next
+            next = t.cause
+        }
         val cls = t.javaClass.simpleName.ifEmpty { t.javaClass.name.substringAfterLast('.') }
         val m = t.message?.trim()?.replace(Regex("\\s+"), " ")
         val s = if (m.isNullOrEmpty()) cls else "$cls: $m"
