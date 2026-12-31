@@ -47,6 +47,7 @@ internal object MainFolderUi {
                 MainRules.PickTitle.DEVICE -> R.string.main_pick_title
                 MainRules.PickTitle.RSYNC -> R.string.main_pick_rsync
                 MainRules.PickTitle.SFTP -> R.string.main_pick_sftp
+                MainRules.PickTitle.SMB -> R.string.main_pick_smb
                 MainRules.PickTitle.FTPS -> R.string.main_pick_ftps
                 MainRules.PickTitle.FTP -> R.string.main_pick_ftp
             }

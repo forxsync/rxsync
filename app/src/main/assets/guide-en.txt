@@ -90,7 +90,9 @@ and rsync options are shared.
 Profile name — the card caption, it does not affect syncing.
 
 Server address — IP or domain name. On a local network the magnifier often finds it:
-the search uses mDNS and SSDP (IPv4 only, the port is not filled in). The address is shared
+the search uses mDNS (FTP and SMB announcements), NetBIOS (Windows computer names) and
+SSDP (UPnP), IPv4 only. The port is not filled in when a device is chosen; with the access
+type "SMB" port 445 is set automatically. The address is shared
 by the folder browser and sync. An IPv6 address can be entered as is or in square brackets:
 Rxsync adds the brackets where rsync requires them.
 
@@ -129,8 +131,9 @@ Access type — how Rxsync browses the server:
   sign-in or a server without encryption) in orange "Connected via SMB 2.1 without
   encryption — the server does not support encryption or the sign-in is a guest one.". The
   SMB port is 445, the "Default port" button restores it. An empty login means guest
-  access; the domain is needed only in an Active Directory domain or in a workgroup with
-  domain checking. Old NAS devices with SMB1 only will not work. Syncing does not run over
+  access (such a session is not encrypted even when the server supports encryption); the
+  domain is needed only in an Active Directory domain or in a workgroup with domain
+  checking. Old NAS devices with SMB1 only will not work. Syncing does not run over
   SMB — it still uses the protocol from the settings below.
 
 Browsing is only for picking folders; sync uses the protocol from the settings below.

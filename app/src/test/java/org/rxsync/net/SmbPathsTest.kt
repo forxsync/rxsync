@@ -27,6 +27,14 @@ class SmbPathsTest {
     }
 
     @Test
+    fun sameShareIgnoresCase() {
+        assertTrue(SmbPaths.sameShare("/rw/a", "/rw/b/c"))
+        assertTrue(SmbPaths.sameShare("/RW/a", "/rw/a"))
+        assertTrue(!SmbPaths.sameShare("/rw/a", "/auth/a"))
+        assertTrue(SmbPaths.sameShare("/a", "/a/b"))
+    }
+
+    @Test
     fun hostNormalizesBracketsAndSpaces() {
         assertEquals("192.168.1.107", SmbPaths.normalizeHost(" 192.168.1.107 "))
         assertEquals("fe80::1", SmbPaths.normalizeHost("[fe80::1]"))

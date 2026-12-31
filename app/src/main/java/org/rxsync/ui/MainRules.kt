@@ -61,12 +61,13 @@ object MainRules {
     }
 
     /** Заголовок окна обзора папок: с устройства или по протоколу доступа. */
-    enum class PickTitle { DEVICE, RSYNC, SFTP, FTPS, FTP }
+    enum class PickTitle { DEVICE, RSYNC, SFTP, SMB, FTPS, FTP }
 
     fun pickTitle(local: Boolean, direction: String, access: String, ftpSecure: Boolean): PickTitle = when {
         local || direction == Direction.LOCAL -> PickTitle.DEVICE
         access == Access.RSYNC -> PickTitle.RSYNC
         access == Access.SFTP -> PickTitle.SFTP
+        access == Access.SMB -> PickTitle.SMB
         ftpSecure -> PickTitle.FTPS
         else -> PickTitle.FTP
     }
