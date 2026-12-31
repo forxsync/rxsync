@@ -128,6 +128,7 @@ class MainRulesTest {
         assertEquals(PickTitle.RSYNC, MainRules.pickTitle(false, Direction.TO_SERVER, Access.RSYNC, true))
         assertEquals(PickTitle.DEVICE, MainRules.pickTitle(true, Direction.TO_SERVER, Access.RSYNC, true))
         assertEquals(PickTitle.SFTP, MainRules.pickTitle(false, Direction.TO_SERVER, Access.SFTP, true))
+        assertEquals(PickTitle.SMB, MainRules.pickTitle(false, Direction.TO_SERVER, Access.SMB, true))
         assertEquals(PickTitle.FTPS, MainRules.pickTitle(false, Direction.TO_SERVER, Access.FTPS, true))
         assertEquals(PickTitle.FTP, MainRules.pickTitle(false, Direction.TO_SERVER, Access.FTP, false))
     }

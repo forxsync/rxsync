@@ -121,6 +121,7 @@ class ProfileAdapter(
                 when (p.access) {
                     Access.FTP -> "FTP"
                     Access.SFTP -> "SFTP"
+                    Access.SMB -> "SMB"
                     Access.RSYNC -> "Rsync"
                     else -> if (p.ftpSecure) "FTPS" else "FTP"
                 }

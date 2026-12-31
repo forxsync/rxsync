@@ -8,6 +8,7 @@ import com.hierynomus.mssmb2.SMB2CreateOptions
 import com.hierynomus.mssmb2.SMB2Dialect
 import com.hierynomus.mssmb2.SMB2ImpersonationLevel
 import com.hierynomus.mssmb2.SMB2ShareAccess
+import com.hierynomus.mssmb2.SMB3EncryptionCipher
 import com.hierynomus.mssmb2.SMBApiException
 import com.hierynomus.smbj.SMBClient
 import com.hierynomus.smbj.SmbConfig
@@ -62,26 +63,42 @@ class SmbFs(
     private fun open(): Session {
         session?.let { return it }
         if (hostValue.isEmpty()) throw SmbException(Str.get(R.string.srv_err_no_server))
+        // Гостевой сеанс шифровать нельзя: сервер с «желательным» шифрованием отвечает
+        // согласием, а ключа у гостя нет — обмен падает. Поэтому шифрование просим только при входе
+        // с логином; если сервер всё равно дал гостевой сеанс — переподключаемся без шифрования.
+        var t = dial(user.isNotEmpty())
+        if (user.isNotEmpty() && guestWithoutKey(t.third)) {
+            Io.close { t.first.close() }
+            t = dial(false)
+        }
+        client = t.first
+        conn = t.second
+        session = t.third
+        protocol = dialectName(t.second.negotiatedProtocol?.dialect)
+        val ctx = t.third.sessionContext
+        cipher = if (ctx?.encryptionKey != null) cipherName(t.second.connectionContext?.cipherId) else ""
+        return t.third
+    }
+
+    private fun dial(encrypt: Boolean): Triple<SMBClient, Connection, Session> {
         val cfg = SmbConfig.builder()
-            .withEncryptData(true)
+            .withEncryptData(encrypt)
             .withTimeout(20, TimeUnit.SECONDS)
-            .withSoTimeout(20, TimeUnit.SECONDS)
             .build()
         val c = SMBClient(cfg)
         try {
             val cn = c.connect(hostValue, portValue)
-            val s = auth(cn)
-            client = c
-            conn = cn
-            session = s
-            protocol = dialectName(cn.negotiatedProtocol?.dialect)
-            val ctx = s.sessionContext
-            cipher = if (ctx?.encryptionKey != null) cipherName(cn.connectionContext?.cipherId?.algorithmName) else ""
-            return s
+            return Triple(c, cn, auth(cn))
         } catch (e: Throwable) {
             Io.close { c.close() }
             throw e
         }
+    }
+
+    /** Сервер согласился шифровать сеанс, но ключа шифрования нет — это гостевой вход. */
+    private fun guestWithoutKey(s: Session): Boolean {
+        val ctx = s.sessionContext ?: return false
+        return ctx.isEncryptData && ctx.encryptionKey == null
     }
 
     private fun auth(cn: Connection): Session {
@@ -110,6 +127,7 @@ class SmbFs(
             Res(dirs, files, null)
         }
     } catch (e: Exception) {
+        close()
         Res(emptyList(), emptyList(), describe(e))
     }
 
@@ -148,6 +166,11 @@ class SmbFs(
 
     @Synchronized
     fun rename(from: String, to: String) = guard {
+        // Перемещение между разными общими папками — не переименование: пусть задание
+        // копирует объект и удалит источник.
+        if (!SmbPaths.sameShare(from, to)) {
+            throw SmbException(Str.get(R.string.ops_err_rename, innerName(SmbPaths.inner(from))))
+        }
         val (sh, inner) = locate(from)
         val dir = stat(from)?.dir == true
         val target = SmbPaths.inner(to)
@@ -291,6 +314,7 @@ class SmbFs(
     } catch (e: SmbException) {
         throw e
     } catch (e: Exception) {
+        close()
         throw SmbException(describe(e))
     }
 
@@ -330,8 +354,11 @@ class SmbFs(
             else -> ""
         }
 
-        fun cipherName(name: String?): String =
-            name?.trim().orEmpty().replace('_', '-')
+        fun cipherName(c: SMB3EncryptionCipher?): String = when (c) {
+            SMB3EncryptionCipher.AES_128_GCM -> "AES-128-GCM"
+            SMB3EncryptionCipher.AES_128_CCM -> "AES-128-CCM"
+            else -> ""
+        }
 
         /** Текст ошибки SMB для пользователя. */
         fun describe(e: Throwable): String {

@@ -31,6 +31,10 @@ internal object SmbPaths {
     /** Имя шары в пути окна. */
     fun shareOf(path: String): String = split(path).first
 
+    /** Обе папки внутри одной общей папки (имена шар без учёта регистра). */
+    fun sameShare(a: String, b: String): Boolean =
+        shareOf(a).equals(shareOf(b), ignoreCase = true)
+
     /** Путь окна к объекту в папке [dir]: у корня — «/имя», иначе «папка/имя». */
     fun join(dir: String, name: String): String =
         if (isRoot(dir)) ROOT + name else dir.trimEnd('/') + "/" + name
