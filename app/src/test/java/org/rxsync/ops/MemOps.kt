@@ -45,6 +45,9 @@ internal class MemOps : FileOps {
     /** Проверка временного имени замены даёт сбой (stat бросает исключение). */
     var statFailPart = false
 
+    /** Не удаётся вернуть объект из скрытого резерва («.rxsync-old-…»). */
+    var denyRenameOld = false
+
     /** Что выполнить после открытия файла на чтение (для проверки остановки). */
     var afterOpen: (() -> Unit)? = null
 
@@ -123,6 +126,7 @@ internal class MemOps : FileOps {
         if (denyRename.contains("$f|$t")) throw OpsException("не переименовать $f")
         if (denyRenameFrom.contains(f)) throw OpsException("не переименовать $f")
         if (denyRenamePart && f.contains(".rxsync-part-")) throw OpsException("не переименовать $f")
+        if (denyRenameOld && f.contains(".rxsync-old-")) throw OpsException("не вернуть $f")
         if (denyRenameOver && (files.containsKey(t) || dirs.contains(t) || links.contains(t))) {
             throw OpsException("занято $t")
         }

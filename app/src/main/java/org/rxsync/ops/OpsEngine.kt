@@ -179,8 +179,11 @@ class OpsEngine(
         if (e0 != null) return e0
         val e = tryRename(ops, from, dest)
         if (e != null) {
-            tryRename(ops, oldPath, dest)
-            return e
+            // Старый объект возвращается на место; если и это не вышло — сообщаем, под каким
+            // скрытым именем он остался.
+            if (tryRename(ops, oldPath, dest) == null) return e
+            val text = (e.message ?: "").trim().ifEmpty { e.javaClass.simpleName }
+            return OpsException(Str.get(R.string.ops_err_kept, text, OpsPath.name(oldPath)))
         }
         OpsRemove.tree(ops, oldPath, oldDir, { false }) { _, _ -> }
         return null
