@@ -170,7 +170,7 @@
     <string name="settings_wifi_ssid_only">仅指定 SSID</string>
     <string name="tip_edit_direction_text">文件夹从何处复制到何处。\n\n• 「从设备到服务器」——源在手机上，目标在服务器上。\n• 「从服务器到设备」——源在服务器上，目标在手机上。\n• 「仅在设备上」——两端都在手机上，不需要服务器。\n\n每个方向和网络各自保存设置：可以为局域网和互联网分别配置配置文件，并在两者之间切换。\n\n关联（中转）配置文件只有「从设备到服务器」和「仅在设备上」两个方向：它的源始终是主配置文件的目标。</string>
     <string name="tip_edit_direction_title">同步方向</string>
-    <string name="tip_label_access_text">Rxsync 如何浏览服务器上的文件夹以选择源和目标。\n\n• 「FTP」——不加密的普通 FTP。只适合家庭或可信的局域网。\n• 「FTPS」——加密的 FTP（AUTH TLS）。首次连接时 Rxsync 会显示服务器证书指纹并询问是否信任；指纹在配置文件的「服务器证书（FTPS）」区块中显示并可重置；访问类型选择框下方显示上次连接的 TLS 版本：TLS 1.2/1.3 为绿色，TLS 1.0/1.1 会以警告标出。对于使用 TLS 1.0/1.1 的旧服务器有「兼容模式（仅使用过时的 TLS 1.1/1.0）」复选框：不勾选时只提供 TLS 1.3/1.2。\n• 「SFTP」——通过 SSH 浏览。以上方式中最安全，推荐用于互联网上的服务器。浏览窗口打开期间，SSH 连接和 SFTP 通道保持打开：切换文件夹不会重新连接。\n• 「Rsync（守护进程）」——通过 rsync 守护进程浏览：顶部是模块列表，模块内是文件夹和文件。不显示标记以及文件和文件夹操作；「新建文件夹」在模块允许写入（read only = no）时创建文件夹，否则守护进程会拒绝。没有持续连接：每次切换都是一次独立的列表请求，无需握手。此时同步协议就是 rsync 守护进程，守护进程设置和 rsync 附加选项紧接在访问类型下方——位于选择来源与目标之前。\n\n浏览仅用于选择文件夹和路径。同步本身使用下面设置中的协议；访问类型为「Rsync（守护进程）」时不选择协议。</string>
+    <string name="tip_label_access_text">Rxsync 如何浏览服务器上的文件夹以选择源和目标。\n\n• 「FTP」——不加密的普通 FTP。只适合家庭或可信的局域网。\n• 「FTPS」——加密的 FTP（AUTH TLS）。首次连接时 Rxsync 会显示服务器证书指纹并询问是否信任；指纹在配置文件的「服务器证书（FTPS）」区块中显示并可重置；访问类型选择框下方显示上次连接的 TLS 版本：TLS 1.2/1.3 为绿色，TLS 1.0/1.1 会以警告标出。对于使用 TLS 1.0/1.1 的旧服务器有「兼容模式（仅使用过时的 TLS 1.1/1.0）」复选框：不勾选时只提供 TLS 1.3/1.2。\n• 「SFTP」——通过 SSH 浏览。以上方式中最安全，推荐用于互联网上的服务器。浏览窗口打开期间，SSH 连接和 SFTP 通道保持打开：切换文件夹不会重新连接。\n• 「Rsync（守护进程）」——通过 rsync 守护进程浏览：顶部是模块列表，模块内是文件夹和文件。不显示标记以及文件和文件夹操作；「新建文件夹」在模块允许写入（read only = no）时创建文件夹，否则守护进程会拒绝。没有持续连接：每次切换都是一次独立的列表请求，无需握手。此时同步协议就是 rsync 守护进程，守护进程设置和 rsync 附加选项紧接在访问类型下方——位于选择来源与目标之前。\n• 「SMB」——Windows 和 Samba 共享（SMB2/3），仅限本地网络：文件夹浏览和文件操作。仅支持 SMB1 的旧 NAS 无法使用。服务器支持时自动启用加密；访问类型下方会显示 SMB 版本和加密算法：加密时为绿色，未加密时为橙色。同步本身不走 SMB——仍使用下方设置中的协议。\n\n浏览仅用于选择文件夹和路径。同步本身使用下面设置中的协议；访问类型为「Rsync（守护进程）」时不选择协议。</string>
     <string name="tip_label_dest_text">复制源到的文件夹。其中会为每个源创建同名子文件夹：源 files 会进入「目标/files」；服务器根目录（/）的子文件夹名为 root。圆形文件夹按钮会打开浏览。</string>
     <string name="tip_label_ftp_pass_text">登录 FTP/FTPS 服务器的密码。在设备上加密保存，已保存时显示为星号。要删除密码，请清空该字段并保存配置文件。</string>
     <string name="tip_label_ftp_pass_title">FTP 密码</string>
@@ -906,4 +906,25 @@
     <string name="glyph_chevron">›</string>
     <string name="path_root">/</string>
     <string name="default_rsync_path">rsync</string>
+
+    <string name="smb_err_connect">无法连接到 SMB 服务器</string>
+    <string name="smb_err_login">无法登录 SMB 服务器：用户名或密码错误</string>
+    <string name="smb_err_denied">访问被拒绝</string>
+    <string name="smb_err_not_found">未找到对象</string>
+    <string name="smb_err_no_share">未找到共享「%1$s」</string>
+    <string name="smb_err_no_share_given">未选择共享</string>
+    <string name="smb_err_shares">服务器未返回共享列表。请手动输入共享名</string>
+    <string name="smb_err_root_op">共享列表中不支持该操作</string>
+    <string name="smb_err_other">SMB 错误：%1$s</string>
+    <string name="profile_smb_domain">域</string>
+    <string name="profile_smb_domain_hint">如需填写</string>
+    <string name="smb_note_enc">通过 SMB %1$s 连接，加密 %2$s。</string>
+    <string name="smb_note_plain">通过 SMB %1$s 连接，未加密——服务器不支持加密或为来宾登录。</string>
+    <string name="main_pick_smb">服务器文件夹 (SMB)</string>
+    <string name="browser_smb_error">SMB 错误</string>
+    <string name="browser_smb_manual">手动输入共享名…</string>
+    <string name="browser_smb_share_hint">共享名</string>
+    <string name="tip_label_smb_domain_text">登录用的 SMB 域：仅在 Active Directory 域或需要域验证的工作组（例如 WORKGROUP）中填写。通常可留空。</string>
+    <string name="common_open">打开</string>
+    <string name="browser_smb_pick_share">请先选择共享</string>
 </resources>

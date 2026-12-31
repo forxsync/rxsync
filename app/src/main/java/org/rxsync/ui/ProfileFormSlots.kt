@@ -19,6 +19,7 @@ internal fun ProfileFormUi.captureSlot(): ProfileSlot {
         0 -> Access.FTP
         2 -> Access.SFTP
         3 -> Access.RSYNC
+        4 -> Access.SMB
         else -> Access.FTPS
     }
     val typedFtp = blocks.typedFtpPort()
@@ -26,6 +27,7 @@ internal fun ProfileFormUi.captureSlot(): ProfileSlot {
     m.ftpPort = if (state.currentAccess == 0) typedFtp else state.plainPort
     m.ftpsPort = if (state.currentAccess == 1) typedFtp else state.securePort
     m.ftpSecure = acc == Access.FTPS
+    m.smbPort = if (state.currentAccess == 4) typedFtp else state.smbPort
     m.ftpCompatTls = f.ftpCompat.isChecked
     m.access = acc
     // Обзор по rsync-демону: протокол один — демон, выбор протокола скрыт.
@@ -45,10 +47,12 @@ internal fun ProfileFormUi.applySlot(slot: ProfileSlot) {
     f.host.setText(slot.host)
     state.plainPort = slot.ftpPort
     state.securePort = slot.ftpsPort
+    state.smbPort = slot.smbPort
     state.currentAccess = when (slot.access) {
         Access.FTP -> 0
         Access.SFTP -> 2
         Access.RSYNC -> 3
+        Access.SMB -> 4
         else -> 1
     }
     f.access.setSelection(state.currentAccess)

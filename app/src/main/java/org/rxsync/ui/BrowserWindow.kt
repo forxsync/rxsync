@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import org.rxsync.data.Profile
 import org.rxsync.net.FtpLs
 import org.rxsync.net.SftpLs
+import org.rxsync.net.SmbFs
 import org.rxsync.ops.OpsSummary
 import org.rxsync.util.appScope
 import java.io.File
@@ -69,6 +70,9 @@ class BrowserWindow(
     // SFTP: одно SSH-соединение и один SFTP-канал на всё время окна.
     var sftpSession: SftpLs.Session? = null
 
+    // SMB: одно соединение и один сеанс на всё время окна.
+    var smbSession: SmbFs? = null
+
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     var onUi: (() -> Unit)? = null
@@ -83,6 +87,10 @@ class BrowserWindow(
         val ss = sftpSession
         sftpSession = null
         if (ss != null) appScope.launch { ss.close() }
+        // SMB-соединение — так же в фоне.
+        val ms = smbSession
+        smbSession = null
+        if (ms != null) appScope.launch { ms.close() }
     }
 }
 

@@ -13,6 +13,9 @@ import org.rxsync.data.SshPaths
 import org.rxsync.net.FtpLs
 import org.rxsync.net.FtpTls
 import org.rxsync.net.SftpLs
+import org.rxsync.net.SmbFs
+import org.rxsync.net.SmbPaths
+import org.rxsync.net.SmbTls
 import org.rxsync.sync.RsyncBrowse
 import org.rxsync.sync.RsyncList
 import org.rxsync.util.Storage
@@ -119,6 +122,30 @@ internal object BrowserLoader {
                 for (x in res.files.sortedBy { it.name.lowercase() }) {
                     w.files.add(x.name to x.size)
                 }
+                finishLoad(f, w)
+            }
+        } else if (w.profile.access == Access.SMB) {
+            val profile = w.profile
+            val id = profile.id
+            val session = w.smbSession ?: SmbFs(
+                profile.host, profile.smbPort, profile.ftpUser, profile.smbDomain,
+                { Secrets.smbPassword(app, id) }
+            ).also { w.smbSession = it }
+            w.scope.launch {
+                val res = withContext(Dispatchers.IO) { session.listRes(path) }
+                if (mySeq != w.seq || f.win !== w) return@launch
+                if (res.error != null) {
+                    showError(f, res.error ?: Str.get(R.string.browser_smb_error), prevPath)
+                    return@launch
+                }
+                // Версия SMB и шифр последнего подключения — для строки состояния в профиле.
+                SmbTls.remember(app, id, profile.host, profile.smbPort, session.protocol, session.cipher)
+                w.pathText = path
+                w.hasParent = !SmbPaths.isRoot(path)
+                w.dirs.clear()
+                w.dirs.addAll(res.dirs)
+                w.files.clear()
+                for (x in res.files) w.files.add(x.name to x.size)
                 finishLoad(f, w)
             }
         } else if (w.profile.access == Access.RSYNC) {

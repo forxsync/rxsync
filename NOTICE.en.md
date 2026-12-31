@@ -53,14 +53,24 @@ Third-party components included in the APK
    Used for SFTP folder browsing and rsync over SSH.
    The files of the sshj library were not modified.
 
-4. AndroidX (AppCompat, RecyclerView, Core and others)
+4. smbj 0.15.0 (com.hierynomus.smbj) — an SMB2/SMB3 client library for Java
+   Copyright (C) Jeroen van Erp and the smbj project contributors.
+   License Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+   Source code: https://github.com/hierynomus/smbj (tag v0.15.0).
+   Supplied with it: asn-one (Copyright Jeroen van Erp, Apache License 2.0)
+   and mbassador 1.3.2 (Copyright Benjamin Diedrichsen, MIT license,
+   https://github.com/bennidi/mbassador); slf4j-api and BouncyCastle are listed above.
+   Used for browsing shares and file operations over SMB/CIFS.
+   The smbj library files were not modified.
+
+5. AndroidX (AppCompat, RecyclerView, Core and others)
    Copyright (C) The Android Open Source Project / Google LLC.
    License Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
 
-5. Kotlin standard library, kotlinx.coroutines
+6. Kotlin standard library, kotlinx.coroutines
    Copyright (C) JetBrains s.r.o. License Apache License 2.0.
 
-6. Bouncy Castle (bcprov-jdk18on, bcpkix-jdk18on, bcutil-jdk18on, bctls-jdk18on) 1.87
+7. Bouncy Castle (bcprov-jdk18on, bcpkix-jdk18on, bcutil-jdk18on, bctls-jdk18on) 1.87
    Copyright (c) The Legion Of The Bouncy Castle Inc.
    License Bouncy Castle Licence (MIT-like): https://www.bouncycastle.org/licence.html
    Used for: Argon2id (key derivation from the password in the encrypted export of settings

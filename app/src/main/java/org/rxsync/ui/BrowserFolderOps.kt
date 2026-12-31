@@ -13,6 +13,8 @@ import org.rxsync.data.Secrets
 import org.rxsync.data.SshPaths
 import org.rxsync.net.FtpLs
 import org.rxsync.net.SftpLs
+import org.rxsync.net.SmbFs
+import org.rxsync.net.SmbPaths
 import org.rxsync.sync.RsyncList
 import org.rxsync.sync.RsyncMkdir
 import java.io.File
@@ -83,6 +85,36 @@ internal object BrowserFolderOps {
                 val err = withContext(Dispatchers.IO) {
                     if (session != null) session.makeDir(full)
                     else SftpLs.createDir(app, cur.profile, full, prompt)
+                }
+                if (f.win !== cur) return@launch
+                if (err != null) {
+                    BrowserLoader.showError(f, err)
+                } else {
+                    Toast.makeText(act, act.getString(R.string.browser_folder_created), Toast.LENGTH_SHORT).show()
+                    BrowserLoader.load(f, parent)
+                }
+            }
+        } else if (cur.profile.access == Access.SMB) {
+            val parent = cur.pathText
+            val full = SmbPaths.join(parent, name)
+            val profile = cur.profile
+            val session = cur.smbSession
+            BrowserLoader.setBusy(f, true)
+            cur.scope.launch {
+                val err = withContext(Dispatchers.IO) {
+                    if (session != null) {
+                        session.makeDirRes(full)
+                    } else {
+                        val s = SmbFs(
+                            profile.host, profile.smbPort, profile.ftpUser, profile.smbDomain,
+                            { Secrets.smbPassword(app, profile.id) }
+                        )
+                        try {
+                            s.makeDirRes(full)
+                        } finally {
+                            s.close()
+                        }
+                    }
                 }
                 if (f.win !== cur) return@launch
                 if (err != null) {

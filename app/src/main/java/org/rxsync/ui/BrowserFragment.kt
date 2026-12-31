@@ -91,6 +91,9 @@ class BrowserFragment : DialogFragment() {
                 BrowserOpsUi.RENAME_ID -> if (action == ConfirmDialog.ACTION_POSITIVE) {
                     BrowserOpsUi.renameEntered(this, extra.orEmpty().trim())
                 }
+                BrowserOpsUi.SHARE_ID -> if (action == ConfirmDialog.ACTION_POSITIVE) {
+                    BrowserOpsUi.shareEntered(this, extra.orEmpty())
+                }
             }
         }
     }

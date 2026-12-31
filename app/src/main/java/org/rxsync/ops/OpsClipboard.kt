@@ -51,7 +51,7 @@ object OpsClipboard {
      * сервера сопоставимы (один сервер), даже если корни разные. */
     fun serverKey(p: Profile): String = listOf(
         p.host, p.access, p.ftpSecure, p.ftpPort, p.ftpsPort, p.ftpCompatTls, p.ftpUser,
-        p.sshPort, p.sshUser, p.sshAuth, p.sshKeyId
+        p.smbPort, p.smbDomain, p.sshPort, p.sshUser, p.sshAuth, p.sshKeyId
     ).joinToString("|")
 
     /** Сбрасывает буфер, если настройки подключения профиля [profileId] изменились. */

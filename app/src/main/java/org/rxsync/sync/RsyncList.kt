@@ -18,6 +18,9 @@ internal object RsyncList {
         val args = ArrayList<String>()
         args.add(rsyncPath)
         args.add("--list-only")
+        // Без -8 rsync печатает не-ASCII байты восьмеричным кодом (\#NNN) — кириллица в именах
+        // файлов превращается в абракадабру.
+        args.add("-8")
         args.add("--port=${profile.port}")
         // Ожидание соединения ограничено: недоступный сервер не держит окно обзора минутами.
         args.add("--contimeout=10")

@@ -17,6 +17,9 @@ object Access {
     const val SFTP = "sftp"
 
     const val RSYNC = "rsync"
+
+    /** SMB/CIFS (SMB2/3): общие папки Windows и Samba, только локальная сеть. */
+    const val SMB = "smb"
 }
 
 /** Как входить в rsync-демон: по логину с паролем или анонимно (модуль без auth users). */
@@ -59,6 +62,8 @@ data class Profile(
     var ftpsPort: Int = 21,
     var ftpSecure: Boolean = true,
     var ftpCompatTls: Boolean = false,
+    var smbPort: Int = 445,
+    var smbDomain: String = "",
     var access: String = Access.FTPS,
     var sshPort: Int = 22,
     var sshUser: String = "",

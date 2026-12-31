@@ -52,14 +52,24 @@ APK 中包含的第三方组件
    用于 SFTP 文件夹浏览和 rsync 经 SSH。
    sshj 库的文件未作修改。
 
-4. AndroidX（AppCompat、RecyclerView、Core 等）
+4. smbj 0.15.0（com.hierynomus.smbj）——Java 的 SMB2/SMB3 客户端库
+   版权所有 (C) Jeroen van Erp 和 smbj 项目贡献者。
+   许可证 Apache License 2.0：https://www.apache.org/licenses/LICENSE-2.0
+   源代码：https://github.com/hierynomus/smbj（标签 v0.15.0）。
+   同时提供的还有：asn-one（版权所有 Jeroen van Erp，Apache License 2.0）
+   和 mbassador 1.3.2（版权所有 Benjamin Diedrichsen，MIT 许可证，
+   https://github.com/bennidi/mbassador）；slf4j-api 和 BouncyCastle 见上文。
+   用于通过 SMB/CIFS 浏览共享和执行文件操作。
+   smbj 库文件未作修改。
+
+5. AndroidX（AppCompat、RecyclerView、Core 等）
    版权所有 (C) The Android Open Source Project / Google LLC。
    许可证 Apache License 2.0：https://www.apache.org/licenses/LICENSE-2.0
 
-5. Kotlin 标准库、kotlinx.coroutines
+6. Kotlin 标准库、kotlinx.coroutines
    版权所有 (C) JetBrains s.r.o. 许可证 Apache License 2.0。
 
-6. Bouncy Castle（bcprov-jdk18on、bcpkix-jdk18on、bcutil-jdk18on、bctls-jdk18on）1.87
+7. Bouncy Castle（bcprov-jdk18on、bcpkix-jdk18on、bcutil-jdk18on、bctls-jdk18on）1.87
    版权所有 (c) The Legion Of The Bouncy Castle Inc.
    许可证 Bouncy Castle Licence（类似 MIT）：https://www.bouncycastle.org/licence.html
    用于：Argon2id（在加密的设置导出和加密归档中从密码派生密钥）、Ed25519 密钥生成

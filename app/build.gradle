@@ -171,6 +171,8 @@ dependencies {
     implementation 'org.bouncycastle:bctls-jdk18on:1.87'
     // SSH: SFTP-обзор и rsync через SSH
     implementation 'com.hierynomus:sshj:0.50.0'
+    // SMB2/3: обзор общих папок и файловые операции (SMB/CIFS)
+    implementation 'com.hierynomus:smbj:0.15.0'
     implementation 'org.slf4j:slf4j-api:2.0.20'
     runtimeOnly 'org.slf4j:slf4j-nop:2.0.20'
     // Юнит-тесты на JVM: без устройства и без эмулятора.

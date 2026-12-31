@@ -16,6 +16,8 @@ data class ProfileSlot(
     var ftpsPort: Int = 21,
     var ftpSecure: Boolean = true,
     var ftpCompatTls: Boolean = false,
+    var smbPort: Int = 445,
+    var smbDomain: String = "",
     var access: String = Access.FTPS,
     var sshPort: Int = 22,
     var sshUser: String = "",
@@ -46,6 +48,8 @@ data class ProfileSlot(
         o.put("ftpsPort", ftpsPort)
         o.put("ftpSecure", ftpSecure)
         o.put("ftpCompatTls", ftpCompatTls)
+        o.put("smbPort", smbPort)
+        o.put("smbDomain", smbDomain)
         o.put("access", access)
         o.put("sshPort", sshPort)
         o.put("sshUser", sshUser)
@@ -80,6 +84,8 @@ data class ProfileSlot(
             ftpsPort = p.ftpsPort,
             ftpSecure = p.ftpSecure,
             ftpCompatTls = p.ftpCompatTls,
+            smbPort = p.smbPort,
+            smbDomain = p.smbDomain,
             access = p.access,
             sshPort = p.sshPort,
             sshUser = p.sshUser,
@@ -114,6 +120,8 @@ data class ProfileSlot(
                 ftpsPort = if (o.has("ftpsPort")) o.optInt("ftpsPort", 21) else o.optInt("ftpPort", 21),
                 ftpSecure = o.optBoolean("ftpSecure", true),
                 ftpCompatTls = o.optBoolean("ftpCompatTls", false),
+                smbPort = o.optInt("smbPort", 445),
+                smbDomain = o.optString("smbDomain", ""),
                 access = o.optString("access", if (o.optBoolean("ftpSecure", true)) Access.FTPS else Access.FTP),
                 sshPort = o.optInt("sshPort", 22),
                 sshUser = o.optString("sshUser", ""),
@@ -154,6 +162,8 @@ data class ProfileSlot(
         p.ftpsPort = ftpsPort
         p.ftpSecure = ftpSecure
         p.ftpCompatTls = ftpCompatTls
+        p.smbPort = smbPort
+        p.smbDomain = smbDomain
         p.access = access
         p.sshPort = sshPort
         p.sshUser = sshUser

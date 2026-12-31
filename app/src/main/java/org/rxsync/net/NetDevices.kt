@@ -23,6 +23,10 @@ object NetDevices {
 
     fun cleanName(raw: String): String {
         var n = raw.trim()
+        // Строка вида «DESKTOP-1: user@example.com:» — часть после «: » не имя.
+        val colon = n.indexOf(": ")
+        if (colon >= 0) n = n.substring(0, colon).trim()
+        n = n.trimEnd(':').trim()
         val br = n.indexOf('[')
         if (br > 0) n = n.substring(0, br).trim()
         n = CIFS_SUFFIX.matcher(n).replaceAll("").trim()
@@ -101,5 +105,9 @@ object NetDevices {
         fun snapshot(): List<Device> = items.values.map {
             Device(it.name.ifEmpty { it.host }, it.host, it.port, it.kinds.joinToString(", "))
         }
+
+        /** Адреса найденных устройств, у которых ещё нет вида [kind] (например, «SMB»). */
+        fun hostsWithout(kind: String): List<String> =
+            items.values.filter { !it.kinds.contains(kind) }.map { it.host }
     }
 }

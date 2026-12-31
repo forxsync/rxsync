@@ -36,9 +36,11 @@ internal fun EditProfileActivity.setupForm() {
                     val typed = blocks.ftpPortTyped()
                     if (state.currentAccess == 0) state.plainPort = typed
                     if (state.currentAccess == 1) state.securePort = typed
+                    if (state.currentAccess == 4) state.smbPort = typed
                     state.currentAccess = position
                     if (position == 0) blocks.showFtpPort(state.plainPort)
                     if (position == 1) blocks.showFtpPort(state.securePort)
+                    if (position == 4) blocks.showFtpPort(state.smbPort)
                 }
                 updateAccessUi()
                 if (position != selAccess) {
@@ -118,8 +120,12 @@ internal fun EditProfileActivity.setupForm() {
         host.addTextChangedListener(simpleWatcher { updateFtpCertUi() })
 }
 
-/** Пункты списка типа доступа: FTP, FTPS, SFTP, Rsync (демон); в интернете SFTP помечен «(рекомендуется)». */
+/** Пункты списка типа доступа: FTP, FTPS, SFTP, Rsync (демон), в локальной сети ещё SMB; в интернете
+ * SFTP помечен «(рекомендуется)», SMB там не предлагается. */
 internal fun EditProfileActivity.accessItems(): List<String> {
-    val sftp = if (netInternet.isChecked) getString(R.string.edit_sftp_rec) else "SFTP"
-    return listOf("FTP", "FTPS", sftp, getString(R.string.edit_proto_daemon))
+    val internet = netInternet.isChecked
+    val sftp = if (internet) getString(R.string.edit_sftp_rec) else "SFTP"
+    val items = arrayListOf("FTP", "FTPS", sftp, getString(R.string.edit_proto_daemon))
+    if (!internet) items.add("SMB")
+    return items
 }

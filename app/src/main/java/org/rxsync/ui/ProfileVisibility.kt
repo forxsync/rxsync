@@ -8,6 +8,7 @@ object ProfileVisibility {
     const val ACCESS_SFTP = 2
 
     const val ACCESS_RSYNC = 3
+    const val ACCESS_SMB = 4
 
     const val PROTO_DAEMON = 0
     const val PROTO_SSH = 1
@@ -30,7 +31,8 @@ object ProfileVisibility {
         val sshRoot: Boolean,
         val rsshRoot: Boolean,
         val remoteRsync: Boolean,
-        val rsyncFirst: Boolean
+        val rsyncFirst: Boolean,
+        val smbDomain: Boolean
     )
 
     /** Видимость блоков: направление, тип доступа, протокол и галочки «взять из SFTP-обзора». */
@@ -67,7 +69,8 @@ object ProfileVisibility {
             sshRoot = serverVisible && sftp,
             rsshRoot = serverVisible && sshRsync && !sameConn,
             remoteRsync = serverVisible && sshRsync,
-            rsyncFirst = serverVisible && rsync
+            rsyncFirst = serverVisible && rsync,
+            smbDomain = serverVisible && access == ACCESS_SMB
         )
     }
 

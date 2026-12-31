@@ -10,6 +10,7 @@ object Secrets {
     private const val PREFS = "rxsync_secrets"
     private const val RSYNC = "pass_"
     private const val FTP = "ftppass_"
+    private const val SMB = "smbpass_"
     private const val SSH = "sshpass_"
     private const val RSSH = "rsshpass_"
     private const val KEYPASS = "keypass_"
@@ -64,6 +65,14 @@ object Secrets {
     fun setFtpPassword(context: Context, profileId: String, value: CharArray) =
         write(context, FTP + profileId, value)
 
+    fun smbPassword(context: Context, profileId: String): CharArray = read(context, SMB + profileId)
+
+    fun hasSmbPassword(context: Context, profileId: String): Boolean =
+        prefs(context).contains(SMB + profileId)
+
+    fun setSmbPassword(context: Context, profileId: String, value: CharArray) =
+        write(context, SMB + profileId, value)
+
     /** Ключ данных шифрованного архива профиля (32 байта); пустой массив — ключа нет. */
     fun encKey(context: Context, profileId: String): ByteArray {
         val chars = read(context, ENCKEY + profileId)
@@ -110,6 +119,7 @@ object Secrets {
         prefs(context).edit {
             remove(RSYNC + profileId)
             remove(FTP + profileId)
+            remove(SMB + profileId)
             remove(SSH + profileId)
             remove(RSSH + profileId)
             remove(ENCKEY + profileId)
@@ -122,7 +132,7 @@ object Secrets {
     fun migrateLegacy(context: Context) {
         val p = prefs(context)
         for (key in p.all.keys) {
-            if (!key.startsWith(RSYNC) && !key.startsWith(FTP) &&
+            if (!key.startsWith(RSYNC) && !key.startsWith(FTP) && !key.startsWith(SMB) &&
                 !key.startsWith(SSH) && !key.startsWith(RSSH) && !key.startsWith(KEYPASS) &&
                 !key.startsWith(ENCKEY) && !key.startsWith(ENCPASS)
             ) continue

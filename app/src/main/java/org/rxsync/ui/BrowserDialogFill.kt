@@ -9,6 +9,7 @@ import org.rxsync.app.databinding.DialogBrowserBinding
 import org.rxsync.data.Access
 import org.rxsync.data.Network
 import org.rxsync.net.FtpLs
+import org.rxsync.net.SmbPaths
 import org.rxsync.net.SftpLs
 import org.rxsync.sync.RsyncList
 import java.io.File
@@ -65,6 +66,8 @@ internal fun BrowserFragment.fillDialog(act: androidx.fragment.app.FragmentActiv
                         BrowserLoader.load(this, SftpLs.parentOf(cur.pathText))
                     } else if (cur.profile.access == Access.RSYNC) {
                         BrowserLoader.load(this, RsyncList.parentOf(cur.pathText))
+                    } else if (cur.profile.access == Access.SMB) {
+                        BrowserLoader.load(this, SmbPaths.parentOf(cur.pathText))
                     } else {
                         BrowserLoader.load(this, FtpLs.parentOf(cur.pathText))
                     }
@@ -74,6 +77,8 @@ internal fun BrowserFragment.fillDialog(act: androidx.fragment.app.FragmentActiv
                     if (cur.local) BrowserLoader.load(this, File(cur.currentDir, row.name).absolutePath)
                     else if (cur.profile.access == Access.RSYNC) {
                         BrowserLoader.load(this, RsyncList.join(cur.pathText, row.name))
+                    } else if (cur.profile.access == Access.SMB) {
+                        BrowserLoader.load(this, SmbPaths.join(cur.pathText, row.name))
                     } else BrowserLoader.load(this, FtpLs.join(cur.pathText, row.name))
                 }
                 BrowserDialog.KIND_FILE -> {
@@ -100,6 +105,11 @@ internal fun BrowserFragment.fillDialog(act: androidx.fragment.app.FragmentActiv
             // В корне rsync-демона показаны модули: выбрать можно только папку внутри модуля.
             if (!cur.local && cur.profile.access == Access.RSYNC && cur.pathText == RsyncList.ROOT) {
                 Toast.makeText(act, act.getString(R.string.browser_rsync_pick_module), Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            // В корне SMB показан список общих папок: выбирать можно только папку внутри шары.
+            if (!cur.local && cur.profile.access == Access.SMB && SmbPaths.isRoot(cur.pathText)) {
+                Toast.makeText(act, act.getString(R.string.browser_smb_pick_share), Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             val path = BrowserLoader.toServer(cur.profile, cur.local, cur.pathText)
