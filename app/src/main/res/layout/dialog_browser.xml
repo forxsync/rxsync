@@ -57,6 +57,59 @@
             android:textSize="13sp" />
     </LinearLayout>
 
+    <!--
+        Полоса отметок и меню над списком: кнопки «Выбрать все» и «Сбросить выбор»
+        видны при отметках, «⋮» (Действия) — всегда. Ряд занимает всю ширину и повторяет
+        разбивку нижнего ряда кнопок: две кнопки равной ширины и промежутки 6dp.
+    -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:gravity="end|center_vertical"
+        android:orientation="horizontal"
+        tools:ignore="ButtonStyle,ButtonOrder">
+
+        <Button
+            android:tag="themebg:theme_btn_bg"
+            android:id="@+id/browser_pick_all"
+            android:layout_width="0dp"
+            android:layout_height="34dp"
+            android:layout_weight="1"
+            android:paddingLeft="4dp"
+            android:paddingRight="4dp"
+            android:singleLine="true"
+            android:text="@string/ops_pick_all"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
+        <Button
+            android:tag="themebg:theme_btn_bg"
+            android:id="@+id/browser_pick_none"
+            android:layout_width="0dp"
+            android:layout_height="34dp"
+            android:layout_marginLeft="6dp"
+            android:layout_weight="1"
+            android:paddingLeft="4dp"
+            android:paddingRight="4dp"
+            android:singleLine="true"
+            android:text="@string/ops_pick_none"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
+        <Button
+            android:tag="themebg:theme_btn_bg"
+            android:id="@+id/browser_ops_menu"
+            android:layout_width="40dp"
+            android:layout_height="34dp"
+            android:layout_marginLeft="6dp"
+            android:paddingLeft="0dp"
+            android:paddingRight="0dp"
+            android:singleLine="true"
+            android:text="@string/glyph_menu"
+            android:textSize="16sp" />
+    </LinearLayout>
+
     <ListView
         android:id="@+id/browser_list"
         android:layout_width="match_parent"

@@ -38,33 +38,27 @@ object ScheduleAlarm {
      * Участвует ли профиль в синхронизации по расписанию: включена галка у профиля,
      * профиль активен и либо у него своё расписание, либо включено общее.
      */
-    fun usesSchedule(context: Context, profile: Profile): Boolean {
-        if (!profile.active) return false
-        // Связанный профиль запускается сам, без ручного старта: сразу после успешного
-        // ведущего (галка «После успешного выполнения связанной задачи») — тогда это «Авто».
-        if (profile.linkLeaderId.isNotEmpty() && profile.runAfterLeader) return true
-        if (profile.schedEnabled) return profile.schedOwn || AppSettings.scheduleEnabled(context)
-        return false
-    }
+    fun usesSchedule(context: Context, profile: Profile): Boolean = ScheduleRules.usesSchedule(
+        active = profile.active,
+        schedEnabled = profile.schedEnabled,
+        schedOwn = profile.schedOwn,
+        globalOn = AppSettings.scheduleEnabled(context),
+        linked = profile.linkLeaderId.isNotEmpty(),
+        runAfterLeader = profile.runAfterLeader
+    )
 
     /** Ближайший запуск по расписанию (мс); 0 — запускать по расписанию нечего. */
     fun nextTrigger(context: Context): Long {
         ProfileStore.init(context)
-        val now = System.currentTimeMillis()
-        var best = 0L
-        val profiles = scheduledProfiles(context)
-        if (profiles.isEmpty()) return 0L
-
-        if (AppSettings.scheduleEnabled(context) && profiles.any { !it.schedOwn }) {
-            val t = Schedule.nextTime(Schedule.parse(AppSettings.scheduleRows(context)), now)
-            if (t > 0) best = t
+        val profiles = scheduledProfiles(context).map {
+            ScheduleRules.ProfileSchedule(it.schedOwn, if (it.schedOwn) Schedule.parse(it.schedRows) else emptyList())
         }
-        for (p in profiles) {
-            if (!p.schedOwn) continue
-            val t = Schedule.nextTime(Schedule.parse(p.schedRows), now)
-            if (t > 0 && (best == 0L || t < best)) best = t
-        }
-        return best
+        return ScheduleRules.nextTrigger(
+            now = System.currentTimeMillis(),
+            globalOn = AppSettings.scheduleEnabled(context),
+            globalRows = Schedule.parse(AppSettings.scheduleRows(context)),
+            profiles = profiles
+        )
     }
 
     /**
@@ -177,11 +171,13 @@ object ScheduleAlarm {
         for (p in ProfileStore.all()) {
             if (!p.active || !p.schedEnabled) continue
             if (RsyncRunner.validate(context, p) != null) continue
-            val hit = if (p.schedOwn) {
-                Schedule.firedBetween(Schedule.parse(p.schedRows), from, to)
-            } else {
-                globalDue
-            }
+            val hit = ScheduleRules.due(
+                p.schedOwn,
+                if (p.schedOwn) Schedule.parse(p.schedRows) else emptyList(),
+                globalDue,
+                from,
+                to
+            )
             if (hit) due.add(p)
         }
         return due

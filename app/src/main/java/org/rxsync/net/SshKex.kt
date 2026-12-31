@@ -88,11 +88,20 @@ object SshKex {
         prefs(context).edit { putString(profileId, "$host:$port|$algorithm") }
     }
 
-    /** Обмен при последнем подключении к этому host:port; null — ещё не подключались. */
-    fun last(context: Context, profileId: String, host: String, port: Int): String? {
+    /**
+     * Обмен при последнем подключении к этому хосту; null — к этому хосту ещё не
+     * подключались. Порт не сверяется: обмен выбирает сервер, а не порт, поэтому
+     * после смены порта в профиле пометка остаётся. Запись одна на профиль
+     * и относится к хосту последнего подключения.
+     */
+    fun last(context: Context, profileId: String, host: String): String? {
         val value = prefs(context).getString(profileId, null) ?: return null
         val cut = value.lastIndexOf('|')
-        if (cut < 0 || value.substring(0, cut) != "$host:$port") return null
+        if (cut < 0) return null
+        val addr = value.substring(0, cut)
+        val colon = addr.lastIndexOf(':')
+        val storedHost = if (colon < 0) addr else addr.substring(0, colon)
+        if (!storedHost.equals(host, ignoreCase = true)) return null
         return value.substring(cut + 1)
     }
 
@@ -101,8 +110,8 @@ object SshKex {
      * с NTRU Prime работает на любом устройстве, поэтому X25519 означает только одно:
      * сервер не предложил ни одного из двух гибридов.
      */
-    fun logLine(context: Context, profileId: String, host: String, port: Int): String? {
-        val algorithm = last(context, profileId, host, port) ?: return null
+    fun logLine(context: Context, profileId: String, host: String): String? {
+        val algorithm = last(context, profileId, host) ?: return null
         return when (algorithm) {
             HYBRID -> Str.get(R.string.ssh_log_kex_hybrid)
             SNTRUP, SNTRUP_OPENSSH -> Str.get(R.string.ssh_log_kex_sntrup, algorithm)

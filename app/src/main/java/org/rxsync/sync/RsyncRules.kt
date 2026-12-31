@@ -25,6 +25,7 @@ internal object RsyncRules {
         SOURCE_SLASH,
         DEST_SLASH,
         SOURCE_NAME,
+        NO_MODULE,
         ENCRYPT_DIRECTION,
         NO_ENC_PASS,
         NO_SSH_USER,
@@ -65,7 +66,17 @@ internal object RsyncRules {
         if (profile.direction != Direction.TO_SERVER) {
             if (!profile.destination.startsWith("/")) return Problem(Error.DEST_SLASH)
         }
-        if (srcs.any { ArchivePaths.baseName(it).isEmpty() }) return Problem(Error.SOURCE_NAME)
+        // Источник на сервере в «С сервера на устройство» может быть корнем сервера («/»):
+        // в назначении он получает подпапку root. У rsync-демона источник — модуль и путь
+        // в нём, поэтому без имени модуля (один «/») запускать нечего.
+        if (profile.direction == Direction.FROM_SERVER) {
+            if (profile.protocol == Protocol.DAEMON &&
+                srcs.any { RsyncArgs.modulePath(it).trim('/').isEmpty() }
+            ) return Problem(Error.NO_MODULE)
+            if (srcs.any { ArchivePaths.sourceName(it).isEmpty() }) return Problem(Error.SOURCE_NAME)
+        } else if (srcs.any { ArchivePaths.baseName(it).isEmpty() }) {
+            return Problem(Error.SOURCE_NAME)
+        }
         if (profile.encrypt) {
             if (profile.direction == Direction.FROM_SERVER) return Problem(Error.ENCRYPT_DIRECTION)
             if (!avail.hasEncKey || !avail.hasEncPassword) return Problem(Error.NO_ENC_PASS)

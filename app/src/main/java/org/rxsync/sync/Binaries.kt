@@ -20,6 +20,10 @@ object Binaries {
     private const val RSYNC = "rsync"
     private const val RXSSH = "rxssh"
 
+    /** Старые копии из filesDir уже убраны в этом запуске приложения. */
+    @Volatile
+    private var cleaned = false
+
     fun rsync(context: Context): File? = nativeLib(context, RSYNC)
 
     /** Нативный helper rxssh: транспорт rsync через SSH (AF_UNIX + SSH exec). */
@@ -27,7 +31,16 @@ object Binaries {
 
     private fun nativeLib(context: Context, name: String): File? {
         val app = context.applicationContext
-        cleanupOldExtracted(app)
+        // Уборка идёт один раз за запуск приложения: rsync и rxssh запрашиваются
+        // перед каждым запуском и каждой проверкой, лишний обход папки не нужен.
+        if (!cleaned) {
+            synchronized(this) {
+                if (!cleaned) {
+                    cleanupOldExtracted(app)
+                    cleaned = true
+                }
+            }
+        }
         val dir = app.applicationInfo.nativeLibraryDir ?: return null
         val f = File(dir, "lib$name.so")
         return if (f.isFile && f.canExecute()) f else null

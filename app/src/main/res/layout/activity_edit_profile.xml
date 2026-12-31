@@ -337,40 +337,50 @@
             android:layout_height="wrap_content"
             android:visibility="gone" />
 
-        <!-- Дополнительные опции rsync -->
-        <TextView
-            style="@style/FieldLabel"
-            android:text="@string/profile_options_title" />
-
+        <!--
+            Дополнительные опции rsync. Отдельным блоком: при типе доступа «Rsync (демон)»
+            он переносится выше выбора источника и назначения (см. EditProfileBlocks).
+        -->
         <LinearLayout
+            android:id="@+id/block_options"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="bottom"
-            android:orientation="horizontal">
+            android:orientation="vertical">
 
-            <EditText
-                android:id="@+id/edit_options"
-                style="@style/FieldInput"
-                android:layout_width="0dp"
-                android:layout_weight="1"
-                android:clickable="true"
-                android:cursorVisible="false"
-                android:focusable="false"
-                android:inputType="none"
-                android:importantForAutofill="no" />
+            <TextView
+                style="@style/FieldLabel"
+                android:text="@string/profile_options_title" />
 
-            <ImageView
-                android:id="@+id/browse_options"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_marginLeft="8dp"
-                android:background="@drawable/circle_tool"
-                android:tag="themebg:circle_tool"
-                android:contentDescription="@string/profile_options_pick"
-                android:padding="8dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_tune"
-                app:tint="@color/lab_text_secondary" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="bottom"
+                android:orientation="horizontal">
+
+                <EditText
+                    android:id="@+id/edit_options"
+                    style="@style/FieldInput"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:clickable="true"
+                    android:cursorVisible="false"
+                    android:focusable="false"
+                    android:inputType="none"
+                    android:importantForAutofill="no" />
+
+                <ImageView
+                    android:id="@+id/browse_options"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginLeft="8dp"
+                    android:background="@drawable/circle_tool"
+                    android:tag="themebg:circle_tool"
+                    android:contentDescription="@string/profile_options_pick"
+                    android:padding="8dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_tune"
+                    app:tint="@color/lab_text_secondary" />
+            </LinearLayout>
         </LinearLayout>
 
         <!-- Спойлер: корни путей и путь к rsync на сервере: раздувается по требованию (ViewStub) -->

@@ -1,6 +1,7 @@
 package org.rxsync.ui
 
 import androidx.lifecycle.ViewModel
+import org.rxsync.data.Backup
 import org.rxsync.data.Schedule
 
 /**
@@ -19,4 +20,13 @@ class SettingsState : ViewModel() {
 
     /** Открыт системный выбор папки/файла: пароль при уходе с экрана не стираем. */
     var pickerActive: Boolean = false
+
+    /** Зашифрованный файл импорта, который ждёт пароля в окне ввода (переживает поворот). */
+    var pendingImportBytes: ByteArray? = null
+
+    /** Разобранная копия, которая ждёт подтверждения в окне импорта (переживает поворот). */
+    var pendingImport: Backup.Data? = null
+
+    /** Копия из зашифрованного файла (для предупреждений окна импорта). */
+    var pendingImportEncrypted: Boolean = false
 }

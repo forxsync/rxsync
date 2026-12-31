@@ -170,4 +170,22 @@ class RsyncArgsTest {
         assertTrue(File(outside, "secret.txt").exists())
         assertTrue(File(outside, "keepme.txt").exists())
     }
+
+    @Test
+    fun mkdirMissingRecognizesOnlyMissingParentFolder() {
+        assertTrue(
+            RsyncArgs.mkdirMissing(
+                "rsync: [receiver] mkdir \"/lab/labtest\" (in rw-auth) failed: No such file or directory (2)"
+            )
+        )
+        assertTrue(
+            RsyncArgs.mkdirMissing(
+                "mkdir \"/lab/labtest\" failed: No such file or directory"
+            )
+        )
+        assertFalse(RsyncArgs.mkdirMissing("mkdir \"/lab/labtest\" failed: Permission denied (13)"))
+        assertFalse(RsyncArgs.mkdirMissing("mkdir \"/lab/labtest\" failed: File exists (17)"))
+        assertFalse(RsyncArgs.mkdirMissing("sending incremental file list"))
+        assertFalse(RsyncArgs.mkdirMissing(""))
+    }
 }

@@ -6,6 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.rxsync.ui.ProfileVisibility.ACCESS_FTP
 import org.rxsync.ui.ProfileVisibility.ACCESS_FTPS
+import org.rxsync.ui.ProfileVisibility.ACCESS_RSYNC
 import org.rxsync.ui.ProfileVisibility.ACCESS_SFTP
 import org.rxsync.ui.ProfileVisibility.PROTO_DAEMON
 import org.rxsync.ui.ProfileVisibility.PROTO_SSH
@@ -125,6 +126,25 @@ class ProfileVisibilityTest {
         assertTrue(p.rsshRoot)
         assertTrue(p.remoteRsync)
         assertFalse(p.sshRoot)
+    }
+
+    @Test
+    fun plan_rsync_daemon_shows_only_daemon_fields() {
+        // Тип доступа «Rsync (демон)»: FTP- и SSH-поля, протокол и «Дополнительно» скрыты.
+        val p = ProfileVisibility.plan(true, ACCESS_RSYNC, PROTO_SSH, true, true)
+        assertFalse(p.ftpAuth)
+        assertFalse(p.ftpCert)
+        assertFalse(p.ftpCompatTip)
+        assertFalse(p.ftpPlainNote)
+        assertFalse(p.sshBlock)
+        assertFalse(p.protocolBlock)
+        assertTrue(p.rsyncAuthBlock)
+        assertFalse(p.rsshBlock)
+        assertFalse(p.browseChecks)
+        assertFalse(p.advanced)
+        assertFalse(p.sshRoot)
+        assertFalse(p.rsshRoot)
+        assertFalse(p.remoteRsync)
     }
 
     @Test

@@ -1,0 +1,179 @@
+package org.rxsync.ui
+
+import android.widget.Toast
+import androidx.fragment.app.FragmentActivity
+import org.rxsync.app.R
+import org.rxsync.data.Access
+import org.rxsync.data.Profile
+import org.rxsync.data.ProfileStore
+import org.rxsync.ops.OpsClip
+import org.rxsync.ops.OpsClipboard
+import org.rxsync.ops.OpsItem
+import org.rxsync.ops.OpsNames
+import org.rxsync.ops.OpsPath
+
+/**
+ * Меню действий в окне обзора: копировать, вырезать, вставить, удалить, переименовать,
+ * обновить. Одно меню «⋮» над списком служит и меню на отмеченных объектах, и меню
+ * на пустом месте (вставить, обновить).
+ */
+internal object BrowserOpsUi {
+
+    internal const val MENU_ID = "browser:ops_menu"
+    internal const val DELETE_ID = "browser:ops_delete"
+    internal const val RENAME_ID = "browser:ops_rename"
+
+    /** Меню действий: какие пункты показаны и какие действия за ними (по номеру пункта). */
+    fun menu(f: BrowserFragment) {
+        val act = f.activity as? FragmentActivity ?: return
+        val w = f.win ?: return
+        val items = ArrayList<String>()
+        val actions = ArrayList<String>()
+        if (w.picked.isNotEmpty()) {
+            items.add(act.getString(R.string.ops_copy)); actions.add("copy")
+            items.add(act.getString(R.string.ops_cut)); actions.add("cut")
+            if (w.picked.size == 1) {
+                items.add(act.getString(R.string.ops_rename)); actions.add("rename")
+            }
+            items.add(act.getString(R.string.ops_delete)); actions.add("delete")
+        }
+        // Буфер один на приложение: вставить можно в любом профиле и на любой стороне.
+        if (OpsClipboard.get() != null) {
+            items.add(act.getString(R.string.ops_paste)); actions.add("paste")
+            items.add(act.getString(R.string.ops_clip_clear)); actions.add("clear_clip")
+        }
+        items.add(act.getString(R.string.ops_refresh)); actions.add("refresh")
+        w.opsMenu = actions
+        ListDialog.show(
+            act, MENU_ID,
+            title = act.getString(R.string.ops_menu_title),
+            items = items,
+            resultKey = BrowserFragment.BROWSER_RESULT
+        )
+    }
+
+    /** Выбран пункт меню [index]. */
+    fun menuChosen(f: BrowserFragment, index: Int) {
+        val w = f.win ?: return
+        when (w.opsMenu.getOrNull(index)) {
+            "copy" -> copy(f, cut = false)
+            "cut" -> copy(f, cut = true)
+            "paste" -> paste(f)
+            "clear_clip" -> clearClip(f)
+            "rename" -> askRename(f)
+            "delete" -> askDelete(f)
+            "refresh" -> BrowserLoader.load(f, w.pathText)
+        }
+    }
+
+    /** Отмеченные объекты: папки, затем файлы — в том же порядке, что в списке. */
+    fun items(f: BrowserFragment): List<OpsItem> {
+        val w = f.win ?: return emptyList()
+        val out = ArrayList<OpsItem>()
+        for (name in w.dirs) {
+            if (w.picked.contains(name)) out.add(OpsItem(OpsPath.join(w.pathText, name), name, true, 0L))
+        }
+        for ((name, size) in w.files) {
+            if (w.picked.contains(name)) out.add(OpsItem(OpsPath.join(w.pathText, name), name, false, size))
+        }
+        return out
+    }
+
+    /** Копировать или вырезать отмеченное: объекты — в буфер, затем отметки снимаются. */
+    private fun copy(f: BrowserFragment, cut: Boolean) {
+        val w = f.win ?: return
+        val list = items(f)
+        if (list.isEmpty()) return
+        val mode = if (cut) OpsClip.Mode.CUT else OpsClip.Mode.COPY
+        OpsClipboard.put(OpsClip(mode, w.profile.id, w.local, w.pathText, list))
+        BrowserPickUi.none(f)
+        val act = f.activity ?: return
+        val msg = act.getString(if (cut) R.string.ops_cut_done else R.string.ops_copied, list.size)
+        Toast.makeText(act, msg, Toast.LENGTH_SHORT).show()
+    }
+
+    /**
+     * Вставить буфер в открытую папку: копирование или перемещение (если «вырезано»).
+     * Источник — профиль из буфера, назначение — профиль окна: серверы могут быть разными.
+     * У стороны устройства профиль-источник не нужен — хватает профиля окна.
+     */
+    private fun paste(f: BrowserFragment) {
+        val w = f.win ?: return
+        val act = f.activity ?: return
+        val clip = OpsClipboard.get() ?: return
+        val srcProfile = if (clip.local) w.profile else ProfileStore.get(clip.profileId)
+        if (srcProfile == null) {
+            // Профиль-источник удалён: пути буфера больше не к чему привязать.
+            OpsClipboard.clear()
+            Toast.makeText(act, act.getString(R.string.ops_clip_gone), Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!clip.local && srcProfile.access == Access.RSYNC) {
+            // По rsync-демону действий с файлами нет: буфер остаётся, вставить его можно в другой профиль.
+            Toast.makeText(act, act.getString(R.string.ops_clip_rsync), Toast.LENGTH_SHORT).show()
+            return
+        }
+        val cut = clip.mode == OpsClip.Mode.CUT
+        val kind = if (cut) BrowserOpsRun.KIND_MOVE else BrowserOpsRun.KIND_COPY
+        BrowserOpsRun.start(f, kind, srcProfile, clip.local, w.local, clip.items, w.pathText, clearClip = cut)
+    }
+
+    /** «Очистить буфер»: скопированное и вырезанное забывается, на серверах ничего не меняется. */
+    private fun clearClip(f: BrowserFragment) {
+        val act = f.activity ?: return
+        OpsClipboard.clear()
+        Toast.makeText(act, act.getString(R.string.ops_clip_cleared), Toast.LENGTH_SHORT).show()
+    }
+
+    private fun askDelete(f: BrowserFragment) {
+        val act = f.activity as? FragmentActivity ?: return
+        val list = items(f)
+        if (list.isEmpty()) return
+        ConfirmDialog.show(
+            act, DELETE_ID,
+            title = act.getString(R.string.ops_delete),
+            message = act.getString(R.string.ops_delete_confirm, list.size),
+            positive = act.getString(R.string.ops_delete),
+            negative = act.getString(R.string.common_cancel),
+            resultKey = BrowserFragment.BROWSER_RESULT
+        )
+    }
+
+    /** Удаление подтверждено: удалить отмеченные объекты на стороне окна. */
+    fun deleteConfirmed(f: BrowserFragment) {
+        val w = f.win ?: return
+        val list = items(f)
+        if (list.isEmpty()) return
+        BrowserOpsRun.start(f, BrowserOpsRun.KIND_DELETE, w.profile, w.local, w.local, list, "")
+    }
+
+    private fun askRename(f: BrowserFragment) {
+        val act = f.activity as? FragmentActivity ?: return
+        val name = f.win?.picked?.firstOrNull() ?: return
+        InputDialog.show(
+            act, RENAME_ID,
+            title = act.getString(R.string.ops_rename),
+            hint = act.getString(R.string.ops_rename_hint),
+            initial = name,
+            emptyMessage = act.getString(R.string.ops_invalid_name),
+            positive = act.getString(R.string.ops_rename),
+            negative = act.getString(R.string.common_cancel),
+            resultKey = BrowserFragment.BROWSER_RESULT
+        )
+    }
+
+    /** Введено новое имя отмеченного объекта: проверить имя и переименовать. */
+    fun renameEntered(f: BrowserFragment, name: String) {
+        val act = f.activity ?: return
+        val w = f.win ?: return
+        val from = w.picked.firstOrNull() ?: return
+        if (!OpsNames.valid(name)) {
+            Toast.makeText(act, act.getString(R.string.ops_invalid_name), Toast.LENGTH_SHORT).show()
+            askRename(f)
+            return
+        }
+        val list = items(f).filter { it.name == from }
+        if (list.isEmpty()) return
+        BrowserOpsRun.start(f, BrowserOpsRun.KIND_RENAME, w.profile, w.local, w.local, list, "", newName = name)
+    }
+}

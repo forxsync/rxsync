@@ -1,5 +1,6 @@
 package org.rxsync.ui
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import org.rxsync.data.ProfileSlot
 import org.rxsync.data.Schedule
@@ -30,6 +31,9 @@ class EditProfileState : ViewModel() {
     /** Выбранные ключи SSH: для обзора SFTP и для rsync через SSH. */
     var selectedSshKeyId: String = ""
     var selectedRsshKeyId: String = ""
+
+    /** Файл ключа, который ждёт парольной фразы в окне ввода (переживает поворот). */
+    var pendingKeyUri: Uri? = null
 
     /** Порты, запомненные для каждого протокола: 0 — FTP, 1 — FTPS. */
     var plainPort: Int = 21

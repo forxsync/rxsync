@@ -237,7 +237,7 @@ object SftpLs {
         }
     }
 
-    private fun describeSftp(e: Throwable, path: String): String {
+    internal fun describeSftp(e: Throwable, path: String): String {
         val cause = firstSftp(e)
         if (cause != null) {
             return when (cause.statusCode) {

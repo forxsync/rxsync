@@ -24,7 +24,17 @@ python3 tools/check_texts.py
 ./gradlew :app:testDebugUnitTest :app:lintRelease
 ```
 
+Gradle 依赖按 `gradle/verification-metadata.xml` 中的哈希值检查：如果构建在文件中找不到对应记录或哈希值不符，构建会停止。在 `app/build.gradle` 中添加或更新依赖后，请更新该文件（只会增加记录）：
+
+```
+./gradlew --write-verification-metadata sha256 assembleDebug testDebugUnitTest
+```
+
+并随修改一起提交。
+
 `check_versions.py` 会指出文档中的版本与 `app/build.gradle` 不一致的位置；`check_docs.py` 检查 README 和用户指南中的链接；`check_native_sha256.py` 检查 `jniLibs` 中的可执行文件是否未变；`check_texts.py` 检查代码和文档中没有内部备注。如果修改了 `docs/`，请用 `tools/make_guide_txt.py` 重新生成 `app/src/main/assets` 中的用户指南（方法见 README）。
+
+`tools/run_rxssh_asan.sh` 用于在 AddressSanitizer 下检查 `rxssh`：它为 x86_64 构建 `rxssh` 和驱动 `tools/rxssh_asan_test.c`（需要 NDK r23b），并通过 adb 在 x86_64 ABI 的模拟器上运行。驱动检查 10 个场景（报头、参数、套接字名称和令牌的长度限制、无服务器、非阻塞 stdin、模糊测试）；出现 AddressSanitizer 消息即视为失败。在模拟器上 AddressSanitizer 有时在进入 `main` 之前启动失败——此时驱动会重新运行该场景，这不是 `rxssh` 的错误。
 
 ## 代码约定（简要）
 
@@ -37,4 +47,4 @@ python3 tools/check_texts.py
 
 ## 许可证
 
-项目以 GPL-3.0-only 分发（见 [LICENSE](LICENSE) 和 [NOTICE.zh.md](NOTICE.zh.md)）；修改以相同条件分发。Rxsync 的源代码是在作者的指导下借助 AI 助手编写的；作者确定需求并维护项目。
+项目以 GPL-3.0-only 分发（见 [LICENSE](LICENSE) 和 [NOTICE.zh.md](NOTICE.zh.md)）；修改以相同条件分发。Rxsync 的源代码是借助 AI 助手编写的；作者确定需求并维护项目。

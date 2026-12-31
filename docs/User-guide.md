@@ -1,8 +1,8 @@
 # Rxsync — user guide
 
 Rxsync syncs folders on your phone with each other and with a server: over an rsync daemon
-(port 873) or rsync over SSH, with folder browsing on the server over FTP/FTPS or SFTP (SSH).
-Version at the time of writing: 0.9.0-beta (versionCode 197).
+(port 873) or rsync over SSH, with folder browsing on the server over FTP/FTPS, SFTP (SSH) or an rsync daemon.
+Version at the time of writing: 0.9.1-beta (versionCode 198).
 
 Contents
 
@@ -90,7 +90,7 @@ the search uses mDNS and SSDP (IPv4 only, the port is not filled in). The addres
 by the folder browser and sync. An IPv6 address can be entered as is or in square brackets:
 Rxsync adds the brackets where rsync requires them.
 
-**Access type (folder browser)** — how Rxsync browses the server:
+**Access type** — how Rxsync browses the server:
 
 - "FTP" — unencrypted, login and password are sent in plain text: trusted local networks
   only (a warning is shown under the field);
@@ -109,9 +109,17 @@ Rxsync adds the brackets where rsync requires them.
 - "SFTP" — browsing over SSH, recommended for the Internet. The SSH connection and SFTP
   channel stay open while the folder picking window is open: moving between folders does not
   reconnect or create the channel again (on a slow connection that takes seconds); if the
-  server has closed the connection, browsing reconnects once.
+  server has closed the connection, browsing reconnects once;
+- "Rsync (daemon)" — browsing via an rsync daemon: the module list is shown at the top,
+  and folders and files inside a module. Marks and file and folder actions are not shown;
+  "New folder" creates a folder if the module is writable. There is no persistent connection: each
+  transition is a separate listing request without a handshake. This same choice sets the
+  sync protocol (rsync daemon), so the "Sync protocol" field is hidden, and the rsync
+  daemon settings (login method, port, login, password) and the extra rsync options are
+  placed right under the access type — above the source and destination fields.
 
 Browsing is only for picking folders; sync uses the protocol from the settings below.
+With the access type "Rsync (daemon)" the protocol is set by the access type.
 
 **FTP port** — usually 21, the "Default port" button restores it.
 
@@ -128,11 +136,17 @@ server key").
 subfolder with the same name: `files` → `destination/files`. So `--delete` cleans only that
 subfolder, and folders removed from the source list stay in the destination.
 
+In «From server to device» mode the source can also be the server root — `/` (for example
+the root of an SFTP user or of the rsync connection): the destination subfolder and the
+encrypted archive are then called `root`. For the rsync daemon the source is always a module
+(for example `ro` or `ro/folder`): a bare `/` has no module.
+
 **Destination** — the folder the sources are copied to.
 
-**Sync protocol and access**: "Rsync (daemon)" — an rsync server on port 873 with the login
+**Sync protocol**: "Rsync (daemon)" — an rsync server on port 873 with the login
 and password from its settings; "Rsync (SSH)" — rsync over SSH, no separate rsync server
-needed, data goes through an encrypted channel (recommended for the Internet).
+needed, data goes through an encrypted channel (recommended for the Internet). With the access
+type "Rsync (daemon)" this choice is not shown: the protocol is set by the access type.
 
 **Login method (rsync)**: "Login" — by the module's user name and password; "Anonymous
 access" — if the module allows it without a password (no login is sent, the "Login" field is
@@ -363,7 +377,7 @@ used — compatible with older rsync. `RSYNC_PASSWORD` is not used in this mode.
 ## 4. Choosing folders (browser)
 
 Opened by the folder button at "Sources" and "Destination" or by a folder icon on a card. The
-title: "Choose folder", "Folder on the server (FTP)", "(FTPS)" or "(SFTP)". Below it — the current
+title: "Choose folder", "Folder on the server (FTP)", "(FTPS)", "(SFTP)" or "(Rsync)". Below it — the current
 path and "Folders: N, files: M".
 
 - **⬆ ..** — parent folder; **＋ New folder** — asks for a name and creates it (MKD or SFTP on
@@ -376,6 +390,67 @@ path and "Folders: N, files: M".
 - Browsing does not go above the root of shared storage (for example, `/storage/emulated/0`).
   Without access to shared storage, browsing shows only the app folder
   `Android/data/org.rxsync.app/files` — the system does not allow reading other folders.
+- While a list is loading, taps on rows do not change the folder. If a folder could not be
+  opened, the path line and the list stay on the previous folder, and the error is shown in
+  the status line and as a pop-up message.
+
+### Browsing over the rsync daemon
+
+With the access type "Rsync (daemon)" the browser shows the daemon modules at the top and
+the folders and files inside a module. Marks, the "⋮" menu and file and folder actions are
+hidden. The "＋ New folder" row is available inside a module: it sends an empty folder to the
+module and the receiving side creates it (the rsync daemon has no separate "create folder"
+command). Into a module open for reading only (`read only = yes` or a `ro` rule for the login)
+nothing can be written: the daemon refuses, and Rxsync shows "The module is read-only — a
+folder cannot be created". The module list has no "＋ New folder" row. In the module list the
+"Choose" button does not pick a folder — enter a module first (message "Choose a module
+first"). Each transition is a
+separate request to the daemon without a handshake; there is no cache or background loading,
+so the list is always current. A daemon error (for example, "Unknown module" or "access
+denied") is shown in the status line and as a pop-up message. The daemon gives the module
+list even without a password; to enter a module with the "Login" method the password must be
+saved in the profile — otherwise Rxsync refuses with "Login and password are required — enter
+them in the profile settings".
+
+### Working with files and folders
+
+In the browser you can copy, cut, paste, delete and rename folders and files — on the
+device and on the server (FTP/FTPS, SFTP). rsync synchronization is not affected: it has
+its own settings, including `--delete`.
+
+- **Marks.** A long press on a folder or file turns on marks: checkboxes appear on the
+  right, and the buttons "Select all" and "Clear selection" appear above the list. A short
+  tap on an object marks or unmarks it; removing the last mark turns the mode off.
+  While marks are on, the "Choose" button at the bottom of the window is disabled: marks
+  belong to file actions, not to choosing a folder.
+- **The "⋮" menu** above the list holds the actions. For marked objects: "Copy", "Cut",
+  "Rename" (for one object), "Delete". "Paste" and "Clear clipboard" are shown when the
+  clipboard is not empty, "Refresh" — always.
+- **One clipboard** for the whole app: what was copied or cut on one server can be pasted
+  on another server or on the device and vice versa. The clipboard is cleared by itself
+  when something new is copied, after a cut is moved, when the source profile is deleted,
+  and when the source profile's address or access type changes; until then it is visible
+  in all profiles. "Clear clipboard" forgets what was copied at once — nothing changes on
+  the servers. The clipboard is empty when the app is closed. "Cut" followed by "Paste" is
+  a move (a rename on the same side). If a cut move skipped or failed for some objects, the
+  clipboard stays, and the move can be repeated.
+- **Folders** are copied and moved entirely, with all their contents; a folder cannot be
+  copied or moved into itself.
+- **Symbolic links** are not followed: when copying, such a link is reported as a failure
+  with a message; when deleting, only the link itself is removed and its target stays.
+- **If the destination object already exists**, the window asks: "Replace", "Replace all",
+  "Merge", "Merge all" (merging is for folders), "Skip", "Skip all". The "all" answer
+  applies until the end of the task. When renaming a folder to an existing folder,
+  "Merge" is not offered: only "Replace" or "Skip".
+- **Deletion** always asks for confirmation; **renaming** is a name field without
+  confirmation. A name cannot be empty, ".", "..", or contain a slash or control
+  characters; the same rule applies to "New folder".
+- **Task progress** — a window with a status line (file name, size and speed) and a
+  "Stop" button; a partly written destination file is removed, what was done before stays.
+- **Result** — an "Operation complete" window ("Operation finished with failures" when
+  there were failures) with the text "Completed: N, skipped: M" and a list of failures
+  with paths; the "Close" button closes it. After a failure the task continues with the
+  next object.
 
 ## 5. rsync options
 
@@ -421,7 +496,9 @@ Top left — tags in the same order: browse access type → sync protocol → di
 A network profile: **FTPS**, **FTP** or **SFTP**, then **Rsync** (or **Rsync/SSH**), then
 **LAN** or **Internet**. The protocol tag appears only when the protocol is configured (the
 rsync daemon has a saved password or "Anonymous login"; rsync over SSH has a key or a saved
-SSH password). A local profile: **Rsync**, then **Locally**.
+SSH password). With the access type "Rsync (daemon)" there is one tag — **Rsync**, the first
+one on the left: the access type and protocol tags are not duplicated. A local profile:
+**Rsync**, then **Locally**.
 
 **Auto** — the profile starts by itself: active, with "Run profile on schedule" and its own
 schedule or "As in general settings" with the global schedule on; for a linked profile — with
@@ -534,7 +611,7 @@ Rxsync source code (GPL-3.0-only, see NOTICE). The icon is original work for the
 project, GPL-3.0-only. Full texts are the `LICENSE` and `NOTICE` files in the repository (`NOTICE.en.md` is the English
   translation of `NOTICE`).
 Below the card with the name and version there is a line: “The source code was created with the
-help of AI assistants under the author's direction. Author: forxsync.”
+help of AI assistants. Author: forxsync.”
 
 At the bottom of the screen (English and Chinese interface only) there is a Donation
 section: a line about a voluntary, gratuitous donation and a "Cryptocurrency (USDT, TRX, SOL, LTC)" spoiler
@@ -570,6 +647,10 @@ network named next to the address.
   "Anonymous login" if the module allows it.
 - **"rsync error (code 5)"** — the path must start with the rsync daemon module name (e.g.
   `backup/Test`), no leading `/`.
+- **"The destination folder on the server was not created: rsync does not create nested
+  folders…"** — the parent folder of the destination is missing: rsync creates only the
+  last folder of the path. Create the parent folder on the server beforehand (for example
+  with the browser) or set the destination one level up.
 - **"Could not log in to the FTP server: wrong login or password (server reply: …)"** — check
   the login and password (different folders may have different ones); for anonymous access
   leave both empty.

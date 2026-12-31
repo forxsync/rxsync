@@ -16,7 +16,7 @@ object FtpLs {
     private fun isLoginRefusal(code: Int): Boolean = code == 530 || code == 503 || code == 430
 
     /** Текст ошибки для пользователя: отказ входа — понятной фразой с ответом сервера. */
-    private fun describe(e: Exception): String {
+    internal fun describe(e: Exception): String {
         if (e is FtpClient.FtpException && isLoginRefusal(e.code)) {
             val reply = (e.message ?: "").trim()
             val sb = StringBuilder(org.rxsync.ui.Str.get(org.rxsync.app.R.string.ftp_login_failed))

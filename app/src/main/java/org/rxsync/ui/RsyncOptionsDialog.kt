@@ -1,7 +1,10 @@
 package org.rxsync.ui
 
+import android.app.Dialog
 import android.content.Context
+import android.content.DialogInterface
 import android.graphics.Typeface
+import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.StyleSpan
@@ -11,10 +14,17 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.annotation.StringRes
+import androidx.fragment.app.DialogFragment
+import androidx.fragment.app.FragmentActivity
 import org.rxsync.app.R
 
 /**
- * Справочник опций rsync с описаниями и диалог выбора (множественные галки).
+ * Справочник опций rsync с описаниями и окно выбора (множественные галки), которое
+ * переживает поворот экрана.
+ *
+ * Устроено так же, как [ConfirmDialog]: экран задаёт номер сценария ([show]) и отвечает
+ * на него в общем слушателе [ConfirmDialog.listen]. Нажатие «Готово» приходит с действием
+ * [ConfirmDialog.ACTION_POSITIVE] и списком опций в строке extra через пробел.
  * Служебные опции показываются серым, всегда включены и не переключаются.
  */
 object RsyncOptionsDialog {
@@ -40,10 +50,54 @@ object RsyncOptionsDialog {
     )
 
     /** Флаги, которые включает архивный режим -a. */
-    private val ARCHIVE_IMPLIED = listOf("-r", "-t", "--no-perms")
+    internal val ARCHIVE_IMPLIED = listOf("-r", "-t", "--no-perms")
 
-    fun show(ctx: Context, current: List<String>, onResult: (List<String>) -> Unit) {
-        val selected = current.toMutableSet()
+    /** Опции профиля при открытии окна. */
+    internal const val ARG_CURRENT = "arg_current"
+    internal const val ARG_SELECTED = "arg_selected"
+
+    /** Показывает окно выбора опций. */
+    fun show(
+        activity: FragmentActivity,
+        id: String,
+        current: List<String>,
+        resultKey: String = ConfirmDialog.RESULT
+    ) {
+        if (activity.isFinishing || activity.isDestroyed) return
+        val fm = activity.supportFragmentManager
+        if (fm.isDestroyed || fm.findFragmentByTag(tagOf(id)) != null) return
+        val args = Bundle()
+        args.putString(ConfirmDialog.ARG_ID, id)
+        args.putStringArrayList(ARG_CURRENT, ArrayList(current))
+        args.putString(ConfirmDialog.ARG_RESULT_KEY, resultKey)
+        val f = RsyncOptionsFragment()
+        f.arguments = args
+        f.show(fm, tagOf(id))
+    }
+
+    internal fun tagOf(id: String): String = "rx_rsync_options_$id"
+}
+
+/**
+ * Окно выбора опций rsync (см. [RsyncOptionsDialog]).
+ *
+ * Список опций и описания берутся из справочника, отмеченные опции — из аргументов окна
+ * и сохранённого состояния, поэтому после поворота окно выглядит так же.
+ */
+class RsyncOptionsFragment : DialogFragment() {
+
+    /** Ответ уже отправлен: закрытие окна после нажатия кнопки отменой не считается. */
+    private var answered = false
+
+    private val selected = LinkedHashSet<String>()
+
+    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
+        val a = requireArguments()
+        val ctx = requireContext()
+        selected.clear()
+        val saved = savedInstanceState?.getStringArrayList(RsyncOptionsDialog.ARG_SELECTED)
+        if (saved != null) selected.addAll(saved)
+        else selected.addAll(a.getStringArrayList(RsyncOptionsDialog.ARG_CURRENT).orEmpty())
         val dp = ctx.resources.displayMetrics.density
         val grey = attrColor(ctx, android.R.attr.textColorSecondary)
         val normal = attrColor(ctx, android.R.attr.textColorPrimary)
@@ -62,14 +116,14 @@ object RsyncOptionsDialog {
 
         val boxes = HashMap<String, CheckBox>()
 
-        fun title(o: Opt): CharSequence {
+        fun title(o: RsyncOptionsDialog.Opt): CharSequence {
             val flag = o.flag + " — "
             val s = SpannableString(flag + ctx.getString(o.title))
             s.setSpan(StyleSpan(Typeface.BOLD), 0, flag.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             return s
         }
 
-        for (o in ALL) {
+        for (o in RsyncOptionsDialog.ALL) {
             val cb = CheckBox(ctx)
             cb.textSize = 13f
             cb.text = title(o)
@@ -98,7 +152,7 @@ object RsyncOptionsDialog {
 
         fun applyArchiveState() {
             val archive = boxes["-a"]?.isChecked == true
-            for (f in ARCHIVE_IMPLIED) {
+            for (f in RsyncOptionsDialog.ARCHIVE_IMPLIED) {
                 val cb = boxes[f] ?: continue
                 cb.isEnabled = !archive
                 cb.alpha = if (archive) 0.55f else 1f
@@ -113,22 +167,54 @@ object RsyncOptionsDialog {
         val scroll = ScrollView(ctx)
         scroll.addView(box)
 
-        ThemedDialog.Builder(ctx)
-            .setView(scroll)
-            .setNegativeButton(R.string.common_cancel, null)
-            .setPositiveButton(R.string.common_done) { _, _ ->
-                // Порядок — как в справочнике; служебные в профиль не пишутся (они всегда при запуске).
-                val archive = boxes["-a"]?.isChecked == true
-                val result = ArrayList<String>()
-                for (o in ALL) {
-                    if (o.service) continue
-                    if (boxes[o.flag]?.isChecked != true) continue
-                    if (archive && ARCHIVE_IMPLIED.contains(o.flag)) continue
-                    result.add(o.flag)
-                }
-                onResult(result)
+        val b = ThemedDialog.Builder(ctx)
+        b.setView(scroll)
+        b.setNegativeButton(R.string.common_cancel, null)
+        b.setPositiveButton(R.string.common_done, null)
+        val dlg = b.create()
+        dlg.setOnShowListener {
+            ThemedDialog.applyTo(dlg)
+            dlg.getButton(DialogInterface.BUTTON_POSITIVE)?.setOnClickListener { onDone(boxes) }
+            dlg.getButton(DialogInterface.BUTTON_NEGATIVE)?.setOnClickListener {
+                answer(ConfirmDialog.ACTION_CANCEL, null)
+                dismissAllowingStateLoss()
             }
-            .show()
+        }
+        return dlg
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putStringArrayList(RsyncOptionsDialog.ARG_SELECTED, ArrayList(selected))
+    }
+
+    private fun onDone(boxes: HashMap<String, CheckBox>) {
+        // Порядок — как в справочнике; служебные в профиль не пишутся (они всегда при запуске).
+        val archive = boxes["-a"]?.isChecked == true
+        val result = ArrayList<String>()
+        for (o in RsyncOptionsDialog.ALL) {
+            if (o.service) continue
+            if (boxes[o.flag]?.isChecked != true) continue
+            if (archive && RsyncOptionsDialog.ARCHIVE_IMPLIED.contains(o.flag)) continue
+            result.add(o.flag)
+        }
+        answer(ConfirmDialog.ACTION_POSITIVE, result.joinToString(" "))
+        dismissAllowingStateLoss()
+    }
+
+    private fun answer(action: String, extra: String?) {
+        if (answered) return
+        answered = true
+        val a = arguments ?: return
+        val id = a.getString(ConfirmDialog.ARG_ID) ?: return
+        val resultKey = a.getString(ConfirmDialog.ARG_RESULT_KEY) ?: ConfirmDialog.RESULT
+        ConfirmDialog.send(parentFragmentManager, resultKey, id, action, extra)
+    }
+
+    override fun onCancel(dialog: DialogInterface) {
+        super.onCancel(dialog)
+        // Окно закрыто без выбора: кнопка «Назад» или касание мимо окна.
+        answer(ConfirmDialog.ACTION_CANCEL, null)
     }
 
     private fun attrColor(ctx: Context, attr: Int): Int {

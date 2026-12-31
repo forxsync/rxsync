@@ -29,7 +29,7 @@ class FoundArchive(
 object RestoreArchive {
 
     /** Папки архивов: сама папка (если это архив) или «*-Encrypted» внутри неё. */
-    fun archivesIn(s: RestoreRunner.Session, folder: String): List<Pair<String, RestoreRunner.IndexFile>> {
+    fun archivesIn(s: RestoreSession, folder: String): List<Pair<String, RestoreRunner.IndexFile>> {
         val out = ArrayList<Pair<String, RestoreRunner.IndexFile>>()
         val own = s.readIndex(folder)
         if (own != null) {
@@ -101,20 +101,20 @@ class RestoreSessions(
     /** У профиля есть сервер (архив и папка могут быть на нём). */
     private val hasServer: Boolean
 ) {
-    private var local: RestoreRunner.Session? = null
-    private var remote: RestoreRunner.Session? = null
+    private var local: RestoreSession? = null
+    private var remote: RestoreSession? = null
 
     /** Сессия нужной стороны; на устройстве — всегда, на сервере — если сервер настроен. */
-    fun forSide(local: Boolean, prompt: Ssh.HostKeyPrompt, log: (String) -> Unit): RestoreRunner.Session {
+    fun forSide(local: Boolean, prompt: Ssh.HostKeyPrompt, log: (String) -> Unit): RestoreSession {
         if (local) {
             this.local?.let { return it }
-            val s = RestoreRunner.Session(context, profile, prompt, log, true)
+            val s = RestoreSession(context, profile, prompt, log, true)
             this.local = s
             return s
         }
         if (!hasServer) throw RestoreRunner.RestoreError(org.rxsync.ui.Str.get(org.rxsync.app.R.string.srv_err_no_server_profile))
         remote?.let { return it }
-        val s = RestoreRunner.Session(context, profile, prompt, log, false)
+        val s = RestoreSession(context, profile, prompt, log, false)
         remote = s
         return s
     }

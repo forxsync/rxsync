@@ -44,7 +44,6 @@
 
         <activity
             android:name="org.rxsync.ui.MainActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -55,39 +54,33 @@
         <activity
             android:name="org.rxsync.ui.EditProfileActivity"
             android:windowSoftInputMode="adjustResize"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"
             android:parentActivityName="org.rxsync.ui.MainActivity" />
 
         <activity
             android:name="org.rxsync.ui.RestoreActivity"
             android:windowSoftInputMode="adjustResize"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"
             android:parentActivityName="org.rxsync.ui.MainActivity" />
 
         <activity
             android:name="org.rxsync.ui.LogActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"
             android:parentActivityName="org.rxsync.ui.MainActivity" />
 
         <activity
             android:name="org.rxsync.ui.SettingsActivity"
             android:windowSoftInputMode="adjustResize"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"
             android:parentActivityName="org.rxsync.ui.MainActivity" />
 
         <activity
             android:name="org.rxsync.ui.AboutActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"
             android:parentActivityName="org.rxsync.ui.MainActivity" />
 
         <activity
             android:name="org.rxsync.ui.TextPageActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"
             android:parentActivityName="org.rxsync.ui.AboutActivity" />
 

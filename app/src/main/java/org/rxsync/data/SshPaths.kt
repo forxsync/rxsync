@@ -35,6 +35,17 @@ object SshPaths {
         return r + b
     }
 
+    /**
+     * Путь окна обзора → путь для запроса к SFTP. Пустая строка — домашний каталог
+     * пользователя: при корне «/» так и остаётся, при своём корне открывается сам корень
+     * (окно показывает его как «/»).
+     */
+    fun browseToSftp(root: String, browse: String): String {
+        val r = normalize(root)
+        if (browse.isEmpty()) return if (r == "/") "" else r
+        return browseToCanonical(r, browse)
+    }
+
     /** Канонический путь → путь в пространстве имён подключения (для обзора). Вне корня — «/». */
     fun canonicalToBrowse(root: String, canonical: String): String {
         val r = normalize(root)

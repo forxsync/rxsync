@@ -1,0 +1,236 @@
+package org.rxsync.ui
+
+import android.content.Intent
+import android.widget.Toast
+import org.rxsync.app.R
+import org.rxsync.crypto.KeystoreSecret
+import org.rxsync.crypto.TransitCrypto
+import org.rxsync.data.Links
+import org.rxsync.data.Profile
+import org.rxsync.data.ProfileStore
+import org.rxsync.data.Secrets
+import org.rxsync.ops.OpsClipboard
+import org.rxsync.sync.ProfileData
+import org.rxsync.sync.RestoreRunner
+import org.rxsync.sync.RsyncRunner
+import org.rxsync.sync.ScheduleAlarm
+
+/**
+ * Меню профиля на главном экране (долгое нажатие на карточку) и действия из него:
+ * копия профиля, восстановление архива, включение и выключение, удаление, журнал.
+ */
+class MainProfileMenu(
+    private val activity: MainActivity,
+    private val state: MainState,
+    private val refresh: () -> Unit
+) {
+
+    /** Окно меню профиля. */
+    fun show(p: Profile) {
+        val items = profileMenuRes(p).map { activity.getString(it) }
+        ListDialog.show(activity, CONFIRM_PROFILE_MENU + p.id, title = Links.title(p), items = items)
+    }
+
+    /** Пункты меню профиля (долгое нажатие на карточку). */
+    private fun profileMenuRes(p: Profile): List<Int> = MainRules.profileMenu(
+        // У связанного профиля клонирования нет: он всегда идёт парой с ведущим.
+        cloneAllowed = p.linkLeaderId.isEmpty(),
+        hasRestore = RestoreRunner.candidates(p).isNotEmpty(),
+        active = p.active
+    ).map {
+        when (it) {
+            MainRules.Item.CLONE -> R.string.menu_clone
+            MainRules.Item.RESTORE -> R.string.menu_restore
+            MainRules.Item.ACTIVATE -> R.string.menu_activate
+            MainRules.Item.DEACTIVATE -> R.string.menu_deactivate
+            MainRules.Item.DELETE -> R.string.menu_delete
+            MainRules.Item.LOG -> R.string.menu_log
+        }
+    }
+
+    /** Выбран пункт меню профиля. */
+    fun onMenu(profileId: String, which: Int) {
+        val p = ProfileStore.get(profileId) ?: return
+        val id = profileMenuRes(p).getOrNull(which) ?: return
+        if (id == R.string.menu_clone) cloneProfile(p)
+        else if (id == R.string.menu_restore) openRestore(p)
+        else if (id == R.string.menu_activate || id == R.string.menu_deactivate) toggleActive(p)
+        else if (id == R.string.menu_delete) confirmDelete(p)
+        else openLog(p)
+    }
+
+    /** Деактивация/активация профиля: деактивированный не запускается и пропускается батчем. */
+    private fun toggleActive(p: Profile) {
+        ProfileStore.setActiveWithFollower(p, !p.active)
+        ScheduleAlarm.reload(activity)
+        refresh()
+        Toast.makeText(
+            activity,
+            activity.getString(if (p.active) R.string.main_profile_on else R.string.main_profile_off),
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    private fun cloneProfile(p: Profile) {
+        val follower = Links.followerOf(p.id)
+        if (follower != null) {
+            ListDialog.show(
+                activity,
+                CONFIRM_CLONE + p.id,
+                title = activity.getString(R.string.menu_clone),
+                items = listOf(activity.getString(R.string.main_clone_both), activity.getString(R.string.main_clone_main)),
+                cancel = activity.getString(R.string.common_cancel)
+            )
+            return
+        }
+        doClone(p, null, false)
+    }
+
+    /** Копия профиля (без итогов прошлых запусков); при [withFollower] — и связанный с ним. */
+    fun doClone(p: Profile, follower: Profile?, withFollower: Boolean) {
+        val base = p.name.ifBlank { activity.getString(R.string.main_profile_base) }
+        val names = ProfileStore.all().map { it.name }.toHashSet()
+        var n = 1
+        while (names.contains("$base - copy $n")) n++
+        val newId = ProfileStore.newId()
+        val copy = p.copy(
+            id = newId,
+            name = "$base - copy $n",
+            lastStatus = "",
+            lastRun = 0,
+            lastOk = false,
+            lastStopped = false,
+            lastOkRun = 0,
+            lastFiles = -1,
+            lastDeleted = 0,
+            lastBytes = -1,
+            lastOkDest = "",
+            plainWarn = false
+        )
+        ProfileStore.save(copy)
+        copySecrets(p.id, newId)
+        if (follower != null && withFollower) {
+            val fBase = follower.name.ifBlank { activity.getString(R.string.main_transit_base) }
+            var k = 1
+            while (names.contains("$fBase - copy $k")) k++
+            val fId = ProfileStore.newId()
+            val fCopy = follower.copy(
+                id = fId,
+                name = "$fBase - copy $k",
+                linkLeaderId = newId,
+                lastStatus = "",
+                lastRun = 0,
+                lastOk = false,
+                lastStopped = false,
+                lastOkRun = 0,
+                lastFiles = -1,
+                lastDeleted = 0,
+                lastBytes = -1,
+                lastOkDest = "",
+                plainWarn = false
+            )
+            ProfileStore.insertAfterLeader(newId, fCopy)
+            copySecrets(follower.id, fId)
+        }
+        ScheduleAlarm.reload(activity)
+        refresh()
+        Toast.makeText(activity, R.string.main_cloned, Toast.LENGTH_SHORT).show()
+    }
+
+    /** Пароли профиля расшифровываются во временный массив и сразу шифруются для нового профиля. */
+    private fun copySecrets(fromId: String, toId: String) {
+        val rsyncPass = Secrets.rsyncPassword(activity, fromId)
+        if (rsyncPass.isNotEmpty()) Secrets.setRsyncPassword(activity, toId, rsyncPass)
+        KeystoreSecret.wipe(rsyncPass)
+        val ftpPass = Secrets.ftpPassword(activity, fromId)
+        if (ftpPass.isNotEmpty()) Secrets.setFtpPassword(activity, toId, ftpPass)
+        KeystoreSecret.wipe(ftpPass)
+        val sshPass = Secrets.sshPassword(activity, fromId)
+        if (sshPass.isNotEmpty()) Secrets.setSshPassword(activity, toId, sshPass)
+        KeystoreSecret.wipe(sshPass)
+        val rsshPass = Secrets.rsyncSshPassword(activity, fromId)
+        if (rsshPass.isNotEmpty()) Secrets.setRsyncSshPassword(activity, toId, rsshPass)
+        KeystoreSecret.wipe(rsshPass)
+        // Шифрование архива: ключ данных и пароль переезжают вместе с копией профиля.
+        val encKey = Secrets.encKey(activity, fromId)
+        if (encKey.isNotEmpty()) Secrets.setEncKey(activity, toId, encKey)
+        TransitCrypto.wipe(encKey)
+        val encPass = Secrets.encPassword(activity, fromId)
+        if (encPass.isNotEmpty()) Secrets.setEncPassword(activity, toId, encPass)
+        KeystoreSecret.wipe(encPass)
+    }
+
+    private fun confirmDelete(p: Profile) {
+        val follower = Links.followerOf(p.id)
+        if (follower != null) {
+            ConfirmDialog.show(
+                activity,
+                CONFIRM_DELETE_LINKED,
+                title = activity.getString(R.string.main_delete_title),
+                message = activity.getString(R.string.main_delete_linked_msg, Links.title(p)),
+                neutral = activity.getString(R.string.main_delete_unlink),
+                positive = activity.getString(R.string.main_delete_both),
+                negative = activity.getString(R.string.common_cancel),
+                extra = p.id
+            )
+            return
+        }
+        ConfirmDialog.show(
+            activity,
+            CONFIRM_DELETE,
+            message = activity.getString(R.string.main_delete_msg, p.name),
+            positive = activity.getString(R.string.main_delete),
+            negative = activity.getString(R.string.common_cancel),
+            extra = p.id
+        )
+    }
+
+    /** Удаление профиля и, при согласии, его связанного ведомого. */
+    fun deleteProfile(p: Profile, follower: Profile?, deleteFollower: Boolean) {
+        if (follower != null) {
+            if (deleteFollower) {
+                RsyncRunner.stop(follower.id)
+                state.running.remove(follower.id)
+                state.lines.remove(follower.id)
+                OpsClipboard.dropProfile(follower.id)
+                ProfileStore.remove(follower.id)
+                Secrets.remove(activity, follower.id)
+                ProfileData.purge(activity, follower.id)
+            } else {
+                ProfileStore.unlink(p.id)
+            }
+        }
+        RsyncRunner.stop(p.id)
+        state.running.remove(p.id)
+        state.lines.remove(p.id)
+        OpsClipboard.dropProfile(p.id)
+        ProfileStore.remove(p.id)
+        Secrets.remove(activity, p.id)
+        ProfileData.purge(activity, p.id)
+        ScheduleAlarm.reload(activity)
+        refresh()
+    }
+
+    private fun openLog(p: Profile) {
+        activity.startActivity(
+            Intent(activity, LogActivity::class.java)
+                .putExtra(LogActivity.EXTRA_ID, p.id)
+                .putExtra(LogActivity.EXTRA_TITLE, p.name)
+        )
+    }
+
+    /** Восстановление шифрованного архива профиля из его меню. */
+    private fun openRestore(p: Profile) {
+        activity.startActivity(
+            Intent(activity, RestoreActivity::class.java)
+                .putExtra(RestoreActivity.EXTRA_PROFILE_ID, p.id)
+        )
+    }
+
+    companion object {
+        const val CONFIRM_DELETE_LINKED = "main:delete_linked"
+        const val CONFIRM_DELETE = "main:delete"
+        const val CONFIRM_PROFILE_MENU = "main:profile_menu:"
+        const val CONFIRM_CLONE = "main:clone:"
+    }
+}

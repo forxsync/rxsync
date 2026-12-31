@@ -2,6 +2,7 @@ package org.rxsync.ui
 
 import androidx.lifecycle.ViewModel
 import java.io.File
+import java.lang.ref.WeakReference
 import org.rxsync.crypto.TransitCrypto
 import org.rxsync.sync.FoundArchive
 
@@ -54,6 +55,37 @@ class RestoreState : ViewModel() {
     var progressDownload = -1
     var progressDecrypt = 0
     var progressShown = false
+
+    /** Сессии доступа к архиву и серверу профиля: переживают пересоздание экрана, пока он не закрыт. */
+    var sessions: org.rxsync.sync.RestoreSessions? = null
+
+    /**
+     * Видимый сейчас экран восстановления (null, пока экран пересоздаётся). Ссылка слабая:
+     * экран и так живёт, пока он на виду, а закрытый экран сам сбрасывает поле в null.
+     */
+    @Volatile
+    private var hostRef: WeakReference<RestoreActivity>? = null
+
+    var host: RestoreActivity?
+        get() = hostRef?.get()
+        set(value) {
+            hostRef = if (value == null) null else WeakReference(value)
+        }
+
+    /** Нажата кнопка «Остановить»: сессии отменены, ждём конца работы. */
+    var stopping = false
+
+    /** Итог восстановления — строка состояния, переживает пересоздание экрана. */
+    var finishStatus: String? = null
+
+    /** Показать сообщение об успешном завершении, когда экран на виду. */
+    var finishToast = false
+
+    /** Окно обзора открыто на устройстве (источник) или на сервере — для ответа окна. */
+    var browserSourceLocal = true
+
+    /** Окно обзора открыто на устройстве (назначение) или на сервере. */
+    var browserDestLocal = true
 
     override fun onCleared() {
         wipe(found)

@@ -39,4 +39,23 @@ object ArchivePaths {
     /** Имя последней папки пути: "/storage/Download" → "Download", "Backup/Test/APK" → "APK". */
     fun baseName(path: String): String =
         path.trim().trimEnd('/').substringAfterLast('/').trim()
+
+    /** Имя папки для источника-корня сервера: у «/» своего имени нет. */
+    const val ROOT_NAME = "root"
+
+    /** Путь — корень: «/», «//» и тому подобное; пустая строка корнем не считается. */
+    fun isRoot(path: String): Boolean {
+        val t = path.trim()
+        return t.isNotEmpty() && t.trim('/').isEmpty()
+    }
+
+    /**
+     * Имя источника для подпапки назначения и шифрованного архива: как [baseName],
+     * но у корня сервера («/») — [ROOT_NAME], иначе остаётся пустым.
+     */
+    fun sourceName(path: String): String {
+        val n = baseName(path)
+        if (n.isNotEmpty()) return n
+        return if (isRoot(path)) ROOT_NAME else ""
+    }
 }
