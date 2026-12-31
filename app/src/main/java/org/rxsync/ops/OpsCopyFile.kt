@@ -3,7 +3,10 @@ package org.rxsync.ops
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
+import org.rxsync.app.R
+import org.rxsync.ui.Str
 import org.rxsync.util.Io
+import org.rxsync.util.Storage
 
 /**
  * Копирует файл [srcPath] в [dest] (имя для строки хода — [name]); true — скопирован целиком;
@@ -20,7 +23,8 @@ internal fun OpsEngine.copyFile(srcPath: String, dest: String, name: String): Bo
                 dst.openWrite(dest).use { out -> complete = pump(inp, out, name, true) }
             }
         } catch (e: Exception) {
-            rep.fail(srcPath, e)
+            // Остановка — не сбой: исключение могло прийти от закрытия потока (FTP).
+            if (!cancelled()) rep.fail(srcPath, e)
         } finally {
             if (!complete) Io.close { dst.delete(dest, false) }
         }
@@ -32,7 +36,7 @@ private fun OpsEngine.copyFileStaged(srcPath: String, dest: String, name: String
     var tmp: File? = null
     var complete = false
     try {
-        tmp = File.createTempFile("rxsync_op_", ".tmp")
+        tmp = newTempFile(srcPath)
         src.openRead(srcPath).use { inp ->
             tmp.outputStream().use { out -> complete = pump(inp, out, name, true) }
         }
@@ -42,12 +46,30 @@ private fun OpsEngine.copyFileStaged(srcPath: String, dest: String, name: String
             }
         }
     } catch (e: Exception) {
-        rep.fail(srcPath, e)
+        if (!cancelled()) rep.fail(srcPath, e)
     } finally {
         if (tmp != null) tmp.delete()
         if (!complete) Io.close { dst.delete(dest, false) }
     }
     return complete
+}
+
+/**
+ * Временный файл для копии через буфер: в каталоге [OpsEngine.tmpDir] (кэш приложения),
+ * если он задан, с проверкой свободного места; иначе — системный временный файл.
+ */
+private fun OpsEngine.newTempFile(srcPath: String): File {
+    val dir = tmpDir ?: return File.createTempFile("rxsync_op_", ".tmp")
+    if (!dir.isDirectory && !dir.mkdirs() && !dir.isDirectory) {
+        throw OpsException(Str.get(R.string.ops_err_mkdir, dir.name))
+    }
+    val size = try {
+        src.stat(srcPath)?.size ?: -1L
+    } catch (e: Exception) {
+        -1L
+    }
+    if (size > 0 && Storage.freeBytes(dir) < size) throw OpsException(Str.get(R.string.ops_err_no_space))
+    return File.createTempFile("rxsync_op_", ".tmp", dir)
 }
 
 /**

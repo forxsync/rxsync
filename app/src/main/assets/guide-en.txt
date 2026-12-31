@@ -450,11 +450,16 @@ its own settings, including --delete.
   confirmation. A name cannot be empty, ".", "..", or contain a slash or control
   characters; the same rule applies to "New folder".
 • Task progress — a window with a status line (file name, size and speed) and a
-  "Stop" button; a partly written destination file is removed, what was done before stays.
+  "Stop" button; a partly written destination file is removed, a partly copied new
+  folder is removed entirely, the old object being replaced stays in place until the copy
+  is ready, what was done before stays.
 • Result — an "Operation complete" window ("Operation finished with failures" when
-  there were failures) with the text "Completed: N, skipped: M" and a list of failures
+  there were failures, "Operation stopped" when stopped) with the text "Completed: N,
+  skipped: M" ("Stopped: completed N, skipped M" when stopped) and a list of failures
   with paths; the "Close" button closes it. After a failure the task continues with the
-  next object.
+  next object. If a name conflict question finds the app in the background (nobody to
+  ask), the task stops and the object is skipped. A stop is not a completed transfer:
+  "Cut → Paste" keeps the clipboard.
 
 5. rsync options
 ----------------

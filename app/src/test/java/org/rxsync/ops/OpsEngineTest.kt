@@ -228,6 +228,77 @@ class OpsEngineTest {
     }
 
     @Test
+    fun copyReplaceFailureKeepsOldAndDropsTemp() {
+        val ops = MemOps()
+        ops.file("/a/f.txt", "новое")
+        ops.deny.add("/a/f.txt")
+        ops.file("/b/f.txt", "старое")
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.REPLACE })
+            .copy(listOf(item("/a/f.txt")), "/b")
+        assertEquals(0, res.done)
+        assertEquals(1, res.failures.size)
+        // Старый объект цел, временного имени не осталось.
+        assertEquals("старое", ops.text("/b/f.txt"))
+        assertNull(ops.text("/b/f.txt.rxsync-part"))
+    }
+
+    @Test
+    fun copyReplaceStopKeepsOldAndDropsTemp() {
+        val ops = MemOps()
+        ops.file("/a/f.txt", "новое")
+        ops.file("/b/f.txt", "старое")
+        var stop = false
+        ops.afterOpen = { stop = true }
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.REPLACE }, { stop })
+            .copy(listOf(item("/a/f.txt")), "/b")
+        assertEquals(0, res.done)
+        assertTrue(res.stopped)
+        assertEquals("старое", ops.text("/b/f.txt"))
+        assertNull(ops.text("/b/f.txt.rxsync-part"))
+    }
+
+    @Test
+    fun copyReplaceFolderKeepsOldOnFailure() {
+        val ops = MemOps()
+        ops.file("/a/x.txt", "новый")
+        ops.deny.add("/a/x.txt")
+        ops.file("/b/a/x.txt", "старый")
+        ops.file("/b/a/y.txt", "чужой")
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.REPLACE })
+            .copy(listOf(item("/a", dir = true)), "/b")
+        assertEquals(0, res.done)
+        assertEquals(1, res.failures.size)
+        assertEquals("старый", ops.text("/b/a/x.txt"))
+        assertEquals("чужой", ops.text("/b/a/y.txt"))
+        assertFalse(ops.dirs.contains("/b/a.rxsync-part"))
+    }
+
+    @Test
+    fun copySameSpaceIntoItselfFails() {
+        val src = MemOps()
+        val dst = MemOps()
+        src.file("/a/x.txt", "икс")
+        dst.dir("/a/sub")
+        val res = OpsEngine(src, dst, TestEvents { OpsChoice.SKIP }, sameSpace = true)
+            .copy(listOf(item("/a", dir = true)), "/a/sub")
+        assertEquals(0, res.done)
+        assertEquals(1, res.failures.size)
+        assertNull(dst.text("/a/sub/a/x.txt"))
+    }
+
+    @Test
+    fun copyDifferentSpaceIntoLookalikePathAllowed() {
+        val src = MemOps()
+        val dst = MemOps()
+        src.file("/a/x.txt", "икс")
+        dst.dir("/a/sub")
+        val res = OpsEngine(src, dst, TestEvents { OpsChoice.SKIP })
+            .copy(listOf(item("/a", dir = true)), "/a/sub")
+        assertEquals(1, res.done)
+        assertEquals("икс", dst.text("/a/sub/a/x.txt"))
+    }
+
+    @Test
     fun copyOneStreamAtATimeWritesFile() {
         val ops = MemOps()
         ops.dualStreams = false
@@ -240,6 +311,28 @@ class OpsEngineTest {
         assertEquals("привет", ops.text("/b/f.txt"))
         assertEquals(1, ops.maxOpen)
         assertEquals(0, ops.openNow)
+    }
+
+    @Test
+    fun copyStagedTempFileGoesToGivenDir() {
+        val ops = MemOps()
+        ops.dualStreams = false
+        ops.file("/a/f.txt", "привет")
+        ops.dir("/b")
+        val tmp = org.junit.rules.TemporaryFolder()
+        tmp.create()
+        try {
+            val dir = java.io.File(tmp.root, "ops-tmp")
+            val res = OpsEngine(ops, ops, TestEvents { OpsChoice.SKIP }, tmpDir = dir)
+                .copy(listOf(item("/a/f.txt")), "/b")
+            // Каталог создан, временный файл убран после копирования.
+            assertEquals(1, res.done)
+            assertEquals("привет", ops.text("/b/f.txt"))
+            assertTrue(dir.isDirectory)
+            assertEquals(0, dir.list()?.size ?: 0)
+        } finally {
+            tmp.delete()
+        }
     }
 
     @Test

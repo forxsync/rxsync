@@ -13,11 +13,8 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Окна файловых операций: ход задания ([OpsRunDialog]) и вопрос о существующем объекте
- * назначения ([OpsAskDialog]).
- *
- * Задание идёт в фоновом потоке и ждёт ответа на защёлке, а окна показывает передний
- * экран — так же, как окна ключа SSH и сертификата FTPS ([PendingPrompts]). Состояние
- * хранится здесь, поэтому поворот экрана окна не теряет.
+ * назначения ([OpsAskDialog]). Состояние хранится здесь, поэтому поворот экрана окна
+ * не теряет.
  */
 object OpsDialogs {
 
@@ -159,6 +156,13 @@ object OpsDialogs {
             options, choices
         )
         pending = ask
+        if (foreground == null) {
+            // Спросить некого (приложение в фоне или экран закрывается): не ждём
+            // таймаутом — задание останавливается, объект пропускается.
+            pending = null
+            stop()
+            return OpsChoice.SKIP
+        }
         main.post { showAsk() }
         val ok = try {
             ask.latch.await(ASK_MINUTES, TimeUnit.MINUTES) && ask.result >= 0
@@ -190,15 +194,24 @@ object OpsDialogs {
 
     // ---------- передний экран ----------
 
-    /** Экран вышел на передний план: показать ожидающие окна в нём. */
+    /**
+     * Экран вышел на передний план: показать ожидающие окна в нём, а окна, которых быть
+     * не должно (задание завершилось, пока приложение было в фоне; вопрос уже снят), —
+     * убрать.
+     */
     fun onResumed(activity: FragmentActivity) {
         foreground = activity
-        if (running) main.post { showProgress() }
-        if (pending != null) main.post { showAsk() }
+        if (running) main.post { showProgress() } else main.post { hideProgress() }
+        if (pending != null) main.post { showAsk() } else main.post { hideAsk() }
     }
 
-    /** Экран ушёл с переднего плана: в нём окно больше не показываем. */
+    /**
+     * Экран ушёл с переднего плана: в нём окно больше не показываем. При повороте экран
+     * скоро вернётся в новом виде — передний план не снимается, вопрос о конфликте
+     * не считается «без экрана».
+     */
     fun onPaused(activity: FragmentActivity) {
+        if (activity.isChangingConfigurations) return
         if (foreground === activity) foreground = null
     }
 

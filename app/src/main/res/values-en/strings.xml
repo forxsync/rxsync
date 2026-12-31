@@ -345,6 +345,7 @@
     <string name="ops_err_into_self">A folder cannot be copied or moved into itself</string>
     <string name="ops_err_link">Symbolic link %1$s is not copied</string>
     <string name="ops_err_list">Could not read folder %1$s</string>
+    <string name="ops_err_no_space">Not enough space on the device for the temporary copy file</string>
     <string name="ops_err_mkdir">Could not create folder %1$s</string>
     <string name="ops_err_read">Could not open file %1$s</string>
     <string name="ops_err_rename">Could not rename %1$s</string>
@@ -379,7 +380,10 @@
     <string name="ops_stopping">Stopping…</string>
     <string name="ops_summary">Completed: %1$d, skipped: %2$d</string>
     <string name="ops_summary_fail">Completed: %1$d, skipped: %2$d, failed: %3$d</string>
+    <string name="ops_summary_stop">Stopped: completed %1$d, skipped %2$d</string>
+    <string name="ops_summary_stop_fail">Stopped: completed %1$d, skipped %2$d, failures: %3$d</string>
     <string name="ops_done">Operation complete</string>
+    <string name="ops_done_stop">Operation stopped</string>
     <string name="ops_done_fail">Operation finished with failures</string>
     <string name="ops_conflict_title">The object already exists</string>
     <string name="ops_conflict_msg">“%1$s” already exists in the destination folder.</string>
