@@ -15,7 +15,12 @@ internal object OpsReplace {
 
     private val STALE = Regex("""\.rxsync-(part|old)-[0-9a-f]{6}$""")
 
-    fun partName(ops: FileOps, dir: String, name: String): String = freeName(ops, dir, ".$name$PART")
+    fun partName(ops: FileOps, dir: String, name: String): String {
+        // Длинное имя не влезает в предел файловой системы — берём короткое без имени.
+        val full = ".$name$PART"
+        val prefix = if (full.toByteArray().size + SUFFIX > NAME_MAX) PART else full
+        return freeName(ops, dir, prefix)
+    }
 
     /** Резервное имя для старого объекта [name] (скрытое: «.rxsync-old-xxxxxx»). */
     fun oldName(ops: FileOps, dir: String): String = freeName(ops, dir, OLD)
@@ -24,17 +29,18 @@ internal object OpsReplace {
         for (i in 0 until TRIES) {
             val name = prefix + suffix()
             val path = OpsPath.join(dir, name)
+            // Ошибку проверки считаем занятым именем: поверх неизвестного не пишем.
             val busy = try {
                 ops.stat(path) != null
             } catch (e: Exception) {
-                false
+                true
             }
             if (!busy) return name
         }
         throw OpsException(Str.get(R.string.ops_err_rename, prefix))
     }
 
-    private fun suffix(): String = buildString(6) { repeat(6) { append(CHARS[random.nextInt(CHARS.length)]) } }
+    private fun suffix(): String = buildString(SUFFIX) { repeat(SUFFIX) { append(CHARS[random.nextInt(CHARS.length)]) } }
 
     /** Наше ли это имя (остаток прошлой замены или прерванного задания). */
     fun isOurs(name: String): Boolean = STALE.containsMatchIn(name)
@@ -54,4 +60,6 @@ internal object OpsReplace {
     }
 
     private const val TRIES = 5
+    private const val SUFFIX = 6
+    private const val NAME_MAX = 255
 }

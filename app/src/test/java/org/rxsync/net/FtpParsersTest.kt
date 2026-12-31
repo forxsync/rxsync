@@ -51,6 +51,19 @@ class FtpParsersTest {
         assertNotNull(link)
         assertFalse(link!!.dir)
         assertEquals("link", link.name)
+        assertTrue(link.link)
+        assertFalse(file!!.link)
+    }
+
+    @Test
+    fun mlsxMarksSymlink() {
+        val link = FtpParsers.parseMlsx("type=OS.unix=slink;size=6; link")
+        assertNotNull(link)
+        assertTrue(link!!.link)
+        assertFalse(link.dir)
+        val file = FtpParsers.parseMlsx("type=file;size=1; doc.txt")
+        assertNotNull(file)
+        assertFalse(file!!.link)
     }
 
     @Test

@@ -17,7 +17,7 @@ if (keystorePropsFile != null) {
 def hasReleaseSigning = keystorePropsFile != null
 
 // Внутренние (dev) сборки: buildType debug, свой пакет org.rxsync.app.debug и своя
-// (debug) подпись, versionName вида «0.9.1-dev.N», versionCode из отдельного диапазона
+// (debug) подпись, versionName вида «<devBase>-dev.N», versionCode из отдельного диапазона
 // 1 000 000 + N. Публичную нумерацию они не занимают: её меняет только релиз
 // (0.9.1-beta — versionCode 198, 0.9.2-beta — 199 и так далее).
 // Номер внутренней сборки — rxsync.devBuild в gradle.properties (или RXSYNC_DEV_BUILD).

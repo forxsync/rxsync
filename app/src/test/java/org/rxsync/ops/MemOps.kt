@@ -36,6 +36,15 @@ internal class MemOps : FileOps {
     /** Переименование поверх существующего объекта не удаётся (сервер без замены). */
     var denyRenameOver = false
 
+    /** Не удаётся переименовать объекты с этих путей (например, увести назначение в резерв). */
+    val denyRenameFrom = HashSet<String>()
+
+    /** Не удаётся переименовать временную копию замены («.rxsync-part-…»). */
+    var denyRenamePart = false
+
+    /** Проверка временного имени замены даёт сбой (stat бросает исключение). */
+    var statFailPart = false
+
     /** Что выполнить после открытия файла на чтение (для проверки остановки). */
     var afterOpen: (() -> Unit)? = null
 
@@ -85,6 +94,7 @@ internal class MemOps : FileOps {
 
     override fun stat(path: String): OpsEntry? {
         val p = OpsPath.trim(path)
+        if (statFailPart && p.contains(".rxsync-part-")) throw OpsException("сбой проверки $p")
         if (links.contains(p)) return OpsEntry(OpsPath.name(p), false, 0L, true)
         if (dirs.contains(p)) return OpsEntry(OpsPath.name(p), true, -1L)
         val b = files[p] ?: return null
@@ -111,6 +121,8 @@ internal class MemOps : FileOps {
         val f = OpsPath.trim(from)
         val t = OpsPath.trim(to)
         if (denyRename.contains("$f|$t")) throw OpsException("не переименовать $f")
+        if (denyRenameFrom.contains(f)) throw OpsException("не переименовать $f")
+        if (denyRenamePart && f.contains(".rxsync-part-")) throw OpsException("не переименовать $f")
         if (denyRenameOver && (files.containsKey(t) || dirs.contains(t) || links.contains(t))) {
             throw OpsException("занято $t")
         }

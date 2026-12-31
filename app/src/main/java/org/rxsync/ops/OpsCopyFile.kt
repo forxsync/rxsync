@@ -35,15 +35,18 @@ private fun OpsEngine.copyFileStaged(srcPath: String, dest: String, name: String
     var complete = false
     try {
         tmp = newTempFile(srcPath)
+        var first = false
+        var second = false
         src.openRead(srcPath).use { inp ->
-            tmp.outputStream().use { out -> complete = pump(inp, out, name, true) }
+            tmp.outputStream().use { out -> first = pump(inp, out, name, true) }
         }
-        if (complete) {
-            complete = false
+        if (first) {
             tmp.inputStream().use { inp ->
-                dst.openWrite(dest).use { out -> complete = pump(inp, out, name, false) }
+                dst.openWrite(dest).use { out -> second = pump(inp, out, name, false) }
             }
         }
+        // Копия полная только после того, как оба потока закрылись без ошибок.
+        complete = first && second
     } catch (e: Exception) {
         if (!cancelled()) rep.fail(srcPath, e)
     } finally {

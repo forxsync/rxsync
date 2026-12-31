@@ -323,6 +323,67 @@ class OpsEngineTest {
     }
 
     @Test
+    fun copyReplaceFailsWhenBackupDenied() {
+        val ops = MemOps()
+        ops.file("/a/f.txt", "новое")
+        ops.file("/b/f.txt", "старое")
+        ops.denyRenameOver = true
+        ops.denyRenameFrom.add("/b/f.txt")
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.REPLACE })
+            .copy(listOf(item("/a/f.txt")), "/b")
+        // Назначение не увелось в резерв: это сбой, а не тихий отказ.
+        assertEquals(0, res.done)
+        assertEquals(1, res.failures.size)
+        assertEquals("старое", ops.text("/b/f.txt"))
+        assertEquals("новое", ops.text("/a/f.txt"))
+        assertFalse(hasTemp(ops))
+    }
+
+    @Test
+    fun copyReplaceFailsWhenCopyNotRenamed() {
+        val ops = MemOps()
+        ops.file("/a/f.txt", "новое")
+        ops.file("/b/f.txt", "старое")
+        ops.denyRenameOver = true
+        ops.denyRenamePart = true
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.REPLACE })
+            .copy(listOf(item("/a/f.txt")), "/b")
+        // Новый объект не встал на место, старый возвращён — в итоге сбой.
+        assertEquals(0, res.done)
+        assertEquals(1, res.failures.size)
+        assertEquals("старое", ops.text("/b/f.txt"))
+        assertFalse(hasTemp(ops))
+    }
+
+    @Test
+    fun copyReplaceNameCheckErrorKeepsOld() {
+        val ops = MemOps()
+        ops.file("/a/f.txt", "новое")
+        ops.file("/b/f.txt", "старое")
+        ops.statFailPart = true
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.REPLACE })
+            .copy(listOf(item("/a/f.txt")), "/b")
+        // Ошибка проверки имени не считается свободным именем: замена не делается.
+        assertEquals(0, res.done)
+        assertEquals(1, res.failures.size)
+        assertEquals("старое", ops.text("/b/f.txt"))
+    }
+
+    @Test
+    fun copyReplaceLongNameUsesShortTemp() {
+        val ops = MemOps()
+        val name = "f".repeat(240) + ".txt"
+        ops.file("/a/$name", "новое")
+        ops.file("/b/$name", "старое")
+        ops.denyRenameOver = true
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.REPLACE })
+            .copy(listOf(item("/a/$name")), "/b")
+        assertEquals(1, res.done)
+        assertEquals("новое", ops.text("/b/$name"))
+        assertFalse(hasTemp(ops))
+    }
+
+    @Test
     fun copyReplaceThroughBackupWhenRenameOverFails() {
         val ops = MemOps()
         ops.file("/a/f.txt", "новое")
@@ -332,6 +393,22 @@ class OpsEngineTest {
             .copy(listOf(item("/a/f.txt")), "/b")
         assertEquals(1, res.done)
         assertEquals("новое", ops.text("/b/f.txt"))
+        assertFalse(hasTemp(ops))
+    }
+
+    @Test
+    fun moveSameSideFailsWhenBackupDenied() {
+        val ops = MemOps()
+        ops.file("/a/f.txt", "новый")
+        ops.file("/b/f.txt", "старый")
+        ops.denyRenameOver = true
+        ops.denyRenameFrom.add("/b/f.txt")
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.REPLACE })
+            .move(listOf(item("/a/f.txt")), "/b")
+        assertEquals(0, res.done)
+        assertEquals(1, res.failures.size)
+        assertEquals("старый", ops.text("/b/f.txt"))
+        assertEquals("новый", ops.text("/a/f.txt"))
         assertFalse(hasTemp(ops))
     }
 
@@ -402,6 +479,22 @@ class OpsEngineTest {
         assertTrue(res.failures.isEmpty())
         assertEquals("привет", ops.text("/b/f.txt"))
         assertEquals(1, ops.maxOpen)
+        assertEquals(0, ops.openNow)
+    }
+
+    @Test
+    fun copyStagedCloseErrorLeavesNoDest() {
+        val ops = MemOps()
+        ops.dualStreams = false
+        ops.file("/a/f.txt", "привет")
+        ops.dir("/b")
+        ops.closeFail.add("/b/f.txt")
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.SKIP })
+            .copy(listOf(item("/a/f.txt")), "/b")
+        // Ошибка закрытия на записи на сервер — копия неполная, файл назначения убран.
+        assertEquals(0, res.done)
+        assertEquals(1, res.failures.size)
+        assertNull(ops.text("/b/f.txt"))
         assertEquals(0, ops.openNow)
     }
 
