@@ -60,4 +60,14 @@ class ArchiveTreeTest {
         assertEquals("", ArchiveTree.parent("a.txt"))
         assertEquals("", ArchiveTree.parent("/a.txt"))
     }
+
+    @Test
+    fun find_folder_by_path() {
+        val root = ArchiveTree.build(listOf(e("Док/вложенный/b.txt"), e("Док/a.txt")))
+        assertEquals("", ArchiveTree.find(root, "")!!.path)
+        assertEquals("Док/вложенный", ArchiveTree.find(root, "Док/вложенный")!!.path)
+        assertEquals(2, ArchiveTree.find(root, "/Док")!!.children.size)
+        assertEquals(null, ArchiveTree.find(root, "Док/нет"))
+        assertEquals(null, ArchiveTree.find(root, "Док/a.txt"))
+    }
 }

@@ -229,6 +229,7 @@ class RestoreRunUi(
     }
 
     private fun showRunningUi() {
+        updateStart()
         binding.restoreStart.isEnabled = false
         binding.restoreStop.visibility = View.VISIBLE
         binding.restoreStop.isEnabled = !state.stopping

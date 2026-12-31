@@ -10,7 +10,7 @@ import org.rxsync.data.Profile
  * расшифровка в выбранную папку. */
 object RestoreRunner {
 
-    private const val ARCHIVE_SUFFIX = "-Encrypted"
+    const val ARCHIVE_SUFFIX = "-Encrypted"
     const val DATA_DIR = "data"
     const val INDEX_NAME = ".rxsync-index"
 

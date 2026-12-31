@@ -45,7 +45,8 @@ object BrowserDialog {
         switchLabel: String?,
         otherPath: String?,
         otherMissingMessage: String,
-        serverRoot: String = "/"
+        serverRoot: String = "/",
+        archiveView: Boolean = false
     ) {
         val act = activity as? FragmentActivity ?: return
         val vm = ViewModelProvider(act, ViewModelProvider.NewInstanceFactory())
@@ -53,7 +54,7 @@ object BrowserDialog {
         // Прежнее окно с тем же номером (осталось после поворота или не успело закрыться) — убираем.
         vm.windows.remove(id)?.close()
         vm.windows[id] = BrowserWindow(
-            id, profile, local, title, switchLabel, otherPath, otherMissingMessage, serverRoot, startPath
+            id, profile, local, title, switchLabel, otherPath, otherMissingMessage, serverRoot, startPath, archiveView
         )
         BrowserFragment.newInstance(id).show(act.supportFragmentManager, tagOf(id))
     }

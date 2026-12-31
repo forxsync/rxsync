@@ -42,6 +42,17 @@ object ArchiveTree {
             .sortedBy { it.path.lowercase() }
     }
 
+    /** Папка дерева по пути от корня (пусто — корень); null — такой папки нет. */
+    fun find(root: ArchiveNode, path: String): ArchiveNode? {
+        val p = path.trim('/')
+        if (p.isEmpty()) return root
+        var cur = root
+        for (part in p.split('/')) {
+            cur = cur.children.firstOrNull { it.dir && it.name == part } ?: return null
+        }
+        return cur
+    }
+
     /** Путь без последнего имени — родительская папка («a/b.txt» → «a», «b.txt» → «»). */
     fun parent(path: String): String {
         val cut = path.lastIndexOf('/')

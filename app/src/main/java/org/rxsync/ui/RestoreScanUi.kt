@@ -232,7 +232,7 @@ private val RestoreActivity.act: RestoreActivity get() = this
         state.selected = null
         showKeyBlock(false)
         binding.restoreSummary.visibility = View.GONE
-        binding.restoreStart.isEnabled = false
+        updateStart()
     }
 
     internal fun RestoreActivity.showKeyBlock(show: Boolean) {

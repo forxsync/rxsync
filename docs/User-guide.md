@@ -634,6 +634,23 @@ left by earlier runs).
    "Continue" keeps the screen open. Closing the screen in another way (from the recent
    apps list) also stops the restore.
 
+**"View contents"** — the "Archive view" window for an opened archive (the button is also in
+the archive list after the key or password is entered). The file tree is built from the
+index: nothing is downloaded or decrypted while you browse. Tap a folder to open it; use
+"Up" to go back. A short tap on a file marks or unmarks it, a long tap on a folder marks or
+unmarks all files inside it; "Mark all" and "Clear marks" apply to the files of the current
+folder or to the search results. Search looks for files by name in every folder of the
+archive.
+
+"Restore to device…" and "Restore to server…" decrypt only the marked files into the folder
+chosen in the browser (the server is only the one of this same profile). Only the objects of
+the marked files are downloaded; no extra decrypted copies are left on the device or on the
+server. The "Skip already restored" check box works as in a full restore. With the "Rsync
+(daemon)" access type only restoring to the device is available: the "Restore to server…"
+button is disabled. In the browser opened from the main screen, opening a `*-Encrypted`
+folder also opens the "Archive view" window instead of the folder list. The window has an
+"i" tip with the same explanation.
+
 Details: objects from the server are downloaded one by one into a temporary folder and
 deleted after decryption; every file is verified by SHA-256 and written via `.part`. The
 archive is only read. When restoring to a server the files are decrypted into a temporary

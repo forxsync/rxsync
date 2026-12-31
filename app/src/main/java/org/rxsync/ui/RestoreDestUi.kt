@@ -1,6 +1,7 @@
 package org.rxsync.ui
 
 import android.content.Context
+import android.view.View
 import androidx.core.content.edit
 import org.rxsync.app.R
 import org.rxsync.data.Diag
@@ -74,6 +75,8 @@ import java.io.File
             keyPrompt = state.keyPrompt,
             destReady = RestoreRules.destReady(state.destLocal, state.destServerPath)
         )
+        // «Просмотреть содержимое» — только у открытого архива и пока не идёт восстановление.
+        binding.restoreBrowse.visibility = if (open && !state.running) View.VISIBLE else View.GONE
     }
 
     internal fun RestoreActivity.hasStorage(): Boolean = Storage.hasAccess(this)
