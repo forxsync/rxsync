@@ -9,6 +9,7 @@ Interface and guide languages: русский, English, 简体中文. [Русс�
 ## Features
 
 - Profiles: syncing over rsync (daemon or over SSH); browsing server folders over FTP/FTPS (including anonymous), SFTP or an rsync daemon.
+- File operations in the folder browser: copy, “Cut” and “Paste” with a shared clipboard, delete and rename — on the device and on the server.
 - rsync over SSH: uses `rxssh` and the sshj SSH client; SSH keys — import of OpenSSH/PEM/PuTTY and Ed25519 key creation; server key verification (TOFU) with a trusted-key list.
 - Schedule: a common time in Settings and an individual schedule per profile; the schedule is recalculated after reboot, app update, time zone change and time change.
 - Linked (transit) profile: “device → local folder → server” sync using two profiles.
