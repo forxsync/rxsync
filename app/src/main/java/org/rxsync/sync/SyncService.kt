@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
+import org.rxsync.data.AppSettings
 import org.rxsync.data.Diag
 import org.rxsync.data.Links
 import org.rxsync.data.Profile
@@ -37,6 +38,7 @@ class SyncService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val ids = intent?.getStringArrayListExtra(EXTRA_IDS).orEmpty()
+        val firedAt = intent?.getLongExtra(EXTRA_FIRED_AT, 0L) ?: 0L
         // Добавление в очередь и запуск потока — под одной блокировкой с workLoop
         // (внутри SyncQueue): иначе профиль, добавленный в момент остановки, мог потеряться.
         val startWorker = queue.start(ids, startId)
@@ -47,11 +49,18 @@ class SyncService : Service() {
             Diag.warn("SyncService", e)
             false
         }
+        if (foreground && firedAt > 0) {
+            // Запуск по расписанию состоялся: время срабатывания отмечает служба — только
+            // она знает, что передний план действительно включился.
+            AppSettings.setScheduleLastFire(this, firedAt)
+            AppSettings.setScheduleRetryCount(this, 0)
+        }
         if (!foreground && startWorker) {
             // Без уведомления фоновая служба не имеет права работать: система
             // останавливает её и завершает приложение. Синхронизацию не запускаем,
-            // снимаем отметку о работе и останавливаемся.
+            // снимаем отметку о работе, пишем причину в журнал профилей и останавливаемся.
             queue.clearWorking()
+            onForegroundFailed(ids)
             stopSelf(startId)
             return START_NOT_STICKY
         }
@@ -62,6 +71,23 @@ class SyncService : Service() {
             return START_NOT_STICKY
         }
         return START_NOT_STICKY
+    }
+
+    /**
+     * Передний план не включился: причина — в журнал каждого профиля и уведомлением,
+     * повтор — как при отказе запуска из фона (время запуска не отмечалось).
+     */
+    private fun onForegroundFailed(ids: List<String>) {
+        val text = getString(R.string.schedule_fg_failed_note)
+        for (id in ids) {
+            RsyncRunner.appendNote(this, id, text)
+            ProfileStore.get(id)?.let { Notifier.blocked(this, it, text) }
+        }
+        val attempts = AppSettings.scheduleRetryCount(this) + 1
+        AppSettings.setScheduleRetryCount(this, attempts)
+        if (SyncStart.shouldRetry(attempts)) {
+            ScheduleAlarm.scheduleRetry(this, System.currentTimeMillis() + SyncStart.RETRY_DELAY_MS)
+        }
     }
 
     private fun work() {
@@ -224,15 +250,21 @@ class SyncService : Service() {
 
     companion object {
         private const val EXTRA_IDS = "ids"
+        private const val EXTRA_FIRED_AT = "firedAt"
         private const val FG_ID = 7101
         /** Предел удержания: страховка на случай, если служба завершится не штатно. */
         private const val WAKE_TIMEOUT_MS = 6L * 60 * 60 * 1000
 
-        /** Запускает службу. [SyncStart.Result.BLOCKED] — система не разрешила фоновую службу. */
-        fun start(context: Context, profileIds: List<String>): SyncStart.Result {
+        /**
+         * Запускает службу. [firedAt] — время срабатывания расписания (0 — не по
+         * расписанию): его отмечает сама служба после выхода на передний план.
+         * [SyncStart.Result.BLOCKED] — система не разрешила фоновую службу.
+         */
+        fun start(context: Context, profileIds: List<String>, firedAt: Long = 0L): SyncStart.Result {
             if (profileIds.isEmpty()) return SyncStart.Result.EMPTY
             val i = Intent(context.applicationContext, SyncService::class.java)
                 .putStringArrayListExtra(EXTRA_IDS, ArrayList(profileIds))
+                .putExtra(EXTRA_FIRED_AT, firedAt)
             try {
                 ContextCompat.startForegroundService(context.applicationContext, i)
             } catch (e: Exception) {

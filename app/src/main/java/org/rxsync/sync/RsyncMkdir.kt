@@ -17,7 +17,8 @@ internal object RsyncMkdir {
         RsyncBrowse.needLogin(context, profile, parentPath)?.let { return it }
         val rsync = Binaries.rsync(context)
             ?: return context.getString(R.string.browser_rsync_error)
-        val empty = File(context.cacheDir, "rsync_empty")
+        // Своя пустая папка на каждое создание: одновременные вызовы не пересекутся.
+        val empty = File(context.cacheDir, "rsync_empty_" + System.nanoTime())
         try {
             empty.mkdirs()
         } catch (e: Exception) {
@@ -25,7 +26,15 @@ internal object RsyncMkdir {
         }
         val target = RsyncList.join(parentPath, name)
         val args = RsyncList.mkdirArgs(rsync.absolutePath, profile, target, empty.absolutePath)
-        val out = RsyncBrowse.exec(context, profile, args)
+        val out = try {
+            RsyncBrowse.exec(context, profile, args)
+        } finally {
+            // Пустая папка больше не нужна: убираем, чтобы кэш не рос.
+            try {
+                empty.delete()
+            } catch (ignored: Exception) {
+            }
+        }
         if (out.code < 0) return context.getString(R.string.browser_rsync_error)
         val err = RsyncList.error(out.lines, out.code) ?: return null
         return if (RsyncList.readOnly(err)) context.getString(R.string.browser_rsync_readonly) else err
