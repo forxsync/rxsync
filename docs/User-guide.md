@@ -450,7 +450,11 @@ its own settings, including `--delete`.
 - **Task progress** — a window with a status line (file name, size and speed) and a
   "Stop" button; a partly written destination file is removed, a partly copied new
   folder is removed entirely, the old object being replaced stays in place until the copy
-  is ready, what was done before stays.
+  is ready, what was done before stays. On replacement the new copy is written under a
+  hidden name and the old object is moved aside under a hidden name like `.rxsync-old-…`;
+  such leftovers after a failure are removed at the next replacement in that folder.
+- **If the old object could not be put back** (the server refused to rename twice in a
+  row), the result adds the hidden name under which it was left in the folder.
 - **Result** — an "Operation complete" window ("Operation finished with failures" when
   there were failures, "Operation stopped" when stopped) with the text "Completed: N,
   skipped: M" ("Stopped: completed N, skipped M" when stopped) and a list of failures

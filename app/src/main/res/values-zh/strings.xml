@@ -344,6 +344,7 @@
     <string name="ops_err_deep">文件夹嵌套层级过深：%1$s</string>
     <string name="ops_err_into_self">不能将文件夹复制或移动到自身</string>
     <string name="ops_err_link">符号链接 %1$s 不会被复制</string>
+    <string name="ops_err_kept">%1$s。原对象以隐藏名称 %2$s 留在文件夹中</string>
     <string name="ops_err_list">无法读取文件夹 %1$s</string>
     <string name="ops_err_no_space">设备空间不足，无法创建临时副本文件</string>
     <string name="ops_err_mkdir">无法创建文件夹 %1$s</string>

@@ -344,6 +344,7 @@
     <string name="ops_err_deep">Folders are nested too deeply: %1$s</string>
     <string name="ops_err_into_self">A folder cannot be copied or moved into itself</string>
     <string name="ops_err_link">Symbolic link %1$s is not copied</string>
+    <string name="ops_err_kept">%1$s. The previous item was left in the folder under the hidden name %2$s</string>
     <string name="ops_err_list">Could not read folder %1$s</string>
     <string name="ops_err_no_space">Not enough space on the device for the temporary copy file</string>
     <string name="ops_err_mkdir">Could not create folder %1$s</string>

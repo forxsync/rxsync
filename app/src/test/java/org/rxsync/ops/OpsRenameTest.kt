@@ -193,6 +193,22 @@ class OpsRenameTest {
     }
 
     @Test
+    fun renameReportsKeptBackupWhenReturnFails() {
+        val ops = MemOps()
+        ops.file("/a/old/x.txt", "старый")
+        ops.file("/a/new/y.txt", "назначение")
+        ops.denyRenameOver = true
+        ops.denyRename.add("/a/old|/a/new")
+        ops.denyRenameOld = true
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.REPLACE }).rename(item("/a/old", true), "new")
+        assertEquals(0, res.done)
+        assertEquals(1, res.failures.size)
+        // Вернуть старый не удалось: он остался под скрытым именем, а не потерялся.
+        assertEquals("старый", ops.text("/a/old/x.txt"))
+        assertTrue(ops.dirs.any { it.startsWith("/a/") && it.contains(".rxsync-old-") })
+    }
+
+    @Test
     fun renameOverThroughBackupWhenRenameOverFails() {
         val ops = MemOps()
         ops.file("/a/old/x.txt", "старый")

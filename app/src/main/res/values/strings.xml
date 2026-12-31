@@ -343,6 +343,7 @@
     <string name="ops_err_delete">Не удалось удалить %1$s</string>
     <string name="ops_err_deep">Слишком глубокая вложенность папок: %1$s</string>
     <string name="ops_err_into_self">Папку нельзя копировать или переносить в саму себя</string>
+    <string name="ops_err_kept">%1$s. Прежний объект остался в папке под скрытым именем %2$s</string>
     <string name="ops_err_link">Символическая ссылка %1$s не копируется</string>
     <string name="ops_err_list">Не удалось прочитать папку %1$s</string>
     <string name="ops_err_no_space">Недостаточно места на устройстве для временного файла копии</string>
