@@ -14,14 +14,9 @@ import java.io.File
 import androidx.core.net.toUri
 
 /**
- * Доступ к папкам в общей памяти устройства.
- *
- * На Android 11 и новее обычные разрешения на память не дают доступа к папкам в общей
- * памяти (Download, Documents и другим), а rsync работает с обычными путями файловой
- * системы. Поэтому на этих версиях Rxsync просит системное разрешение «Доступ ко всем
- * файлам» (MANAGE_EXTERNAL_STORAGE). Пока его нет, доступна только своя папка приложения
- * Android/data/org.rxsync.app/files. На Android 10 и ниже действуют прежние разрешения
- * READ_EXTERNAL_STORAGE и WRITE_EXTERNAL_STORAGE.
+ * Доступ к папкам в общей памяти: на Android 11 и новее нужно системное разрешение
+ * «Доступ ко всем файлам» (MANAGE_EXTERNAL_STORAGE), иначе доступна только своя папка
+ * Android/data/org.rxsync.app/files. На Android 10 и ниже — обычные разрешения на память.
  */
 object Storage {
 

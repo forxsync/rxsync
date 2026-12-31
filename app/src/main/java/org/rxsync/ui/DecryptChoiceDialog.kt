@@ -13,14 +13,9 @@ import androidx.fragment.app.FragmentActivity
 import org.rxsync.app.R
 
 /**
- * Окно «Выберите данные для расшифровки», которое переживает поворот экрана.
- *
- * Устроено так же, как [ConfirmDialog]: экран задаёт номер сценария ([show]) и отвечает
- * на него в общем слушателе [ConfirmDialog.listen]. Строки окна (заголовки разделов,
- * пояснения и строки выбора) передаются аргументами, поэтому после поворота окно
- * выглядит так же. Выбор строки приходит действием [ConfirmDialog.ACTION_SELECT]
- * с ключом строки ([Entry.key]) в строке extra; закрытие окна — действием
- * [ConfirmDialog.ACTION_CANCEL].
+ * Окно «Выберите данные для расшифровки»: переживает поворот, строки передаются
+ * аргументами. Ответ приходит в [ConfirmDialog.listen] действием
+ * [ConfirmDialog.ACTION_SELECT] с ключом строки ([Entry.key]).
  */
 object DecryptChoiceDialog {
 

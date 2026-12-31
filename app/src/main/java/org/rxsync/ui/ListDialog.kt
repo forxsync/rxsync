@@ -7,12 +7,8 @@ import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.FragmentActivity
 
 /**
- * Окна со списком пунктов (меню и выбор одного из нескольких), которые переживают
- * поворот экрана.
- *
- * Устроено так же, как [ConfirmDialog]: экран задаёт номер сценария ([show]) и отвечает
- * на него в общем слушателе [ConfirmDialog.listen]. Выбранный пункт приходит в ответе
- * действием [ConfirmDialog.ACTION_SELECT] с номером пункта в строке [extra].
+ * Окна со списком пунктов (меню и выбор одного), переживающие поворот: выбранный пункт
+ * приходит в [ConfirmDialog.listen] действием [ConfirmDialog.ACTION_SELECT].
  */
 object ListDialog {
 
@@ -21,11 +17,8 @@ object ListDialog {
     internal const val ARG_CANCEL = "arg_cancel"
 
     /**
-     * Показывает окно со списком.
-     *
-     * [selected] — номер отмеченного пункта для выбора одного из нескольких;
-     * -1 — просто список пунктов (меню). [cancel] — подпись кнопки отмены (обычно
-     * не нужна: меню закрывается выбором пункта или касанием мимо окна).
+     * [selected] — номер отмеченного пункта (или -1 — просто меню); [cancel] — подпись
+     * кнопки отмены, обычно не нужна.
      */
     fun show(
         activity: FragmentActivity,

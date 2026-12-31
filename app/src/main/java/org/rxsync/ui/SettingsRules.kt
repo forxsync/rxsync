@@ -65,11 +65,8 @@ object SettingsRules {
     enum class ImportWarn { PLAIN, PLAIN_REPLACE, NO_PASS, REPLACE, TRUST }
 
     /**
-     * Состав предупреждений окна импорта: копия без шифрования ([ImportWarn.PLAIN] или
-     * [ImportWarn.PLAIN_REPLACE]); шифруемая с заменой профилей, но без паролей
-     * ([ImportWarn.NO_PASS]); при замене профилей, когда профили уже есть, — что они будут
-     * заменены ([ImportWarn.REPLACE]); всегда — что импортировать можно только копию
-     * из надёжного источника ([ImportWarn.TRUST]).
+     * Состав предупреждений окна импорта: копия без шифрования, замена профилей без
+     * паролей, замена существующих профилей и всегда — о надёжном источнике копии.
      */
     fun importWarnings(
         encrypted: Boolean,

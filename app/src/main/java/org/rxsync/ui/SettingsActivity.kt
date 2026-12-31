@@ -34,9 +34,7 @@ import org.rxsync.sync.ScheduleAlarm
 import org.rxsync.util.appScope
 import androidx.core.net.toUri
 
-/**
- * Экран «Настройки»: уведомления и экспорт/импорт настроек приложения и профилей.
- */
+/** Экран «Настройки»: уведомления и экспорт/импорт настроек приложения и профилей. */
 class SettingsActivity : ThemedActivity(), BrowserHost {
 
     internal lateinit var binding: ActivitySettingsBinding
@@ -211,10 +209,20 @@ class SettingsActivity : ThemedActivity(), BrowserHost {
     override fun onBrowserFingerprint(id: String, fingerprint: String) {}
 
     /** Восстановление архива профиля (автопоиск по его назначению). */
-    internal fun SettingsActivity.openRestoreProfile(profileId: String) {
+    internal fun openRestoreProfile(profileId: String) {
         startActivity(
             Intent(this, RestoreActivity::class.java)
                 .putExtra(RestoreActivity.EXTRA_PROFILE_ID, profileId)
+        )
+    }
+
+    /** Восстановление с поиском в конкретной папке профиля (устройство или сервер). */
+    internal fun openRestoreAt(profileId: String, path: String, local: Boolean) {
+        startActivity(
+            Intent(this, RestoreActivity::class.java)
+                .putExtra(RestoreActivity.EXTRA_PROFILE_ID, profileId)
+                .putExtra(RestoreActivity.EXTRA_DIR, path)
+                .putExtra(RestoreActivity.EXTRA_LOCAL, local)
         )
     }
 

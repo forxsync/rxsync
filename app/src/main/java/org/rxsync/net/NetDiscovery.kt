@@ -17,14 +17,9 @@ import org.rxsync.data.Diag
 import org.rxsync.util.Io
 
 /**
- * Поиск устройств в локальной сети.
- *
- * Два источника:
- *  - mDNS (DNS-SD) через системный NsdManager: службы _ftp._tcp, _smb._tcp, _workstation._tcp;
- *  - SSDP (UPnP): широковещательный M-SEARCH на 239.255.255.250:1900, у ответивших
- *    устройств по возможности читается имя (friendlyName) из описания.
- *
- * Все ответы приходят в главный поток (Handler(Looper.getMainLooper())).
+ * Поиск устройств в локальной сети: mDNS (NsdManager: _ftp._tcp, _smb._tcp,
+ * _workstation._tcp) и SSDP (M-SEARCH на 239.255.255.250:1900). Ответы приходят
+ * в главный поток.
  */
 object NetDiscovery {
 

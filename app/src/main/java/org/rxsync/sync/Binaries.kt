@@ -5,15 +5,8 @@ import java.io.File
 
 /**
  * Исполняемые файлы rsync и rxssh лежат в APK как библиотеки lib/<abi>/librsync.so и
- * lib/<abi>/librxssh.so (папка app/src/main/jniLibs). При установке система извлекает их
- * в свою папку нативных библиотек (applicationInfo.nativeLibraryDir), откуда их можно
- * запускать.
- *
- * Так сделано потому, что с Android 10 приложениям с targetSdk 29 и выше запрещено
- * запускать исполняемые файлы из своей папки данных (filesDir): там файл можно записать,
- * но запуск заканчивается ошибкой «Permission denied». Раньше (targetSdk 28) rsync
- * копировался в filesDir и запускался оттуда; на новых версиях Android это больше не
- * работает.
+ * librxssh.so: с Android 10 запускать файлы из своей папки данных (filesDir) нельзя.
+ * При установке система извлекает их в nativeLibraryDir, откуда запуск разрешён.
  */
 object Binaries {
 

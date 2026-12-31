@@ -23,15 +23,9 @@ import org.bouncycastle.pqc.crypto.ntruprime.SNTRUPrimePrivateKeyParameters
 import org.bouncycastle.pqc.crypto.ntruprime.SNTRUPrimePublicKeyParameters
 
 /**
- * Гибридный обмен ключами `sntrup761x25519-sha512` (Streamlined NTRU Prime sntrup761
- * и X25519, хеш SHA-512) по описанию OpenSSH (файл PROTOCOL, раздел 10). В sshj 0.50.0
- * этого обмена нет, поэтому он собран из открытых классов sshj и облегчённых классов
- * Bouncy Castle — без `javax.crypto.KEM`, работает на Android 12.
- *
- * Сообщения: `SSH_MSG_KEX_ECDH_INIT` несёт строку `C_INIT` — открытый ключ sntrup761
- * (1158 байт) и открытый ключ X25519 (32 байта); `SSH_MSG_KEX_ECDH_REPLY` — `K_S`,
- * строку `S_REPLY` (шифртекст sntrup761, 1039 байт, и открытый ключ X25519 сервера,
- * 32 байта) и подпись. Общий секрет K = SHA-512(секрет sntrup761 ‖ секрет X25519).
+ * Гибридный обмен ключами `sntrup761x25519-sha512` по описанию OpenSSH (PROTOCOL,
+ * раздел 10), собранный из классов sshj и Bouncy Castle: в sshj 0.50.0 его нет.
+ * Общий секрет K = SHA-512(секрет sntrup761 ‖ секрет X25519).
  */
 class Sntrup761X25519Sha512 : KeyExchangeBase(SHA512()) {
 

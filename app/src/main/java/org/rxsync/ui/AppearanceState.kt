@@ -32,10 +32,7 @@ object AppearanceState {
             stripesAlpha = alpha.coerceIn(0, 30)
         )
 
-    /**
-     * Галка «Градиент»: при включении — только карточка, при выключении — оба вида
-     * градиента выключены.
-     */
+    /** Галка «Градиент»: при включении — только карточка, при выключении — оба вида градиента выключены. */
     fun setGradient(o: ThemeOverride, on: Boolean, strength: Int, angle: Int): ThemeOverride =
         if (on) o.copy(
             gradientOn = true, gradientCard = true, gradientBg = false,
