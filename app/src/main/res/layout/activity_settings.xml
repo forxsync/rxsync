@@ -153,6 +153,25 @@
 
         </LinearLayout>
 
+        <!-- ================= Корзина профиля ================= -->
+        <TextView
+            android:id="@+id/label_set_trash_days"
+            style="@style/FieldLabel"
+            android:labelFor="@+id/set_trash_days"
+            android:text="@string/settings_trash_days" />
+
+        <EditText
+            android:id="@+id/set_trash_days"
+            style="@style/FieldInput"
+            android:inputType="number"
+            android:maxLength="2"
+            android:importantForAutofill="no" />
+
+        <TextView
+            style="@style/SettingNote"
+            android:layout_marginLeft="0dp"
+            android:text="@string/settings_trash_days_note" />
+
         <!-- Точные будильники: показывается на Android 12+, если расписание используется,
              а разрешения «Будильники и напоминания» нет. -->
         <LinearLayout

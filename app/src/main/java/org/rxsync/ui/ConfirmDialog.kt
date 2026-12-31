@@ -31,6 +31,7 @@ object ConfirmDialog {
     internal const val ARG_POSITIVE = "arg_positive"
     internal const val ARG_NEGATIVE = "arg_negative"
     internal const val ARG_NEUTRAL = "arg_neutral"
+    internal const val ARG_CHECKBOX = "arg_checkbox"
     internal const val ARG_EXTRA = "arg_extra"
     internal const val ARG_RESULT_KEY = "arg_result_key"
 
@@ -43,7 +44,8 @@ object ConfirmDialog {
         negative: CharSequence? = null,
         neutral: CharSequence? = null,
         extra: String? = null,
-        resultKey: String = RESULT
+        resultKey: String = RESULT,
+        checkbox: CharSequence? = null
     ) {
         if (activity.isFinishing || activity.isDestroyed) return
         val fm = activity.supportFragmentManager
@@ -57,6 +59,7 @@ object ConfirmDialog {
         args.putString(ARG_NEUTRAL, neutral?.toString())
         args.putString(ARG_EXTRA, extra)
         args.putString(ARG_RESULT_KEY, resultKey)
+        args.putString(ARG_CHECKBOX, checkbox?.toString())
         val f = ConfirmFragment()
         f.arguments = args
         f.show(fm, tagOf(id))
@@ -103,11 +106,46 @@ class ConfirmFragment : DialogFragment() {
 
     private var answered = false
 
+    /** Галка под сообщением (если задана в окне): её состояние уходит в ответ вместо extra. */
+    private var checkBox: android.widget.CheckBox? = null
+
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val a = requireArguments()
-        val b = ThemedDialog.Builder(requireContext())
+        val ctx = requireContext()
+        val b = ThemedDialog.Builder(ctx)
         a.getString(ConfirmDialog.ARG_TITLE)?.let { b.setTitle(it) }
-        a.getString(ConfirmDialog.ARG_MESSAGE)?.let { b.setMessage(it) }
+        val check = a.getString(ConfirmDialog.ARG_CHECKBOX)
+        val message = a.getString(ConfirmDialog.ARG_MESSAGE)
+        if (check == null) {
+            message?.let { b.setMessage(it) }
+        } else {
+            // Сообщение с галкой «Больше не показывать»: свой вид вместо обычного текста окна.
+            val box = android.widget.LinearLayout(ctx)
+            box.orientation = android.widget.LinearLayout.VERTICAL
+            val d = ctx.resources.displayMetrics.density
+            val pad = (20 * d).toInt()
+            box.setPadding(pad, (8 * d).toInt(), pad, 0)
+            if (message != null) {
+                val msg = android.widget.TextView(ctx)
+                msg.text = message
+                msg.textSize = 15f
+                msg.setTextColor(AppTheme.palette().textPrimary)
+                box.addView(msg)
+            }
+            val cb = android.widget.CheckBox(ctx)
+            cb.text = check
+            cb.textSize = 14f
+            cb.isChecked = false
+            cb.setTextColor(AppTheme.palette().textPrimary)
+            val lp = android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            lp.topMargin = (8 * d).toInt()
+            box.addView(cb, lp)
+            checkBox = cb
+            b.setView(box)
+        }
         a.getString(ConfirmDialog.ARG_POSITIVE)?.let { text ->
             b.setPositiveButton(text) { _, _ -> answer(ConfirmDialog.ACTION_POSITIVE) }
         }
@@ -126,7 +164,9 @@ class ConfirmFragment : DialogFragment() {
         val a = arguments ?: return
         val id = a.getString(ConfirmDialog.ARG_ID) ?: return
         val resultKey = a.getString(ConfirmDialog.ARG_RESULT_KEY) ?: ConfirmDialog.RESULT
-        ConfirmDialog.send(parentFragmentManager, resultKey, id, action, a.getString(ConfirmDialog.ARG_EXTRA))
+        val cb = checkBox
+        val extra = if (cb != null) (if (cb.isChecked) "1" else "0") else a.getString(ConfirmDialog.ARG_EXTRA)
+        ConfirmDialog.send(parentFragmentManager, resultKey, id, action, extra)
     }
 
     override fun onCancel(dialog: DialogInterface) {

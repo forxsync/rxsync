@@ -27,6 +27,10 @@ object AppSettings {
 
     private const val K_NOTIF_PROMPT_SHOWN = "notif_prompt_shown"
 
+    private const val K_TRASH_DAYS = "trash_days"
+    private const val K_TRASH_WARN_OFF = "trash_delete_warn_off"
+    private const val K_TRASH_WARNED = "trash_size_warned"
+
     private const val K_SHOW_FILES = "show_files"
     private const val K_HIDE_HIDDEN = "hide_hidden"
 
@@ -132,6 +136,32 @@ object AppSettings {
 
     fun setNotifPromptShown(context: Context, value: Boolean) {
         prefs(context).edit { putBoolean(K_NOTIF_PROMPT_SHOWN, value) }
+    }
+
+    /** Срок хранения корзины профиля, суток (1–30; по умолчанию 30). */
+    fun trashDays(context: Context): Int =
+        org.rxsync.ops.TrashRules.clampDays(prefs(context).getInt(K_TRASH_DAYS, org.rxsync.ops.TrashRules.DAYS_DEFAULT))
+
+    fun setTrashDays(context: Context, days: Int) {
+        prefs(context).edit { putInt(K_TRASH_DAYS, org.rxsync.ops.TrashRules.clampDays(days)) }
+    }
+
+    /** Не показывать предупреждение «Объекты нельзя будет восстановить» перед удалением навсегда. */
+    fun trashDeleteWarnOff(context: Context): Boolean =
+        prefs(context).getBoolean(K_TRASH_WARN_OFF, false)
+
+    fun setTrashDeleteWarnOff(context: Context, value: Boolean) {
+        prefs(context).edit { putBoolean(K_TRASH_WARN_OFF, value) }
+    }
+
+    /** Показывали ли уже предупреждение о размере корзины больше 1 ГБ для профиля [profileId]. */
+    fun trashSizeWarned(context: Context, profileId: String): Boolean =
+        prefs(context).getStringSet(K_TRASH_WARNED, emptySet())?.contains(profileId) == true
+
+    fun setTrashSizeWarned(context: Context, profileId: String) {
+        val cur = prefs(context).getStringSet(K_TRASH_WARNED, emptySet())?.toHashSet() ?: HashSet()
+        cur.add(profileId)
+        prefs(context).edit { putStringSet(K_TRASH_WARNED, cur) }
     }
 
     /** URI папки последнего сохранения резервной копии (дерево SAF); пусто — не выбирали. */

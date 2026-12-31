@@ -61,6 +61,21 @@ class BrowserWindow(
 
     var opsResult: OpsSummary? = null
 
+    /** Вид последнего задания файловых операций ([BrowserOpsRun.KIND_...]) — для итога. */
+    var opsKind: Int = -1
+
+    /** Объекты, которые не удалось перенести в корзину: окно с предложением удалить их навсегда. */
+    var trashFail: List<org.rxsync.ops.OpsItem>? = null
+
+    /** Причина первого сбоя переноса в корзину (показывается в окне под сообщением). */
+    var trashReason: String = ""
+
+    /** Размер корзины для предупреждения о 1 ГБ (0 — предупреждать не надо). */
+    var trashWarn: Long = 0L
+
+    /** Объекты, не перенесённые в корзину: их можно удалить навсегда. */
+    var opsFailed: List<org.rxsync.ops.OpsItem>? = null
+
     var reload: Boolean = false
 
     // FTP/FTPS: одно соединение на всё время окна — переход по папкам не открывает

@@ -87,7 +87,19 @@ class BrowserFragment : DialogFragment() {
                 BrowserOpsUi.MENU_ID -> if (action == ConfirmDialog.ACTION_SELECT) {
                     BrowserOpsUi.menuChosen(this, extra?.toIntOrNull() ?: -1)
                 }
-                BrowserOpsUi.DELETE_ID -> if (action == ConfirmDialog.ACTION_POSITIVE) BrowserOpsUi.deleteConfirmed(this)
+                BrowserOpsUi.DELETE_ID -> when (action) {
+                    ConfirmDialog.ACTION_POSITIVE -> BrowserOpsUi.trashConfirmed(this)
+                    ConfirmDialog.ACTION_NEUTRAL -> BrowserOpsUi.deleteForever(this)
+                }
+                BrowserOpsUi.DELETE_WARN_ID -> if (action == ConfirmDialog.ACTION_POSITIVE) {
+                    BrowserOpsUi.warnConfirmed(this, extra)
+                }
+                BrowserOpsUi.DELETE_FAIL_ID -> if (action == ConfirmDialog.ACTION_POSITIVE) {
+                    BrowserOpsUi.deleteFailedNow(this)
+                }
+                BrowserOpsUi.TRASH_WARN_ID -> if (action == ConfirmDialog.ACTION_POSITIVE) {
+                    BrowserOpsUi.openTrashClear(this)
+                }
                 BrowserOpsUi.RENAME_ID -> if (action == ConfirmDialog.ACTION_POSITIVE) {
                     BrowserOpsUi.renameEntered(this, extra.orEmpty().trim())
                 }
@@ -138,6 +150,8 @@ class BrowserFragment : DialogFragment() {
         if (!w.started) {
             w.started = true
             BrowserLoader.startPath(this)
+            // Просроченное в корзине этой стороны убирается при открытии обзора (без фоновой службы).
+            activity?.applicationContext?.let { TrashCleanup.expireSide(it, w.profile, w.local) }
         }
     }
 
@@ -188,7 +202,16 @@ class BrowserFragment : DialogFragment() {
         renderRows()
         w.opsResult?.let { sum ->
             w.opsResult = null
-            BrowserOpsResult.show(this, sum)
+            BrowserOpsResult.show(this, sum, w.opsKind == BrowserOpsRun.KIND_TRASH)
+        }
+        w.trashFail?.let { list ->
+            w.trashFail = null
+            BrowserOpsUi.askDeleteFailed(this, list)
+        }
+        if (w.trashWarn > 0L) {
+            val size = w.trashWarn
+            w.trashWarn = 0L
+            BrowserOpsUi.warnTrashSize(this, size)
         }
     }
 

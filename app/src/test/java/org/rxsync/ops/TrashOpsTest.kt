@@ -1,0 +1,209 @@
+package org.rxsync.ops
+
+import java.util.Calendar
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Корзина профиля: пути, перенос переименованием, список, восстановление, удаление, срок хранения. */
+class TrashOpsTest {
+
+    private val root = "/storage"
+    private val now: Long = Calendar.getInstance().apply {
+        set(2026, Calendar.DECEMBER, 31, 12, 0, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+    private val date = TrashRules.dateName(now)
+
+    private fun item(path: String, dir: Boolean = false): OpsItem =
+        OpsItem(path, OpsPath.name(path), dir, 0L)
+
+    private fun trash(path: String, date: String = this.date): String =
+        "$root/${TrashRules.FOLDER}/$date/$path"
+
+    @Test
+    fun rules_paths_dates_and_names() {
+        assertEquals("31-12-2026", date)
+        // Начало суток папки даты — не позже момента удаления и в тех же сутках.
+        val start = TrashRules.dateMillis(date)!!
+        assertTrue(start <= now && now - start < 24L * 60 * 60 * 1000)
+        assertNull(TrashRules.dateMillis("31-13-2026"))
+        assertNull(TrashRules.dateMillis("не дата"))
+        assertEquals("Папка/a.txt", TrashRules.relative(root, "/storage/Папка/a.txt"))
+        assertNull(TrashRules.relative(root, "/storage"))
+        assertNull(TrashRules.relative(root, "/storage2/a.txt"))
+        assertEquals("a.txt", TrashRules.relative("/", "/a.txt"))
+        assertEquals("a (2).txt", TrashRules.copyName("a.txt", 2))
+        assertEquals("Папка (3)", TrashRules.copyName("Папка", 3))
+        assertEquals("Папка/a (2).txt", TrashRules.copyPath("Папка/a.txt", 2))
+        assertEquals("Папка/a.txt", TrashRules.copyPath("Папка/a.txt", 1))
+        assertEquals(1, TrashRules.clampDays(0))
+        assertEquals(30, TrashRules.clampDays(99))
+        assertEquals(7, TrashRules.clampDays(7))
+    }
+
+    @Test
+    fun put_moves_file_and_folder_by_rename() {
+        val ops = MemOps()
+        ops.file("/storage/Док/a.txt", "текст")
+        ops.file("/storage/Док/вложенный/b.txt", "второй")
+        val fails = ArrayList<String>()
+        val moved = ArrayList<String>()
+        val n = TrashOps.put(
+            ops, root, listOf(item("/storage/Док/a.txt"), item("/storage/Док/вложенный", true)),
+            now, { false }, { p, _ -> fails.add(p) }, { moved.add(it.path) }
+        )
+        assertEquals(2, n)
+        assertTrue(fails.isEmpty())
+        assertNull(ops.text("/storage/Док/a.txt"))
+        assertEquals("текст", ops.text(trash("Док/a.txt")))
+        assertEquals("второй", ops.text(trash("Док/вложенный/b.txt")))
+        assertFalse(ops.dirs.contains("/storage/Док/вложенный"))
+        assertEquals(
+            "Док/a.txt\tДок/a.txt\nДок/вложенный\tДок/вложенный\n",
+            ops.text("$root/${TrashRules.FOLDER}/$date/${TrashRules.LIST}")
+        )
+        assertEquals(2, moved.size)
+    }
+
+    @Test
+    fun put_twice_same_day_adds_copy_number() {
+        val ops = MemOps()
+        ops.file("/storage/a.txt", "первый")
+        val noFail: (String, Exception) -> Unit = { _, _ -> }
+        TrashOps.put(ops, root, listOf(item("/storage/a.txt")), now, { false }, noFail) {}
+        ops.file("/storage/a.txt", "второй")
+        TrashOps.put(ops, root, listOf(item("/storage/a.txt")), now, { false }, noFail) {}
+        assertEquals("первый", ops.text(trash("a.txt")))
+        assertEquals("второй", ops.text(trash("a (2).txt")))
+        val entries = TrashOps.list(ops, root)
+        assertEquals(listOf("a.txt", "a.txt"), entries.map { it.orig })
+        assertEquals(listOf("a.txt", "a (2).txt"), entries.map { it.stored })
+    }
+
+    @Test
+    fun put_refuses_when_trash_location_is_not_folder() {
+        val ops = MemOps()
+        ops.file("/storage/${TrashRules.FOLDER}", "чужой файл")
+        ops.file("/storage/a.txt", "текст")
+        val fails = ArrayList<String>()
+        val n = TrashOps.put(ops, root, listOf(item("/storage/a.txt")), now, { false }, { p, _ -> fails.add(p) }) {}
+        assertEquals(0, n)
+        assertEquals(listOf("/storage/a.txt"), fails)
+        assertEquals("текст", ops.text("/storage/a.txt"))
+    }
+
+    @Test
+    fun list_sizes_dates_and_order() {
+        val ops = MemOps()
+        ops.file("/storage/Док/a.txt", "текст")
+        ops.file("/storage/Док/b.txt", "12")
+        val noFail: (String, Exception) -> Unit = { _, _ -> }
+        TrashOps.put(ops, root, listOf(item("/storage/Док", true)), now, { false }, noFail) {}
+        val old = now - 40L * 24 * 60 * 60 * 1000
+        ops.file("/storage/c.txt", "1")
+        TrashOps.put(ops, root, listOf(item("/storage/c.txt")), old, { false }, noFail) {}
+        val entries = TrashOps.list(ops, root)
+        assertEquals(2, entries.size)
+        // Сначала новые.
+        assertEquals("Док", entries[0].orig)
+        assertEquals(true, entries[0].dir)
+        assertEquals(12L, entries[0].size)
+        assertEquals(date, entries[0].date)
+        assertEquals("c.txt", entries[1].orig)
+        assertEquals(1L, entries[1].size)
+        assertEquals(13L, TrashOps.totalSize(entries))
+    }
+
+    @Test
+    fun list_without_manifest_shows_top_level_objects() {
+        val ops = MemOps()
+        ops.file("/storage/${TrashRules.FOLDER}/$date/старый.txt", "1")
+        val entries = TrashOps.list(ops, root)
+        assertEquals(listOf("старый.txt"), entries.map { it.orig })
+    }
+
+    @Test
+    fun list_shows_object_missing_in_manifest() {
+        val ops = MemOps()
+        ops.file("/storage/Док/a.txt", "текст")
+        val noFail: (String, Exception) -> Unit = { _, _ -> }
+        TrashOps.put(ops, root, listOf(item("/storage/Док/a.txt")), now, { false }, noFail) {}
+        // Объект, положенный в папку даты мимо приложения: в ведомости его нет.
+        ops.file("/storage/${TrashRules.FOLDER}/$date/без ведомости.txt", "1")
+        val entries = TrashOps.list(ops, root)
+        assertEquals(listOf("Док/a.txt", "без ведомости.txt"), entries.map { it.orig })
+    }
+
+    @Test
+    fun restore_returns_object_and_removes_empty_date_folder() {
+        val ops = MemOps()
+        ops.file("/storage/Док/a.txt", "текст")
+        val noFail: (String, Exception) -> Unit = { _, _ -> }
+        TrashOps.put(ops, root, listOf(item("/storage/Док/a.txt")), now, { false }, noFail) {}
+        val e = TrashOps.list(ops, root).single()
+        assertTrue(TrashOps.restore(ops, e, replace = false))
+        assertEquals("текст", ops.text("/storage/Док/a.txt"))
+        assertNull(ops.text(trash("Док/a.txt")))
+        assertFalse(ops.dirs.contains("$root/${TrashRules.FOLDER}/$date"))
+        assertTrue(TrashOps.list(ops, root).isEmpty())
+    }
+
+    @Test
+    fun restore_asks_replace_when_place_is_occupied() {
+        val ops = MemOps()
+        ops.file("/storage/a.txt", "старый")
+        val noFail: (String, Exception) -> Unit = { _, _ -> }
+        TrashOps.put(ops, root, listOf(item("/storage/a.txt")), now, { false }, noFail) {}
+        ops.file("/storage/a.txt", "новый")
+        val e = TrashOps.list(ops, root).single()
+        // Без замены — место занято, объект остаётся в корзине.
+        assertFalse(TrashOps.restore(ops, e, replace = false))
+        assertEquals("новый", ops.text("/storage/a.txt"))
+        assertNotNull(ops.text(trash("a.txt")))
+        // С заменой — новый уводится в скрытый резерв и удаляется, из корзины возвращается старый.
+        assertTrue(TrashOps.restore(ops, e, replace = true))
+        assertEquals("старый", ops.text("/storage/a.txt"))
+        assertTrue(TrashOps.list(ops, root).isEmpty())
+        assertTrue(ops.files.keys.none { it.contains(".rxsync-old-") })
+    }
+
+    @Test
+    fun remove_and_clear_delete_forever() {
+        val ops = MemOps()
+        ops.file("/storage/Док/a.txt", "текст")
+        ops.file("/storage/b.txt", "12")
+        val noFail: (String, Exception) -> Unit = { _, _ -> }
+        TrashOps.put(ops, root, listOf(item("/storage/Док", true), item("/storage/b.txt")), now, { false }, noFail) {}
+        val entries = TrashOps.list(ops, root)
+        TrashOps.remove(ops, entries.first { it.orig == "b.txt" })
+        assertNull(ops.text(trash("b.txt")))
+        assertEquals(1, TrashOps.list(ops, root).size)
+        assertEquals(1, TrashOps.clear(ops, root))
+        assertTrue(TrashOps.list(ops, root).isEmpty())
+        assertFalse(ops.dirs.contains("$root/${TrashRules.FOLDER}"))
+    }
+
+    @Test
+    fun expire_deletes_only_older_dates() {
+        val ops = MemOps()
+        val noFail: (String, Exception) -> Unit = { _, _ -> }
+        ops.file("/storage/старый.txt", "1")
+        ops.file("/storage/новый.txt", "2")
+        val old = now - 31L * 24 * 60 * 60 * 1000
+        TrashOps.put(ops, root, listOf(item("/storage/старый.txt")), old, { false }, noFail) {}
+        TrashOps.put(ops, root, listOf(item("/storage/новый.txt")), now, { false }, noFail) {}
+        // Срок 30 суток: папка старше 30 суток удаляется, сегодняшняя остаётся.
+        assertEquals(1, TrashOps.expire(ops, root, 30, now))
+        val left = TrashOps.list(ops, root)
+        assertEquals(listOf("новый.txt"), left.map { it.orig })
+        // Срок 1 сутки: удаляется и сегодняшняя? Нет — ей меньше суток.
+        assertEquals(0, TrashOps.expire(ops, root, 1, now))
+        // Через двое суток — удаляется и она.
+        assertEquals(1, TrashOps.expire(ops, root, 1, now + 2L * 24 * 60 * 60 * 1000))
+        assertTrue(TrashOps.list(ops, root).isEmpty())
+    }
+}

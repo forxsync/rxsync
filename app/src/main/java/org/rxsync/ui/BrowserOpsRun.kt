@@ -7,6 +7,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.rxsync.app.R
+import org.rxsync.data.AppSettings
 import org.rxsync.data.Profile
 import org.rxsync.ops.FileOps
 import org.rxsync.ops.OpsChoice
@@ -18,6 +19,9 @@ import org.rxsync.ops.OpsFailure
 import org.rxsync.ops.OpsItem
 import org.rxsync.ops.OpsProgress
 import org.rxsync.ops.OpsSummary
+import org.rxsync.ops.TrashOps
+import org.rxsync.ops.TrashRules
+import org.rxsync.ops.TrashSite
 
 /** Запуск файловых операций в фоне для окна обзора: область окна, окна хода, итог. */
 internal object BrowserOpsRun {
@@ -26,6 +30,12 @@ internal object BrowserOpsRun {
     const val KIND_MOVE = 1
     const val KIND_DELETE = 2
     const val KIND_RENAME = 3
+    const val KIND_TRASH = 4
+
+    /** Что узнали о корзине по ходу задания: размер для предупреждения о 1 ГБ (0 — не надо). */
+    class TrashInfo {
+        var warnSize: Long = 0L
+    }
 
     /** Запускает задание: [items] — объекты стороны [srcLocal], [destDir] — папка окна. */
     fun start(
@@ -43,14 +53,16 @@ internal object BrowserOpsRun {
         if (items.isEmpty() || OpsDialogs.running) return
         val app = f.requireActivity().applicationContext
         val dstProfile = w.profile
+        w.opsKind = kind
         OpsDialogs.start(titleOf(kind))
         val job = w.scope.launch {
             // Отмена области окна (окно обзора закрыли) останавливает задание: движок
             // проверяет и её, и кнопку «Остановить».
             val scope = this
+            val info = TrashInfo()
             val sum = try {
                 withContext(Dispatchers.IO) {
-                    run(app, srcProfile, dstProfile, kind, srcLocal, dstLocal, items, destDir, newName) {
+                    run(app, srcProfile, dstProfile, kind, srcLocal, dstLocal, items, destDir, newName, info) {
                         OpsDialogs.cancelled || !scope.isActive
                     }
                 }
@@ -61,7 +73,18 @@ internal object BrowserOpsRun {
             if (clearClip && sum.complete) OpsClipboard.clear()
             w.picked.clear()
             w.picking = false
-            w.opsResult = sum
+            // Объекты, которые не удалось перенести в корзину: окно с предложением удалить их навсегда.
+            val failed = if (kind == KIND_TRASH && !sum.stopped) {
+                items.filter { it -> BrowserLoader.toServer(srcProfile, srcLocal, it.path).let { sp -> sum.failures.any { it.path == sp } } }
+            } else emptyList()
+            if (kind == KIND_TRASH && info.warnSize > 0L) w.trashWarn = info.warnSize
+            if (failed.isNotEmpty()) {
+                w.trashFail = failed
+                w.trashReason = sum.failures.firstOrNull()?.message.orEmpty()
+            } else {
+                w.opsResult = sum
+                w.trashReason = ""
+            }
             w.reload = true
             w.onUi?.invoke()
         }
@@ -80,6 +103,7 @@ internal object BrowserOpsRun {
         items: List<OpsItem>,
         destDir: String,
         newName: String,
+        info: TrashInfo,
         cancelled: () -> Boolean
     ): OpsSummary {
         // Пути окна и буфера → пути для драйверов сторон: у SFTP добавляется корень профиля.
@@ -122,6 +146,7 @@ internal object BrowserOpsRun {
                 KIND_COPY -> engine.copy(list, destPath)
                 KIND_MOVE -> engine.move(list, destPath)
                 KIND_DELETE -> engine.delete(list)
+                KIND_TRASH -> trash(app, src, srcProfile, srcLocal, list, info, cancelled)
                 else -> engine.rename(list[0], newName)
             }
         } catch (e: Exception) {
@@ -142,10 +167,50 @@ internal object BrowserOpsRun {
         }
     }
 
+    /** Удаление в корзину: перед новым удалением убираются просроченные папки дат, затем объекты
+     * переносятся переименованием; при размере больше 1 ГБ — одно предупреждение на профиль. */
+    private fun trash(
+        app: Context,
+        ops: FileOps,
+        profile: Profile,
+        local: Boolean,
+        list: List<OpsItem>,
+        info: TrashInfo,
+        cancelled: () -> Boolean
+    ): OpsSummary {
+        val root = TrashSite.rootOf(app, profile, local, list.first().path)
+        val days = AppSettings.trashDays(app)
+        val now = System.currentTimeMillis()
+        val expired = TrashOps.expire(ops, root, days, now, cancelled)
+        if (expired > 0) TrashCleanup.log(app, profile.id, Str.get(R.string.trash_log_expire, expired))
+        val failures = ArrayList<OpsFailure>()
+        val moved = TrashOps.put(
+            ops, root, list, now, cancelled,
+            { path, e -> failures.add(OpsFailure(path, e.message ?: e.javaClass.simpleName)) },
+            { item ->
+                val shown = BrowserLoader.toWindow(profile, local, item.path)
+                TrashCleanup.log(app, profile.id, Str.get(R.string.trash_log_move, shown))
+            }
+        )
+        if (failures.isEmpty() && !AppSettings.trashSizeWarned(app, profile.id)) {
+            val size = TrashOps.totalSize(TrashOps.list(ops, root, cancelled))
+            if (size > TrashRules.WARN_SIZE) {
+                AppSettings.setTrashSizeWarned(app, profile.id)
+                TrashCleanup.log(
+                    app, profile.id,
+                    Str.get(R.string.trash_log_warn, BrowserFragment.formatSize(app, size))
+                )
+                info.warnSize = size
+            }
+        }
+        return OpsSummary(moved, 0, failures, cancelled())
+    }
+
     private fun titleOf(kind: Int): Int = when (kind) {
         KIND_COPY -> R.string.ops_run_copy
         KIND_MOVE -> R.string.ops_run_move
         KIND_DELETE -> R.string.ops_run_delete
+        KIND_TRASH -> R.string.trash_run_title
         else -> R.string.ops_run_rename
     }
 }
@@ -157,11 +222,16 @@ internal object BrowserOpsResult {
     private const val RESULT_ID = "browser:ops_result"
     private const val MAX_LINES = 5
 
-    fun show(f: BrowserFragment, sum: OpsSummary) {
+    fun show(f: BrowserFragment, sum: OpsSummary, trash: Boolean = false) {
         val act = f.activity ?: return
         val text = StringBuilder()
         text.append(
             when {
+                trash && sum.stopped && sum.failures.isNotEmpty() ->
+                    act.getString(R.string.trash_summary_stop_fail, sum.done, sum.failures.size)
+                trash && sum.stopped -> act.getString(R.string.trash_summary_stop, sum.done)
+                trash && sum.failures.isNotEmpty() -> act.getString(R.string.trash_summary_fail, sum.done, sum.failures.size)
+                trash -> act.getString(R.string.trash_summary, sum.done)
                 sum.stopped && sum.failures.isEmpty() ->
                     act.getString(R.string.ops_summary_stop, sum.done, sum.skipped)
                 sum.stopped ->

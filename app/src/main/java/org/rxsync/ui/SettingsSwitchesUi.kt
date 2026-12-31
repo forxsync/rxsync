@@ -7,6 +7,7 @@ import androidx.core.app.ActivityCompat
 import org.rxsync.app.R
 import org.rxsync.data.AppSettings
 import org.rxsync.data.Schedule
+import org.rxsync.ops.TrashRules
 import org.rxsync.sync.ScheduleAlarm
 
 internal fun SettingsActivity.setupSwitches() {
@@ -50,6 +51,20 @@ internal fun SettingsActivity.setupSwitches() {
             }
         })
 
+        binding.setTrashDays.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                if (loading) return
+                // Больше 30 — сразу 30; значение сохраняется при уходе с поля или экрана.
+                val n = s?.toString()?.trim()?.toIntOrNull() ?: return
+                if (n > TrashRules.DAYS_MAX) binding.setTrashDays.setText(String.format(java.util.Locale.ROOT, "%d", TrashRules.DAYS_MAX))
+            }
+        })
+        binding.setTrashDays.setOnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) this@setupSwitches.normalizeTrashDaysField()
+        }
+
         binding.setSchedEnabled.setOnCheckedChangeListener { btn, checked ->
             if (loading) return@setOnCheckedChangeListener
             if (checked) {
@@ -78,4 +93,17 @@ internal fun SettingsActivity.setupSwitches() {
                 negative = getString(R.string.common_cancel)
             )
         }
+}
+
+/** Поле срока хранения корзины: значение в пределах 1–30 сохраняется, иначе в поле
+ *  возвращается сохранённое раньше. */
+internal fun SettingsActivity.normalizeTrashDaysField() {
+    val n = binding.setTrashDays.text?.toString()?.trim()?.toIntOrNull()
+    if (n != null && n in TrashRules.DAYS_MIN..TrashRules.DAYS_MAX) {
+        if (n != AppSettings.trashDays(this)) AppSettings.setTrashDays(this, n)
+        return
+    }
+    loading = true
+    binding.setTrashDays.setText(String.format(java.util.Locale.ROOT, "%d", AppSettings.trashDays(this)))
+    loading = false
 }

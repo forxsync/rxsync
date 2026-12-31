@@ -19,17 +19,28 @@ object MainRules {
     }
 
     /** Пункты меню профиля (долгое нажатие). */
-    enum class Item { CLONE, RESTORE, ACTIVATE, DEACTIVATE, DELETE, LOG }
+    enum class Item { CLONE, RESTORE, ACTIVATE, DEACTIVATE, EMPTY_TRASH, DELETE, LOG }
 
-    fun profileMenu(cloneAllowed: Boolean, hasRestore: Boolean, active: Boolean): List<Item> {
+    fun profileMenu(
+        cloneAllowed: Boolean,
+        hasRestore: Boolean,
+        active: Boolean,
+        hasTrash: Boolean = true
+    ): List<Item> {
         val list = ArrayList<Item>()
         if (cloneAllowed) list.add(Item.CLONE)
         if (hasRestore) list.add(Item.RESTORE)
         list.add(if (active) Item.DEACTIVATE else Item.ACTIVATE)
+        if (hasTrash) list.add(Item.EMPTY_TRASH)
         list.add(Item.DELETE)
         list.add(Item.LOG)
         return list
     }
+
+    /** Есть ли у профиля корзина: у устройства она есть всегда, у сервера — если доступ с файловыми
+     * операциями (по rsync-демону их нет). */
+    fun hasTrash(direction: String, access: String): Boolean =
+        direction == Direction.LOCAL || access != Access.RSYNC
 
     /** Можно ли войти в правку порядка карточек. */
     enum class EditCheck { WAIT, NEED_TWO, OK }
