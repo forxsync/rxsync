@@ -104,10 +104,15 @@ class OpsEngine(
             }
         }
         // Замена: новая копия пишется под скрытым временным именем, старый объект не тронут.
-        val target = if (replace) {
-            sweepOnce(dst, destParent)
-            OpsPath.join(destParent, OpsReplace.partName(dst, destParent, name))
-        } else dest
+        val target = try {
+            if (replace) {
+                sweepOnce(dst, destParent)
+                OpsPath.join(destParent, OpsReplace.partName(dst, destParent, name))
+            } else dest
+        } catch (e: Exception) {
+            rep.fail(srcPath, e)
+            return false
+        }
         if (dir) {
             if (!merge) {
                 try {
@@ -144,9 +149,13 @@ class OpsEngine(
         if (tryRename(dst, target, dest) == null) return true
         // Переименование поверх не прошло: старый объект уводится в резерв, копия встаёт
         // на его место, резерв удаляется только после этого.
-        if (renameOver(dst, target, dest, oldDir, srcPath)) return true
-        cleanup(target, dir)
-        return false
+        val e = renameOver(dst, target, dest, oldDir)
+        if (e != null) {
+            rep.fail(srcPath, e)
+            cleanup(target, dir)
+            return false
+        }
+        return true
     }
 
     private fun tryRename(ops: FileOps, from: String, to: String): Exception? = try {
@@ -156,18 +165,25 @@ class OpsEngine(
         e
     }
 
-    private fun renameOver(ops: FileOps, from: String, dest: String, oldDir: Boolean, failPath: String): Boolean {
+    /** Замена через резерв: старый объект уводится в скрытый резерв, новый встаёт на его место;
+     * null — замена удалась, иначе — ошибка (старый объект возвращается на место). */
+    private fun renameOver(ops: FileOps, from: String, dest: String, oldDir: Boolean): Exception? {
         val parent = OpsPath.parent(dest)
         sweepOnce(ops, parent)
-        val oldPath = OpsPath.join(parent, OpsReplace.oldName(ops, parent))
-        if (tryRename(ops, dest, oldPath) != null) return false
+        val oldPath = try {
+            OpsPath.join(parent, OpsReplace.oldName(ops, parent))
+        } catch (e: Exception) {
+            return e
+        }
+        val e0 = tryRename(ops, dest, oldPath)
+        if (e0 != null) return e0
         val e = tryRename(ops, from, dest)
         if (e != null) {
-            if (tryRename(ops, oldPath, dest) != null) rep.fail(failPath, e)
-            return false
+            tryRename(ops, oldPath, dest)
+            return e
         }
         OpsRemove.tree(ops, oldPath, oldDir, { false }) { _, _ -> }
-        return true
+        return null
     }
 
     private fun cleanup(path: String, dir: Boolean) {
@@ -233,7 +249,19 @@ class OpsEngine(
             }
             // Та же сторона: перемещение — переименование; поверх существующего — через резерв.
             if (tryRename(src, it.path, dest) == null) return true
-            if (replace && renameOver(src, it.path, dest, have != null && have.dir, it.path)) return true
+            if (replace) {
+                val e = renameOver(src, it.path, dest, have != null && have.dir)
+                if (e == null) return true
+                // Замена через резерв не вышла — пробуем копированием; сбой пойдёт в итог,
+                // только если не выйдет и оно.
+                val before = rep.failures.size
+                if (!copyOne(it.path, it.name, it.dir, destDir, isLink(src, it.path), 0, ask = false)) {
+                    if (rep.failures.size == before) rep.fail(it.path, e)
+                    return false
+                }
+                if (cancelled()) return false
+                return OpsRemove.tree(src, it.path, it.dir, cancelled, rep::fail) && rep.failures.size == before
+            }
         }
         // Другая сторона или переименование не прошло: копируем, источник удаляем после копии.
         val before = rep.failures.size
@@ -274,10 +302,11 @@ class OpsEngine(
         val e = tryRename(src, item.path, dest)
         if (e == null) {
             rep.done++
-        } else if (replace && renameOver(src, item.path, dest, have != null && have.dir, item.path)) {
-            rep.done++
-        } else {
+        } else if (!replace) {
             rep.fail(item.path, e)
+        } else {
+            val e2 = renameOver(src, item.path, dest, have != null && have.dir)
+            if (e2 == null) rep.done++ else rep.fail(item.path, e2)
         }
         return end()
     }

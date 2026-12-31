@@ -651,6 +651,10 @@ network named next to the address.
 - **The log says "Schedule: the background service notification was not shown…"** — Android
   did not allow the service notification, sync was not started. Check the app notifications
   and "Background work" (section 12); the app retries in 15 minutes.
+- **The log says "Schedule: the system did not allow starting the background service…" or
+  "Schedule: could not start the background service…"** — Android did not let the scheduled
+  sync service start (for example, the system stopped it or auto-start is disabled). Check
+  "Background work" (section 12); the app retries in 15 minutes.
 - **"Sync is not possible — configure the profile first: …"** — fill in the source, destination
   or server as stated.
 - **"rsync password not set"** — "Login" mode with an empty password: enter it or pick

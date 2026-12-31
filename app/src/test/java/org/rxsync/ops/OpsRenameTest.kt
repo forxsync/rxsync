@@ -179,6 +179,20 @@ class OpsRenameTest {
     }
 
     @Test
+    fun renameFailsWhenBackupDenied() {
+        val ops = MemOps()
+        ops.file("/a/old/x.txt", "старый")
+        ops.file("/a/new/y.txt", "назначение")
+        ops.denyRenameOver = true
+        ops.denyRenameFrom.add("/a/new")
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.REPLACE }).rename(item("/a/old", true), "new")
+        assertEquals(0, res.done)
+        assertEquals(1, res.failures.size)
+        assertEquals("назначение", ops.text("/a/new/y.txt"))
+        assertEquals("старый", ops.text("/a/old/x.txt"))
+    }
+
+    @Test
     fun renameOverThroughBackupWhenRenameOverFails() {
         val ops = MemOps()
         ops.file("/a/old/x.txt", "старый")
