@@ -4,6 +4,8 @@ import android.widget.Toast
 import androidx.fragment.app.FragmentActivity
 import org.rxsync.app.R
 import org.rxsync.data.Access
+import org.rxsync.data.AppSettings
+import org.rxsync.data.Links
 import org.rxsync.data.Profile
 import org.rxsync.net.SmbPaths
 import org.rxsync.data.ProfileStore
@@ -12,6 +14,7 @@ import org.rxsync.ops.OpsClipboard
 import org.rxsync.ops.OpsItem
 import org.rxsync.ops.OpsNames
 import org.rxsync.ops.OpsPath
+import org.rxsync.ops.OpsSummary
 
 /** Меню действий в окне обзора: копировать, вырезать, вставить, удалить, переименовать, обновить.
  *  */
@@ -19,6 +22,9 @@ internal object BrowserOpsUi {
 
     internal const val MENU_ID = "browser:ops_menu"
     internal const val DELETE_ID = "browser:ops_delete"
+    internal const val DELETE_WARN_ID = "browser:ops_delete_warn"
+    internal const val DELETE_FAIL_ID = "browser:ops_delete_fail"
+    internal const val TRASH_WARN_ID = "browser:trash_size_warn"
     internal const val RENAME_ID = "browser:ops_rename"
     internal const val SHARE_ID = "browser:smb_share"
 
@@ -51,6 +57,10 @@ internal object BrowserOpsUi {
             items.add(act.getString(R.string.ops_clip_clear)); actions.add("clear_clip")
         }
         items.add(act.getString(R.string.ops_refresh)); actions.add("refresh")
+        // По rsync-демону файловых операций и корзины нет.
+        if (w.local || w.profile.access != Access.RSYNC) {
+            items.add(act.getString(R.string.browser_menu_trash)); actions.add("trash")
+        }
         w.opsMenu = actions
         ListDialog.show(
             act, MENU_ID,
@@ -70,6 +80,7 @@ internal object BrowserOpsUi {
             "rename" -> askRename(f)
             "delete" -> askDelete(f)
             "refresh" -> BrowserLoader.load(f, w.pathText)
+            "trash" -> openTrash(f)
             "smb_share" -> askShare(f)
         }
     }
@@ -159,18 +170,114 @@ internal object BrowserOpsUi {
             act, DELETE_ID,
             title = act.getString(R.string.ops_delete),
             message = act.getString(R.string.ops_delete_confirm, list.size),
-            positive = act.getString(R.string.ops_delete),
+            positive = act.getString(R.string.trash_btn),
+            neutral = act.getString(R.string.ops_delete_forever),
             negative = act.getString(R.string.common_cancel),
             resultKey = BrowserFragment.BROWSER_RESULT
         )
     }
 
-    /** Удаление подтверждено: удалить отмеченные объекты на стороне окна. */
+    /** «В корзину»: перенести отмеченные объекты в корзину стороны окна. */
+    fun trashConfirmed(f: BrowserFragment) {
+        val w = f.win ?: return
+        val list = items(f)
+        if (list.isEmpty()) return
+        BrowserOpsRun.start(f, BrowserOpsRun.KIND_TRASH, w.profile, w.local, w.local, list, "")
+    }
+
+    /** «Удалить навсегда»: второе подтверждение (если его не отключили галкой). */
+    fun deleteForever(f: BrowserFragment) {
+        val act = f.activity as? FragmentActivity ?: return
+        val list = items(f)
+        if (list.isEmpty()) return
+        if (AppSettings.trashDeleteWarnOff(act.applicationContext)) {
+            deleteConfirmed(f)
+            return
+        }
+        ConfirmDialog.show(
+            act, DELETE_WARN_ID,
+            title = act.getString(R.string.ops_delete_forever),
+            message = act.getString(R.string.trash_warn_message),
+            positive = act.getString(R.string.ops_delete_forever),
+            negative = act.getString(R.string.common_cancel),
+            checkbox = act.getString(R.string.trash_warn_check),
+            resultKey = BrowserFragment.BROWSER_RESULT
+        )
+    }
+
+    /** Второе подтверждение получено; [extra] — состояние галки «Больше не показывать». */
+    fun warnConfirmed(f: BrowserFragment, extra: String?) {
+        val act = f.activity ?: return
+        if (extra == "1") AppSettings.setTrashDeleteWarnOff(act.applicationContext, true)
+        deleteConfirmed(f)
+    }
+
+    /** Удаление без корзины: удалить отмеченные объекты на стороне окна. */
     fun deleteConfirmed(f: BrowserFragment) {
         val w = f.win ?: return
         val list = items(f)
         if (list.isEmpty()) return
         BrowserOpsRun.start(f, BrowserOpsRun.KIND_DELETE, w.profile, w.local, w.local, list, "")
+    }
+
+    /** Объекты не удалось перенести в корзину: предложить удалить их навсегда. */
+    fun askDeleteFailed(f: BrowserFragment, list: List<OpsItem>) {
+        val act = f.activity as? FragmentActivity ?: return
+        if (list.isEmpty()) return
+        f.win?.opsFailed = list
+        val reason = f.win?.trashReason.orEmpty()
+        val text = act.getString(R.string.trash_move_fail_msg) +
+            if (reason.isBlank()) "" else "\n" + act.getString(R.string.trash_move_fail_reason, reason)
+        ConfirmDialog.show(
+            act, DELETE_FAIL_ID,
+            title = act.getString(R.string.trash_move_fail_title),
+            message = text,
+            positive = act.getString(R.string.ops_delete_forever),
+            negative = act.getString(R.string.common_cancel),
+            resultKey = BrowserFragment.BROWSER_RESULT
+        )
+    }
+
+    /** Удалить навсегда те объекты, которые не удалось перенести в корзину. */
+    fun deleteFailedNow(f: BrowserFragment) {
+        val w = f.win ?: return
+        val list = w.opsFailed ?: return
+        w.opsFailed = null
+        if (list.isEmpty()) return
+        BrowserOpsRun.start(f, BrowserOpsRun.KIND_DELETE, w.profile, w.local, w.local, list, "")
+    }
+
+    /** Корзина больше 1 ГБ: одно предупреждение с кнопками «Очистить корзину» и «Не сейчас». */
+    fun warnTrashSize(f: BrowserFragment, size: Long) {
+        val act = f.activity as? FragmentActivity ?: return
+        ConfirmDialog.show(
+            act, TRASH_WARN_ID,
+            title = act.getString(R.string.trash_warn_title),
+            message = act.getString(
+                R.string.trash_warn_text,
+                BrowserFragment.formatSize(act, size),
+                AppSettings.trashDays(act.applicationContext)
+            ),
+            positive = act.getString(R.string.trash_menu_clear),
+            negative = act.getString(R.string.trash_warn_later),
+            resultKey = BrowserFragment.BROWSER_RESULT
+        )
+    }
+
+    /** Окно «Корзина» для стороны окна обзора. */
+    private fun openTrash(f: BrowserFragment) {
+        val w = f.win ?: return
+        val act = f.activity ?: return
+        val mode = if (w.local) TrashActivity.MODE_DEVICE else TrashActivity.MODE_SERVER
+        TrashActivity.start(act, w.profile, mode, Links.title(w.profile))
+    }
+
+    /** «Очистить корзину» из предупреждения о размере: окно «Корзина» сразу спрашивает об очистке. */
+    fun openTrashClear(f: BrowserFragment) {
+        val w = f.win ?: return
+        val act = f.activity ?: return
+        val mode = if (w.local) TrashActivity.MODE_DEVICE else TrashActivity.MODE_SERVER
+        TrashActivity.start(act, w.profile, mode, Links.title(w.profile), clear = true)
     }
 
     private fun askRename(f: BrowserFragment) {

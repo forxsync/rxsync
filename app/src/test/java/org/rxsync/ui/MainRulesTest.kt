@@ -24,12 +24,12 @@ class MainRulesTest {
     @Test
     fun profileMenu_order_and_switches() {
         assertEquals(
-            listOf(Item.CLONE, Item.RESTORE, Item.DEACTIVATE, Item.DELETE, Item.LOG),
+            listOf(Item.CLONE, Item.RESTORE, Item.DEACTIVATE, Item.EMPTY_TRASH, Item.DELETE, Item.LOG),
             MainRules.profileMenu(cloneAllowed = true, hasRestore = true, active = true)
         )
         // У связанного профиля клонирования нет, архивов нет, профиль выключен.
         assertEquals(
-            listOf(Item.ACTIVATE, Item.DELETE, Item.LOG),
+            listOf(Item.ACTIVATE, Item.EMPTY_TRASH, Item.DELETE, Item.LOG),
             MainRules.profileMenu(cloneAllowed = false, hasRestore = false, active = false)
         )
     }

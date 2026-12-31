@@ -32,13 +32,15 @@ class MainProfileMenu(
         // У связанного профиля клонирования нет: он всегда идёт парой с ведущим.
         cloneAllowed = p.linkLeaderId.isEmpty(),
         hasRestore = RestoreRunner.candidates(p).isNotEmpty(),
-        active = p.active
+        active = p.active,
+        hasTrash = MainRules.hasTrash(p.direction, p.access)
     ).map {
         when (it) {
             MainRules.Item.CLONE -> R.string.menu_clone
             MainRules.Item.RESTORE -> R.string.menu_restore
             MainRules.Item.ACTIVATE -> R.string.menu_activate
             MainRules.Item.DEACTIVATE -> R.string.menu_deactivate
+            MainRules.Item.EMPTY_TRASH -> R.string.trash_menu_clear
             MainRules.Item.DELETE -> R.string.menu_delete
             MainRules.Item.LOG -> R.string.menu_log
         }
@@ -50,6 +52,7 @@ class MainProfileMenu(
         if (id == R.string.menu_clone) cloneProfile(p)
         else if (id == R.string.menu_restore) openRestore(p)
         else if (id == R.string.menu_activate || id == R.string.menu_deactivate) toggleActive(p)
+        else if (id == R.string.trash_menu_clear) openTrash(p)
         else if (id == R.string.menu_delete) confirmDelete(p)
         else openLog(p)
     }
@@ -198,9 +201,16 @@ class MainProfileMenu(
         OpsClipboard.dropProfile(p.id)
         ProfileStore.remove(p.id)
         Secrets.remove(activity, p.id)
-        ProfileData.purge(activity, p.id)
+        // Корзина профиля очищается в фоне (устройство — всегда, сервер — если доступен),
+        // рабочие файлы профиля убираются следом.
+        TrashProfileClear.start(activity.applicationContext, p)
         ScheduleAlarm.reload(activity)
         refresh()
+    }
+
+    /** Корзина профиля: устройство и сервер (если у сервера есть файловые операции). */
+    private fun openTrash(p: Profile) {
+        TrashActivity.start(activity, p, TrashActivity.MODE_BOTH, Links.title(p))
     }
 
     private fun openLog(p: Profile) {

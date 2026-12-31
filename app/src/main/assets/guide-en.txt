@@ -462,9 +462,28 @@ its own settings, including --delete.
   "Merge", "Merge all" (merging is for folders), "Skip", "Skip all". The "all" answer
   applies until the end of the task. When renaming a folder to an existing folder,
   "Merge" is not offered: only "Replace" or "Skip".
-• Deletion always asks for confirmation; renaming is a name field without
-  confirmation. A name cannot be empty, ".", "..", or contain a slash or control
-  characters; the same rule applies to "New folder".
+• Deletion always asks for confirmation: "Move to trash", "Delete permanently", "Cancel".
+  Renaming is a name field without confirmation. A name cannot be empty, ".", "..", or
+  contain a slash or control characters; the same rule applies to "New folder".
+• Trash. "Move to trash" moves marked objects by renaming into the hidden folder
+  .rxsync-trash in the top folder of this side's browsing; inside it there is a date
+  folder like "31-12-2026" with the object's previous path. The folder .rxsync-trash is
+  not shown in browsing and is excluded from syncing. If the move cannot be done (the trash
+  location is occupied by another object or the object is outside the top browsing folder),
+  the window "Cannot move to trash" offers to delete the objects permanently; the reason is
+  shown under the message. "Delete permanently" asks a second confirmation "The objects cannot
+  be restored later. Delete?"
+  with the checkbox "Do not show this warning again".
+• The "Trash" window opens from the "Trash" item in the browsing window's "⋮" menu —
+  separately for the device and for the server. A list row is the deletion date and the
+  object's previous path; tapping a row offers "Restore" or "Delete" ("Replace?" if the name
+  is already taken). At the top there are the number of objects and the size, and the
+  "Empty trash" button. Expired objects are deleted when browsing this side opens, when the
+  "Trash" window opens and before a new deletion; the retention is 1 to 30 days (section
+  12). The trash size is not limited: when it becomes larger than 1 GB, a warning "Profile
+  trash is larger than 1 GB" is shown once with the buttons "Empty trash" and "Not now".
+  Moving to trash, restoring and deleting expired objects are recorded in the profile log. A
+  profile with an rsync daemon has no trash: it has no file actions and no "Trash" item.
 • Task progress — a window with a status line (file name, size and speed) and a
   "Stop" button; a partly written destination file is removed, a partly copied new
   folder is removed entirely, the old object being replaced stays in place until the copy
@@ -488,7 +507,12 @@ The sliders button at "Extra rsync options": -v verbose, -r recursive, -t keep
 modification time, -h human-readable sizes, -z compression, -a archive mode (enables
 -r, -t, --no-perms), --no-perms do not change permissions, --delete delete extra
 files on the receiver (only in this source's subfolder; a warning on first enabling),
---partial keep partial files, -u skip files newer on the receiver, -n dry run.
+--backup backup folder: replaced and deleted files are moved to .rxsync-trash/<date> on
+the receiver, so replacement and --delete become reversible (a run always adds
+--exclude=.rxsync-trash, and for --backup without its own --backup-dir —
+--backup-dir=.rxsync-trash/<date>; an rsync daemon module or rrsync may forbid these
+options — then the run ends with an rsync error), --partial keep partial files, -u skip
+files newer on the receiver, -n dry run.
 
 Service options (grey, always on, not stored in the profile): --stats,
 --info=progress2, -8. A new profile defaults to -v -r -t --no-perms. In an encrypted
@@ -574,8 +598,13 @@ The long-press menu on a card (also in the profile editor's ⋮):
 • Deactivate / Activate profile;
 • Clone profile — a copy "<name> - copy N" with the same passwords; for a pair's leader
   you are asked "Clone both profiles" or "Main profile only";
+• Empty trash — empties the trash of the device and of the server of this profile; the
+  item is missing for a profile with an rsync daemon;
 • Delete profile — with confirmation, passwords are deleted too; for a pair's leader —
-  "Unlink the follower" or "Delete both";
+  "Unlink the follower" or "Delete both". Before deletion the profile trash is emptied: after
+  the cleanup a message "Profile trash emptied (objects: N, size)" is shown, and if the
+  server is unavailable — "The server is unavailable — automatic trash cleanup was not done,
+  delete unneeded files manually", and the profile is deleted anyway;
 • Restore from archive… — see below;
 • Open log — the last run's log (refreshed every half second, "Copy" puts it on the
   clipboard). Each source is a block "=== 1/N: source → destination ===", at the end
@@ -667,6 +696,10 @@ network named next to the address.
   rxsync-decrypt.py script (Python 3); the format is described in docs/Archive-format.md.
 • In an encrypted run -n does not apply: comparison uses size and time from the index
   and SHA-256 for changed files.
+• The profile trash works for the device, FTP/FTPS, SFTP and SMB; a profile with an rsync
+  daemon has none. An rsync daemon module or a restricted SSH login (rrsync) may forbid
+  --backup and --backup-dir — then a run with the "backup folder" option ends with an
+  rsync error.
 • Builds are arm64-v8a only.
 
 11. Troubleshooting
@@ -807,6 +840,11 @@ off.
 "Daily, 08:00"). The global time is single. If profiles depend on it, a dialog lists them
 before the change or turning off: their time is kept as "Own schedule". After a reboot, an app
 update, a time or time zone change the schedule is recalculated.
+
+"Trash retention, days" (30) — how many days to keep objects deleted to the profile
+trash: 1 to 30. Expired objects are deleted when the browsing window of this side opens, when
+the "Trash" window opens and before a new deletion; no background service is needed. Details
+are behind the "i" icon next to the title.
 
 "Exact alarms" (Android 12 and later; appears when the schedule is used) — the system
 "Alarms & reminders" permission. With it the schedule runs at the exact time. The "Allow"

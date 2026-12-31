@@ -59,6 +59,7 @@ internal fun SettingsActivity.bind() {
     binding.setWifiOnly.isChecked = AppSettings.wifiOnly(this)
     binding.setWifiSsidOnly.isChecked = AppSettings.wifiSsidOnly(this)
     binding.setWifiSsids.setText(AppSettings.wifiSsids(this))
+    binding.setTrashDays.setText(String.format(java.util.Locale.ROOT, "%d", AppSettings.trashDays(this)))
     binding.setSchedEnabled.isChecked = AppSettings.scheduleEnabled(this)
     state.schedRow = ScheduleAlarm.generalRow(this)
     loading = false
@@ -78,6 +79,7 @@ object SettingsTips {
         InfoTipUi.Tip(R.id.set_silent, R.string.settings_notif_silent, R.string.tip_set_silent_text),
         InfoTipUi.Tip(R.id.set_sched_enabled, R.string.settings_sched_enable, R.string.tip_set_sched_enabled_text),
         InfoTipUi.Tip(R.id.label_set_sched_rows, R.string.settings_sched_time, R.string.tip_label_set_sched_rows_text),
+        InfoTipUi.Tip(R.id.label_set_trash_days, R.string.settings_trash_days, R.string.tip_set_trash_days_text),
         InfoTipUi.Tip(R.id.label_set_exact, R.string.settings_exact_title, R.string.tip_set_exact_text),
         InfoTipUi.Tip(R.id.set_wifi_only, R.string.settings_wifi_only, R.string.tip_set_wifi_only_text),
         InfoTipUi.Tip(R.id.set_wifi_ssid_only, R.string.settings_wifi_ssid_only, R.string.tip_set_wifi_ssid_only_text),

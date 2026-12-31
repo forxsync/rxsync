@@ -16,6 +16,7 @@ import org.rxsync.net.SftpLs
 import org.rxsync.net.SmbFs
 import org.rxsync.net.SmbPaths
 import org.rxsync.net.SmbTls
+import org.rxsync.ops.TrashRules
 import org.rxsync.sync.RsyncBrowse
 import org.rxsync.sync.RsyncList
 import org.rxsync.util.Storage
@@ -88,6 +89,7 @@ internal object BrowserLoader {
             w.dirs.clear()
             w.files.clear()
             for (x in list) {
+                if (x.name == TrashRules.FOLDER) continue
                 if (x.isDirectory) w.dirs.add(x.name)
                 else w.files.add(x.name to x.length())
             }
@@ -117,7 +119,7 @@ internal object BrowserLoader {
                 w.pathText = toWindow(w.profile, w.local, res.path.ifEmpty { canonical })
                 w.hasParent = w.pathText != "/"
                 w.dirs.clear()
-                w.dirs.addAll(res.dirs.sortedBy { it.lowercase() })
+                w.dirs.addAll(res.dirs.filter { it != TrashRules.FOLDER }.sortedBy { it.lowercase() })
                 w.files.clear()
                 for (x in res.files.sortedBy { it.name.lowercase() }) {
                     w.files.add(x.name to x.size)
@@ -143,7 +145,7 @@ internal object BrowserLoader {
                 w.pathText = path
                 w.hasParent = !SmbPaths.isRoot(path)
                 w.dirs.clear()
-                w.dirs.addAll(res.dirs)
+                w.dirs.addAll(res.dirs.filter { it != TrashRules.FOLDER })
                 w.files.clear()
                 for (x in res.files) w.files.add(x.name to x.size)
                 finishLoad(f, w)
@@ -161,9 +163,9 @@ internal object BrowserLoader {
                 w.pathText = path
                 w.hasParent = path != RsyncList.ROOT
                 w.dirs.clear()
-                w.dirs.addAll(res.dirs)
+                w.dirs.addAll(res.dirs.filter { it != TrashRules.FOLDER })
                 w.files.clear()
-                w.files.addAll(res.files)
+                w.files.addAll(res.files.filter { it.first != TrashRules.FOLDER })
                 finishLoad(f, w)
             }
         } else {
@@ -203,7 +205,7 @@ internal object BrowserLoader {
                 w.pathText = path
                 w.hasParent = path != "/"
                 w.dirs.clear()
-                w.dirs.addAll(res.dirs.sortedBy { it.lowercase() })
+                w.dirs.addAll(res.dirs.filter { it != TrashRules.FOLDER }.sortedBy { it.lowercase() })
                 w.files.clear()
                 for (x in res.files.sortedBy { it.name.lowercase() }) {
                     w.files.add(x.name to x.size)

@@ -99,7 +99,9 @@ class ProfileMenuUi(
         OpsClipboard.dropProfile(p.id)
         ProfileStore.remove(p.id)
         Secrets.remove(activity, p.id)
-        ProfileData.purge(activity, p.id)
+        // Корзина профиля очищается в фоне (устройство — всегда, сервер — если доступен),
+        // рабочие файлы профиля убираются следом.
+        TrashProfileClear.start(activity.applicationContext, p)
         ScheduleAlarm.reload(activity)
         activity.finish()
     }

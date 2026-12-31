@@ -69,6 +69,11 @@
             android:parentActivityName="org.rxsync.ui.MainActivity" />
 
         <activity
+            android:name="org.rxsync.ui.TrashActivity"
+            android:exported="false"
+            android:parentActivityName="org.rxsync.ui.MainActivity" />
+
+        <activity
             android:name="org.rxsync.ui.SettingsActivity"
             android:windowSoftInputMode="adjustResize"
             android:exported="false"

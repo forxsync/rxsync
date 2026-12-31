@@ -159,6 +159,7 @@ class SettingsActivity : ThemedActivity(), BrowserHost {
     override fun onStop() {
         super.onStop()
         if (!state.pickerActive) export.clearPassword()
+        normalizeTrashDaysField()
     }
 
     override fun onDestroy() {
