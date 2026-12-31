@@ -22,7 +22,8 @@ object ProfileTips {
     val FTP: List<InfoTipUi.Tip> = listOf(
         InfoTipUi.Tip(R.id.label_ftp_port, R.string.tip_label_ftp_port_title, R.string.tip_label_ftp_port_text),
         InfoTipUi.Tip(R.id.label_ftp_user, R.string.tip_label_ftp_user_title, R.string.tip_label_ftp_user_text),
-        InfoTipUi.Tip(R.id.label_ftp_pass, R.string.tip_label_ftp_pass_title, R.string.tip_label_ftp_pass_text)
+        InfoTipUi.Tip(R.id.label_ftp_pass, R.string.tip_label_ftp_pass_title, R.string.tip_label_ftp_pass_text),
+        InfoTipUi.Tip(R.id.label_smb_domain, R.string.profile_smb_domain, R.string.tip_label_smb_domain_text)
     )
 
     val SSH: List<InfoTipUi.Tip> = listOf(

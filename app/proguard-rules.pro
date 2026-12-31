@@ -67,3 +67,12 @@
 -keep class org.bouncycastle.jsse.provider.ImportSSLSession_8 { *; }
 -keep class org.bouncycastle.jsse.provider.ExportX509TrustManager_7 { *; }
 -keep class org.bouncycastle.jsse.provider.ImportX509TrustManager_7 { *; }
+
+# --- SMB (smbj) ---
+# smbj и его шина событий (mbassador) находят обработчики по аннотациям через отражение;
+# имена классов и методов не переименовывать. BouncyCastle для SMB вызывается напрямую
+# (лёгкий API org.bouncycastle.crypto), его нужные классы R8 видит по ссылкам.
+-keep class com.hierynomus.** { *; }
+-dontwarn com.hierynomus.**
+-keep class net.engio.mbassy.** { *; }
+-dontwarn net.engio.mbassy.**

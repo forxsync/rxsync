@@ -35,19 +35,31 @@ class RsyncListTest {
     }
 
     @Test
+    fun dir_keeps_cyrillic_names_with_8_bit_output() {
+        // С -8 rsync печатает имена как есть: кириллица приходит обычным UTF-8.
+        val lines = listOf(
+            "-rw------- 1,234 2026/12/30 12:11:04 Диктофон_запись.m4a",
+            "drwx------ 3,440 2026/12/30 12:11:04 Резервные копии"
+        )
+        val (dirs, files) = RsyncList.parseDir(lines)
+        assertEquals(listOf("Резервные копии"), dirs)
+        assertEquals(listOf("Диктофон_запись.m4a" to 1234L), files)
+    }
+
+    @Test
     fun args_root_and_module_path() {
         val p = Profile(id = "p1", host = "192.0.2.10", port = 873, rsyncUser = "u")
         assertEquals(
-            listOf("/bin/rsync", "--list-only", "--port=873", "--contimeout=10", "u@192.0.2.10::"),
+            listOf("/bin/rsync", "--list-only", "-8", "--port=873", "--contimeout=10", "u@192.0.2.10::"),
             RsyncList.args("/bin/rsync", p, "/")
         )
         assertEquals(
-            listOf("/bin/rsync", "--list-only", "--port=1873", "--contimeout=10", "u@192.0.2.10::mod/sub/"),
+            listOf("/bin/rsync", "--list-only", "-8", "--port=1873", "--contimeout=10", "u@192.0.2.10::mod/sub/"),
             RsyncList.args("/bin/rsync", p.copy(port = 1873), "/mod/sub")
         )
         // Модуль без вложенной папки — тоже со слешем: иначе демон отдаёт одну строку о папке.
         assertEquals(
-            listOf("/bin/rsync", "--list-only", "--port=873", "--contimeout=10", "u@192.0.2.10::mod/"),
+            listOf("/bin/rsync", "--list-only", "-8", "--port=873", "--contimeout=10", "u@192.0.2.10::mod/"),
             RsyncList.args("/bin/rsync", p, "/mod")
         )
     }
@@ -57,7 +69,7 @@ class RsyncListTest {
         val p = Profile(id = "p1", host = "[::1]", port = 873, rsyncUser = "")
         val args = RsyncList.args("/bin/rsync", p, "/ro")
         assertEquals("[::1]::ro/", args.last())
-        assertEquals("873", args[2].substringAfter("="))
+        assertEquals("873", args[3].substringAfter("="))
     }
 
     @Test

@@ -52,12 +52,16 @@ object NetDiscovery {
         @Volatile
         internal var multicastLock: WifiManager.MulticastLock? = null
         internal var ssdpThread: Thread? = null
+        @Volatile
+        internal var netbiosSocket: DatagramSocket? = null
 
         private val finishTask = Runnable { finish() }
 
         fun start() {
             handler.postDelayed(finishTask, TOTAL_MS)
             startSsdp()
+            startNetbios()
+            startSmbProbe()
             val manager = nsd
             if (manager != null) {
                 for (type in TYPES) startType(manager, type)
@@ -91,6 +95,7 @@ object NetDiscovery {
             for (l in ArrayList(activeListeners)) Io.close { manager?.stopServiceDiscovery(l) }
             activeListeners.clear()
             closeSsdp()
+            Io.close(netbiosSocket)
         }
 
         private fun closeSsdp() {
@@ -109,6 +114,9 @@ object NetDiscovery {
         }
 
         private fun snapshotLocked(): List<NetDevices.Device> = synchronized(lock) { found.snapshot() }
+
+        /** Адреса найденных устройств, у которых ещё не указан вид [kind]. */
+        internal fun hostsWithout(kind: String): List<String> = synchronized(lock) { found.hostsWithout(kind) }
 
         private fun startType(manager: NsdManager, type: String) {
             val l = object : NsdManager.DiscoveryListener {
@@ -183,6 +191,9 @@ object NetDiscovery {
             if (host.isEmpty() || host.contains(":")) return
             val type = info.serviceType ?: ""
             val kind = when {
+                // Порт 445 — служба общих папок, даже если тип службы в mDNS незнакомый
+                // (старые NAS объявляют её под своим именем).
+                info.port == 445 -> "SMB"
                 type.startsWith("_ftp") -> "FTP"
                 type.startsWith("_smb") || type.startsWith("_workstation") -> "SMB"
                 else -> "mDNS"

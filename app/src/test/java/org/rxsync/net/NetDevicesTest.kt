@@ -17,6 +17,23 @@ class NetDevicesTest {
     }
 
     @Test
+    fun cleanNameDropsColonTail() {
+        // Строка SERVER из UPnP: «DESKTOP-1: epicforce@outlook.com:» — имя только до «: ».
+        assertEquals("DESKTOP-1", NetDevices.cleanName("DESKTOP-1: epicforce@outlook.com:"))
+        assertEquals("nas", NetDevices.cleanName("nas:"))
+        assertEquals("nas", NetDevices.cleanName("nas: описание [aa:bb]"))
+        assertEquals("", NetDevices.cleanName(": мусор"))
+    }
+
+    @Test
+    fun hostsWithoutKind() {
+        val f = NetDevices.Found()
+        f.add("nas", "192.168.1.107", 445, "SMB", fromMdns = true)
+        f.add("pc", "192.168.1.111", 1900, "UPnP", fromMdns = false)
+        assertEquals(listOf("192.168.1.111"), f.hostsWithout("SMB"))
+    }
+
+    @Test
     fun parseSsdpReadsServerAndLocation() {
         val text = "HTTP/1.1 200 OK\r\n" +
             "CACHE-CONTROL: max-age=1800\r\n" +

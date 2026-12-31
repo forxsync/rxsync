@@ -25,6 +25,7 @@ import java.util.Locale
     internal val EditProfileBlocks.ftpPort: EditText get() = ftpAuthBlock.findViewById(R.id.edit_ftp_port)
     internal val EditProfileBlocks.ftpUser: EditText get() = ftpAuthBlock.findViewById(R.id.edit_ftp_user)
     internal val EditProfileBlocks.ftpPass: EditText get() = ftpAuthBlock.findViewById(R.id.edit_ftp_pass)
+    internal val EditProfileBlocks.smbDomain: EditText get() = ftpAuthBlock.findViewById(R.id.edit_smb_domain)
 
     internal val EditProfileBlocks.blockRsyncPass: View get() = rsyncAuthBlock.findViewById(R.id.block_rsync_pass)
     internal val EditProfileBlocks.rsyncPort: EditText get() = rsyncAuthBlock.findViewById(R.id.edit_port)
@@ -73,8 +74,12 @@ import java.util.Locale
             root.findViewById(R.id.ftp_cert_body), root.findViewById(R.id.ftp_cert_arrow)
         )
         root.findViewById<View>(R.id.ftp_port_default).setOnClickListener {
-            val def = 21
-            if (state.currentAccess == 0) state.plainPort = def else state.securePort = def
+            val def = defaultPort()
+            when (state.currentAccess) {
+                0 -> state.plainPort = def
+                4 -> state.smbPort = def
+                else -> state.securePort = def
+            }
             ftpPort.setText(num(def))
         }
         root.findViewById<View>(R.id.ftp_cert_reset).setOnClickListener { activity.confirmResetFtpCert() }
@@ -84,7 +89,8 @@ import java.util.Locale
         fillFtpAuth()
         for (f in listOf(
             port, root.findViewById<EditText>(R.id.edit_ftp_user),
-            root.findViewById<EditText>(R.id.edit_ftp_pass)
+            root.findViewById<EditText>(R.id.edit_ftp_pass),
+            root.findViewById<EditText>(R.id.edit_smb_domain)
         )) f.addTextChangedListener(activity.simpleWatcher { activity.markDirty() })
     }
 

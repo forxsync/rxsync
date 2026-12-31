@@ -25,6 +25,7 @@ class EditProfileState : ViewModel() {
 
     var plainPort: Int = 21
     var securePort: Int = 21
+    var smbPort: Int = 445
     var currentAccess: Int = 1
 
     var dirty: Boolean = false

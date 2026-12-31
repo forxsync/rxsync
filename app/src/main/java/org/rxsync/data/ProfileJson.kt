@@ -22,6 +22,8 @@ internal object ProfileJson {
         o.put("ftpsPort", p.ftpsPort)
         o.put("ftpSecure", p.access == Access.FTPS)
         o.put("ftpCompatTls", p.ftpCompatTls)
+        o.put("smbPort", p.smbPort)
+        o.put("smbDomain", p.smbDomain)
         o.put("access", p.access)
         o.put("sshPort", p.sshPort)
         o.put("sshUser", p.sshUser)
@@ -85,6 +87,8 @@ internal object ProfileJson {
             ftpsPort = if (o.has("ftpsPort")) o.optInt("ftpsPort", 21) else o.optInt("ftpPort", 21),
             ftpSecure = o.optBoolean("ftpSecure", true),
             ftpCompatTls = o.optBoolean("ftpCompatTls", false),
+            smbPort = o.optInt("smbPort", 445),
+            smbDomain = o.optString("smbDomain", ""),
             access = o.optString("access", if (o.optBoolean("ftpSecure", true)) Access.FTPS else Access.FTP),
             sshPort = o.optInt("sshPort", 22),
             sshUser = o.optString("sshUser", ""),

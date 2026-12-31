@@ -50,14 +50,24 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
    Используется для SFTP-обзора папок и rsync через SSH.
    Файлы библиотеки sshj не изменялись.
 
-4. AndroidX (AppCompat, RecyclerView, Core и др.)
+4. smbj 0.15.0 (com.hierynomus.smbj) — библиотека SMB2/SMB3-клиента на Java
+   Copyright (C) Jeroen van Erp и участники проекта smbj.
+   Лицензия Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+   Исходный код: https://github.com/hierynomus/smbj (тег v0.15.0).
+   Вместе с ним поставляются: asn-one (Copyright Jeroen van Erp, Apache License 2.0)
+   и mbassador 1.3.2 (Copyright Benjamin Diedrichsen, лицензия MIT,
+   https://github.com/bennidi/mbassador); slf4j-api и BouncyCastle — уже перечисленные выше.
+   Используется для обзора общих папок и файловых операций по SMB/CIFS.
+   Файлы библиотеки smbj не изменялись.
+
+5. AndroidX (AppCompat, RecyclerView, Core и др.)
    Copyright (C) The Android Open Source Project / Google LLC.
    Лицензия Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
 
-5. Kotlin standard library, kotlinx.coroutines
+6. Kotlin standard library, kotlinx.coroutines
    Copyright (C) JetBrains s.r.o. Лицензия Apache License 2.0.
 
-6. Bouncy Castle (bcprov-jdk18on, bcpkix-jdk18on, bcutil-jdk18on, bctls-jdk18on) 1.87
+7. Bouncy Castle (bcprov-jdk18on, bcpkix-jdk18on, bcutil-jdk18on, bctls-jdk18on) 1.87
    Copyright (c) The Legion Of The Bouncy Castle Inc.
    Лицензия Bouncy Castle Licence (MIT-подобная): https://www.bouncycastle.org/licence.html
    Используется: Argon2id (вывод ключа из пароля в зашифрованном экспорте настроек
@@ -68,6 +78,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
    BCJSSE (bctls-jdk18on): TLS 1.3/1.2, для старых серверов TLS 1.1/1.0,
    в TLS 1.3 — постквантовый гибрид X25519MLKEM768.
    Шифрование данных (AES-256-GCM) выполняется средствами Android (javax.crypto).
+   Шифрование SMB3 (AES-128/256-GCM, AES-128-CCM) — средствами BouncyCastle
+   (лёгкий API org.bouncycastle.crypto, через библиотеку smbj).
 
 Работы проекта
 ==============

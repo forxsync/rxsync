@@ -56,6 +56,28 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- Домен SMB: только для типа доступа «SMB». -->
+        <LinearLayout
+            android:id="@+id/block_smb_domain"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/label_smb_domain"
+                style="@style/FieldLabel"
+                android:text="@string/profile_smb_domain" />
+
+            <EditText
+                android:id="@+id/edit_smb_domain"
+                style="@style/FieldInput"
+                android:hint="@string/profile_smb_domain_hint"
+                android:importantForAutofill="no"
+                android:inputType="textNoSuggestions" />
+        </LinearLayout>
+
         <Button
         android:tag="themebg:theme_btn_bg"
             android:id="@+id/ftp_port_default"

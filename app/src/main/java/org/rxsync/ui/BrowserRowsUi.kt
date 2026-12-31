@@ -2,6 +2,7 @@ package org.rxsync.ui
 
 import org.rxsync.app.R
 import org.rxsync.data.Access
+import org.rxsync.net.SmbPaths
 import org.rxsync.sync.RsyncList
 
 /** Строки списка окна обзора: что показано по галкам фильтра и какие объекты отмечены. Отделено от
@@ -19,8 +20,10 @@ internal fun BrowserFragment.renderRows() {
         rows.add(BrowserDialog.Row(BrowserDialog.KIND_PARENT, "..", -1, "⬆ .."))
     }
     // По rsync-демону папка создаётся только внутри модуля: в списке модулей строки нет.
+    // По SMB в корне — список общих папок: папку можно создать только внутри шары.
     val rsyncRoot = !w.local && w.profile.access == Access.RSYNC && w.pathText == RsyncList.ROOT
-    if (!rsyncRoot) {
+    val smbRoot = !w.local && w.profile.access == Access.SMB && SmbPaths.isRoot(w.pathText)
+    if (!rsyncRoot && !smbRoot) {
         rows.add(BrowserDialog.Row(BrowserDialog.KIND_NEW_DIR, "", -1, act.getString(R.string.browser_new_folder_row)))
     }
     for (d in w.dirs) {

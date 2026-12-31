@@ -91,6 +91,8 @@ class EditProfileBlocks(
         vFtpAuth?.let { v ->
             v.findViewById<View>(R.id.ftp_cert_spoiler).visibility =
                 if (plan.ftpCert) View.VISIBLE else View.GONE
+            v.findViewById<View>(R.id.block_smb_domain).visibility =
+                if (plan.smbDomain) View.VISIBLE else View.GONE
         }
         showBlock(binding.stubSsh, vSsh, plan.sshBlock) { sshBlock }
         showBlock(binding.stubRsyncAuth, vRsyncAuth, plan.rsyncAuthBlock) { rsyncAuthBlock }
@@ -156,12 +158,20 @@ class EditProfileBlocks(
     fun rsshPortNow(): Int = if (vRssh != null) rsshPort.text.toString().trim().toIntOrNull() ?: 22
         else slot.rsyncSshPort
 
-    /** Введённый порт FTP, если блок раздут; иначе — порт из состояния. */
-    fun typedFtpPort(): Int = if (vFtpAuth != null) ftpPort.text.toString().trim().toIntOrNull() ?: 21
-        else if (state.currentAccess == 0) state.plainPort else state.securePort
+    /** Порт по умолчанию для текущего типа доступа: у SMB — 445, у FTP и FTPS — 21. */
+    fun defaultPort(): Int = if (state.currentAccess == 4) 445 else 21
 
-    /** Введённый порт FTP из поля; поле раздувается, если блока ещё нет на экране. */
-    fun ftpPortTyped(): Int = ftpPort.text.toString().trim().toIntOrNull() ?: 21
+    /** Введённый порт обзора, если блок раздут; иначе — порт из состояния. */
+    fun typedFtpPort(): Int = if (vFtpAuth != null) ftpPort.text.toString().trim().toIntOrNull() ?: defaultPort()
+        else when (state.currentAccess) {
+            0 -> state.plainPort
+            1 -> state.securePort
+            4 -> state.smbPort
+            else -> state.plainPort
+        }
+
+    /** Введённый порт обзора из поля; поле раздувается, если блока ещё нет на экране. */
+    fun ftpPortTyped(): Int = ftpPort.text.toString().trim().toIntOrNull() ?: defaultPort()
 
     /** Показать порт FTP в поле; поле раздувается, если блока ещё нет на экране. */
     fun showFtpPort(port: Int) {
@@ -180,8 +190,17 @@ class EditProfileBlocks(
 
     internal fun fillFtpAuth() {
         if (vFtpAuth == null) return
-        ftpPort.setText(num(if (state.currentAccess == 1) state.securePort else state.plainPort))
+        ftpPort.setText(
+            num(
+                when (state.currentAccess) {
+                    1 -> state.securePort
+                    4 -> state.smbPort
+                    else -> state.plainPort
+                }
+            )
+        )
         ftpUser.setText(slot.ftpUser)
+        smbDomain.setText(slot.smbDomain)
         setSecretMasks()
         activity.updateFtpCertUi()
     }

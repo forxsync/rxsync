@@ -8,6 +8,7 @@ import org.rxsync.data.Profile
 import org.rxsync.data.SshConfig
 import org.rxsync.data.SshKnownHosts
 import org.rxsync.net.FtpTls
+import org.rxsync.net.SmbTls
 import org.rxsync.net.SshKex
 
 /** Доверие серверу в редакторе профиля: ключ сервера обзора SFTP, ключ сервера rsync через SSH,
@@ -113,6 +114,10 @@ class ProfileTrustUi(
      * предупреждение для TLS 1.0/1.1. */
     fun updateFtpsTlsNote(hostValue: String) {
         val note = tlsNote()
+        if (state.currentAccess == 4) {
+            updateSmbNote(note, hostValue)
+            return
+        }
         if (state.currentAccess != 1 || hostValue.isEmpty()) {
             note.visibility = View.GONE
             return
@@ -139,6 +144,30 @@ class ProfileTrustUi(
         }
         // Устаревшие версии — предупреждение цветом, современные — зелёным.
         note.setTextColor(if (legacy) pal.warn else pal.ok)
+        note.visibility = View.VISIBLE
+    }
+
+    /** Строка состояния SMB: версия протокола и шифр (зелёным), без шифрования — оранжевым. */
+    private fun updateSmbNote(note: TextView, hostValue: String) {
+        if (hostValue.isEmpty()) {
+            note.visibility = View.GONE
+            return
+        }
+        val host = HostSpec.bare(hostValue)
+        val port = ftpPort()
+        val info = if (host.isEmpty() || port <= 0) null else SmbTls.last(activity, profile().id, host, port)
+        if (info == null || info.protocol.isEmpty()) {
+            note.visibility = View.GONE
+            return
+        }
+        val pal = AppTheme.palette()
+        if (info.cipher.isNotEmpty()) {
+            note.text = activity.getString(R.string.smb_note_enc, info.protocol, info.cipher)
+            note.setTextColor(pal.ok)
+        } else {
+            note.text = activity.getString(R.string.smb_note_plain, info.protocol)
+            note.setTextColor(pal.warn)
+        }
         note.visibility = View.VISIBLE
     }
 

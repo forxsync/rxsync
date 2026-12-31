@@ -85,6 +85,7 @@ class ProfileBrowser(
             local || localMode -> activity.getString(R.string.main_pick_title)
             prof.access == Access.RSYNC -> activity.getString(R.string.main_pick_rsync)
             prof.access == Access.SFTP -> activity.getString(R.string.main_pick_sftp)
+            prof.access == Access.SMB -> activity.getString(R.string.main_pick_smb)
             prof.ftpSecure -> activity.getString(R.string.main_pick_ftps)
             else -> activity.getString(R.string.main_pick_ftp)
         }

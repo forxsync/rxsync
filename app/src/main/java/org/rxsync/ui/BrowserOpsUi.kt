@@ -5,6 +5,7 @@ import androidx.fragment.app.FragmentActivity
 import org.rxsync.app.R
 import org.rxsync.data.Access
 import org.rxsync.data.Profile
+import org.rxsync.net.SmbPaths
 import org.rxsync.data.ProfileStore
 import org.rxsync.ops.OpsClip
 import org.rxsync.ops.OpsClipboard
@@ -19,6 +20,7 @@ internal object BrowserOpsUi {
     internal const val MENU_ID = "browser:ops_menu"
     internal const val DELETE_ID = "browser:ops_delete"
     internal const val RENAME_ID = "browser:ops_rename"
+    internal const val SHARE_ID = "browser:smb_share"
 
     /** Меню действий: какие пункты показаны и какие действия за ними (по номеру пункта). */
     fun menu(f: BrowserFragment) {
@@ -26,6 +28,15 @@ internal object BrowserOpsUi {
         val w = f.win ?: return
         val items = ArrayList<String>()
         val actions = ArrayList<String>()
+        // Корень SMB — список общих папок: файловых действий там нет, можно только ввести шару вручную.
+        val smbRoot = !w.local && w.profile.access == Access.SMB && SmbPaths.isRoot(w.pathText)
+        if (smbRoot) {
+            items.add(act.getString(R.string.browser_smb_manual)); actions.add("smb_share")
+            items.add(act.getString(R.string.ops_refresh)); actions.add("refresh")
+            w.opsMenu = actions
+            ListDialog.show(act, MENU_ID, title = act.getString(R.string.ops_menu_title), items = items, resultKey = BrowserFragment.BROWSER_RESULT)
+            return
+        }
         if (w.picked.isNotEmpty()) {
             items.add(act.getString(R.string.ops_copy)); actions.add("copy")
             items.add(act.getString(R.string.ops_cut)); actions.add("cut")
@@ -59,7 +70,33 @@ internal object BrowserOpsUi {
             "rename" -> askRename(f)
             "delete" -> askDelete(f)
             "refresh" -> BrowserLoader.load(f, w.pathText)
+            "smb_share" -> askShare(f)
         }
+    }
+
+    /** Ввод имени общей папки SMB вручную: список шар отдаёт не каждый сервер. */
+    private fun askShare(f: BrowserFragment) {
+        val act = f.activity as? FragmentActivity ?: return
+        InputDialog.show(
+            act, SHARE_ID,
+            title = act.getString(R.string.browser_smb_manual),
+            hint = act.getString(R.string.browser_smb_share_hint),
+            emptyMessage = act.getString(R.string.ops_invalid_name),
+            positive = act.getString(R.string.common_open),
+            negative = act.getString(R.string.common_cancel),
+            resultKey = BrowserFragment.BROWSER_RESULT
+        )
+    }
+
+    /** Введено имя общей папки: открыть «/имя». */
+    fun shareEntered(f: BrowserFragment, name: String) {
+        val n = name.trim().trim('/')
+        if (n.isEmpty() || n.contains('/') || n.contains('\\')) {
+            val act = f.activity ?: return
+            Toast.makeText(act, act.getString(R.string.ops_invalid_name), Toast.LENGTH_SHORT).show()
+            return
+        }
+        BrowserLoader.load(f, SmbPaths.ROOT + n)
     }
 
     /** Отмеченные объекты: папки, затем файлы — в том же порядке, что в списке. */

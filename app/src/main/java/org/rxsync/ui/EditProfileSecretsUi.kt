@@ -16,6 +16,8 @@ internal fun EditProfileBlocks.capture() {
         slot.ftpUser = ftpUser.text.toString().trim()
         slot.ftpPort = if (state.currentAccess == 0) typed else state.plainPort
         slot.ftpsPort = if (state.currentAccess == 1) typed else state.securePort
+        slot.smbPort = if (state.currentAccess == 4) typed else state.smbPort
+        slot.smbDomain = smbDomain.text.toString().trim()
         slot.ftpCompatTls = ftpCompatChecked()
     }
     if (vSsh != null) {
@@ -84,11 +86,19 @@ internal fun EditProfileBlocks.persistSecrets() {
         )
     }
     if (vFtpAuth != null) {
-        SecretFieldUi.sync(
-            ftpPass,
-            has = { Secrets.hasFtpPassword(activity, p.id) },
-            set = { Secrets.setFtpPassword(activity, p.id, it) }
-        )
+        if (state.currentAccess == 4) {
+            SecretFieldUi.sync(
+                ftpPass,
+                has = { Secrets.hasSmbPassword(activity, p.id) },
+                set = { Secrets.setSmbPassword(activity, p.id, it) }
+            )
+        } else {
+            SecretFieldUi.sync(
+                ftpPass,
+                has = { Secrets.hasFtpPassword(activity, p.id) },
+                set = { Secrets.setFtpPassword(activity, p.id, it) }
+            )
+        }
     }
 }
 
@@ -112,7 +122,9 @@ internal fun EditProfileBlocks.setSecretMasks() {
         showSecret(rsshPass, Secrets.hasRsyncSshPassword(activity, p.id), R.string.edit_pass_saved)
     }
     if (vFtpAuth != null) {
-        showSecret(ftpPass, Secrets.hasFtpPassword(activity, p.id), R.string.edit_pass_saved)
+        val saved = if (state.currentAccess == 4) Secrets.hasSmbPassword(activity, p.id)
+        else Secrets.hasFtpPassword(activity, p.id)
+        showSecret(ftpPass, saved, R.string.edit_pass_saved)
     }
     if (vRsyncAuth != null) {
         showSecret(rsyncPass, Secrets.hasRsyncPassword(activity, p.id), R.string.edit_pass_saved)

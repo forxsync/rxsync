@@ -121,6 +121,17 @@ Access type — how Rxsync browses the server:
   sync protocol (rsync daemon), so the "Sync protocol" field is hidden, and the rsync
   daemon settings (login method, port, login, password) and the extra rsync options are
   placed right under the access type — above the source and destination fields.
+• "SMB" — Windows and Samba shares over SMB2/3; offered for the local network only. The
+  browser root shows the server share list, inside a share there are folders and files with
+  the usual file and folder actions. SMB3 encryption turns on by itself when the server
+  supports it; under the access type the SMB version and cipher are shown: in green
+  "Connected via SMB 3.1.1, encryption AES-128-GCM.", and without encryption (SMB 2, guest
+  sign-in or a server without encryption) in orange "Connected via SMB 2.1 without
+  encryption — the server does not support encryption or the sign-in is a guest one.". The
+  SMB port is 445, the "Default port" button restores it. An empty login means guest
+  access; the domain is needed only in an Active Directory domain or in a workgroup with
+  domain checking. Old NAS devices with SMB1 only will not work. Syncing does not run over
+  SMB — it still uses the protocol from the settings below.
 
 Browsing is only for picking folders; sync uses the protocol from the settings below.
 With the access type "Rsync (daemon)" the protocol is set by the access type.
