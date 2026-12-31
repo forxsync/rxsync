@@ -239,7 +239,7 @@ class OpsEngineTest {
         assertEquals(1, res.failures.size)
         // Старый объект цел, временного имени не осталось.
         assertEquals("старое", ops.text("/b/f.txt"))
-        assertNull(ops.text("/b/f.txt.rxsync-part"))
+        assertFalse(hasTemp(ops))
     }
 
     @Test
@@ -254,7 +254,7 @@ class OpsEngineTest {
         assertEquals(0, res.done)
         assertTrue(res.stopped)
         assertEquals("старое", ops.text("/b/f.txt"))
-        assertNull(ops.text("/b/f.txt.rxsync-part"))
+        assertFalse(hasTemp(ops))
     }
 
     @Test
@@ -270,7 +270,99 @@ class OpsEngineTest {
         assertEquals(1, res.failures.size)
         assertEquals("старый", ops.text("/b/a/x.txt"))
         assertEquals("чужой", ops.text("/b/a/y.txt"))
-        assertFalse(ops.dirs.contains("/b/a.rxsync-part"))
+        assertFalse(hasTemp(ops))
+    }
+
+    /** Остались ли в MemOps скрытые временные или резервные имена замены. */
+    private fun hasTemp(ops: MemOps): Boolean =
+        ops.files.keys.any { it.contains(".rxsync-") } || ops.dirs.any { it.contains(".rxsync-") }
+
+    @Test
+    fun copyReplaceKeepsUserFileWithSimilarName() {
+        val ops = MemOps()
+        ops.file("/a/f.txt", "новое")
+        ops.file("/b/f.txt", "старое")
+        ops.file("/b/f.txt.rxsync-part", "чужой файл")
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.REPLACE })
+            .copy(listOf(item("/a/f.txt")), "/b")
+        assertEquals(1, res.done)
+        assertEquals("новое", ops.text("/b/f.txt"))
+        // Чужой файл с похожим именем не тронут.
+        assertEquals("чужой файл", ops.text("/b/f.txt.rxsync-part"))
+    }
+
+    @Test
+    fun copyReplaceSweepsLeftoverPart() {
+        val ops = MemOps()
+        ops.file("/a/f.txt", "новое")
+        ops.file("/b/f.txt", "старое")
+        ops.file("/b/.f.txt.rxsync-part-0a1b2c", "обрывок")
+        ops.file("/b/.rxsync-old-0a1b2c", "обрывок")
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.REPLACE })
+            .copy(listOf(item("/a/f.txt")), "/b")
+        assertEquals(1, res.done)
+        assertEquals("новое", ops.text("/b/f.txt"))
+        assertNull(ops.text("/b/.f.txt.rxsync-part-0a1b2c"))
+        assertNull(ops.text("/b/.rxsync-old-0a1b2c"))
+        assertFalse(hasTemp(ops))
+    }
+
+    @Test
+    fun copyReplaceCloseErrorKeepsOld() {
+        val ops = MemOps()
+        ops.file("/a/f.txt", "новое")
+        ops.file("/b/f.txt", "старое")
+        ops.closeFailPart = true
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.REPLACE })
+            .copy(listOf(item("/a/f.txt")), "/b")
+        assertEquals(0, res.done)
+        assertEquals(1, res.failures.size)
+        // Ошибка закрытия — сбой копии: старый файл остаётся, временного нет.
+        assertEquals("старое", ops.text("/b/f.txt"))
+        assertFalse(hasTemp(ops))
+    }
+
+    @Test
+    fun copyReplaceThroughBackupWhenRenameOverFails() {
+        val ops = MemOps()
+        ops.file("/a/f.txt", "новое")
+        ops.file("/b/f.txt", "старое")
+        ops.denyRenameOver = true
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.REPLACE })
+            .copy(listOf(item("/a/f.txt")), "/b")
+        assertEquals(1, res.done)
+        assertEquals("новое", ops.text("/b/f.txt"))
+        assertFalse(hasTemp(ops))
+    }
+
+    @Test
+    fun moveSameSideReplacesThroughBackup() {
+        val ops = MemOps()
+        ops.file("/a/f.txt", "новый")
+        ops.file("/b/f.txt", "старый")
+        ops.denyRenameOver = true
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.REPLACE })
+            .move(listOf(item("/a/f.txt")), "/b")
+        assertEquals(1, res.done)
+        assertNull(ops.text("/a/f.txt"))
+        assertEquals("новый", ops.text("/b/f.txt"))
+        assertFalse(hasTemp(ops))
+    }
+
+    @Test
+    fun moveSameSideKeepsOldWhenRenameFails() {
+        val ops = MemOps()
+        ops.file("/a/f.txt", "новый")
+        ops.file("/b/f.txt", "старый")
+        ops.denyRename.add("/a/f.txt|/b/f.txt")
+        ops.denyRenameOver = true
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.REPLACE })
+            .move(listOf(item("/a/f.txt")), "/b")
+        // Перестановка не вышла — перенос копированием заменяет старый файл.
+        assertEquals(1, res.done)
+        assertEquals("новый", ops.text("/b/f.txt"))
+        assertNull(ops.text("/a/f.txt"))
+        assertFalse(hasTemp(ops))
     }
 
     @Test

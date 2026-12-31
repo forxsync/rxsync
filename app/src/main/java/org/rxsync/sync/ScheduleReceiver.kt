@@ -10,11 +10,8 @@ import org.rxsync.data.ProfileStore
 import org.rxsync.ui.Notifier
 import org.rxsync.app.R
 
-/**
- * Приём будильника расписания: находит профили, у которых наступило время, и запускает
- * их синхронизацию. После перезагрузки телефона, обновления приложения, смены времени
- * или часового пояса будильник ставится заново.
- */
+/** Приём будильника расписания: находит профили, у которых наступило время, и запускает их
+ * синхронизацию. */
 class ScheduleReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
@@ -52,18 +49,15 @@ class ScheduleReceiver : BroadcastReceiver() {
         // включился: иначе при отказе службы запуск потерялся бы до следующего раза.
         when (SyncService.start(context, due.map { it.id }, now)) {
             SyncStart.Result.STARTED -> {}
-            SyncStart.Result.BLOCKED -> onBlocked(context, due, now)
-            SyncStart.Result.FAILED, SyncStart.Result.EMPTY -> {}
+            SyncStart.Result.BLOCKED -> onBlocked(context, due, now, R.string.schedule_blocked_note)
+            SyncStart.Result.FAILED -> onBlocked(context, due, now, R.string.schedule_start_failed_note)
+            SyncStart.Result.EMPTY -> {}
         }
     }
 
-    /**
-     * Android 12+ не разрешила запустить фоновую службу из фонового будильника. Запуск
-     * не отмечаем (он не потерян), пишем причину в журнал профиля и уведомление, а через
-     * 15 минут ставим повторный будильник — не больше трёх раз подряд.
-     */
-    private fun onBlocked(context: Context, due: List<Profile>, now: Long) {
-        val text = context.getString(R.string.schedule_blocked_note)
+    /** Android 12+ не разрешила запустить фоновую службу из фонового будильника. */
+    private fun onBlocked(context: Context, due: List<Profile>, now: Long, note: Int) {
+        val text = context.getString(note)
         for (p in due) {
             RsyncRunner.appendNote(context, p.id, text)
             Notifier.blocked(context, p, text)

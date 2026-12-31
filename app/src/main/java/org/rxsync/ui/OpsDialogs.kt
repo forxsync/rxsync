@@ -11,11 +11,8 @@ import org.rxsync.ops.OpsProgress
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/**
- * Окна файловых операций: ход задания ([OpsRunDialog]) и вопрос о существующем объекте
- * назначения ([OpsAskDialog]). Состояние хранится здесь, поэтому поворот экрана окна
- * не теряет.
- */
+/** Окна файловых операций: ход задания ([OpsRunDialog]) и вопрос о существующем объекте назначения
+ * ([OpsAskDialog]). Состояние хранится здесь, поэтому поворот экрана окна не теряет. */
 object OpsDialogs {
 
     private val main = Handler(Looper.getMainLooper())
@@ -128,12 +125,7 @@ object OpsDialogs {
         pending?.resolve(index)
     }
 
-    /**
-     * Спрашивает, что делать с существующим объектом назначения [dest]. Слияние
-     * предлагается, когда копируется папка и в назначении тоже папка и слияние разрешено
-     * ([allowMerge]; при переименовании оно не предлагается). Вызывается из рабочего
-     * потока; окно закрыли — объект пропускается.
-     */
+    /** Спрашивает, что делать с существующим объектом назначения [dest]. */
     fun chooseConflict(
         dest: String,
         sourceDir: Boolean,
@@ -194,25 +186,27 @@ object OpsDialogs {
 
     // ---------- передний экран ----------
 
-    /**
-     * Экран вышел на передний план: показать ожидающие окна в нём, а окна, которых быть
-     * не должно (задание завершилось, пока приложение было в фоне; вопрос уже снят), —
-     * убрать.
-     */
+    /** Экран вышел на передний план: показать ожидающие окна в нём, а окна, которых быть не должно
+     * (задание завершилось, пока приложение было в фоне; вопрос уже снят), — убрать. */
     fun onResumed(activity: FragmentActivity) {
         foreground = activity
         if (running) main.post { showProgress() } else main.post { hideProgress() }
         if (pending != null) main.post { showAsk() } else main.post { hideAsk() }
     }
 
-    /**
-     * Экран ушёл с переднего плана: в нём окно больше не показываем. При повороте экран
-     * скоро вернётся в новом виде — передний план не снимается, вопрос о конфликте
-     * не считается «без экрана».
-     */
+    /** Экран ушёл с переднего плана: в нём окно больше не показываем. */
     fun onPaused(activity: FragmentActivity) {
         if (activity.isChangingConfigurations) return
-        if (foreground === activity) foreground = null
+        if (foreground !== activity) return
+        foreground = null
+        // Приложение ушло в фон с открытым вопросом: ответить некого — объект
+        // пропускается, задание останавливается.
+        val ask = pending
+        if (ask != null) {
+            val i = ask.choices.indexOf(OpsChoice.SKIP)
+            ask.resolve(if (i >= 0) i else -1)
+            stop()
+        }
     }
 
     private const val TAG_RUN = "rx_ops_run"

@@ -883,6 +883,7 @@
     <string name="sync_timeout_note">Остановлено системой: истёк предел фоновой работы службы (6 часов за 24 часа)</string>
     <string name="schedule_blocked_note">Расписание: система не разрешила запустить фоновую службу. Попробую ещё раз через 15 минут</string>
     <string name="schedule_fg_failed_note">Расписание: уведомление фоновой службы не показалось, синхронизация не запущена. Попробую ещё раз через 15 минут</string>
+    <string name="schedule_start_failed_note">Расписание: не удалось запустить фоновую службу. Попробую ещё раз через 15 минут</string>
     <string name="settings_exact_title">Точные будильники</string>
     <string name="settings_exact_note">Без выдачи этого разрешения расписание работает, но возможны задержки.</string>
     <string name="settings_exact_allow">Разрешить</string>

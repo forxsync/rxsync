@@ -438,6 +438,8 @@ its own settings, including `--delete`.
   copied or moved into itself.
 - **Symbolic links** are not followed: when copying, such a link is reported as a failure
   with a message; when deleting, only the link itself is removed and its target stays.
+  On FTP/FTPS a link is recognized only if the server itself reports it in the folder
+  listing; otherwise it looks like an ordinary file or folder.
 - **If the destination object already exists**, the window asks: "Replace", "Replace all",
   "Merge", "Merge all" (merging is for folders), "Skip", "Skip all". The "all" answer
   applies until the end of the task. When renaming a folder to an existing folder,

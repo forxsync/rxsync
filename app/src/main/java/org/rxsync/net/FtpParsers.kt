@@ -2,11 +2,8 @@ package org.rxsync.net
 
 import org.rxsync.net.FtpClient.Entry
 
-/**
- * Разбор ответов и листингов FTP-сервера: чистые функции без состояния и без сети.
- * Сюда перенесены разбор адреса пассивного режима (PASV, EPSV) и строк листинга
- * в форматах MLSD, UNIX и DOS.
- */
+/** Разбор ответов и листингов FTP-сервера: чистые функции без состояния и без сети. Сюда перенесены
+ * разбор адреса пассивного режима (PASV, EPSV) и строк листинга в форматах MLSD, UNIX и DOS. */
 object FtpParsers {
 
     /** Порт из ответа PASV вида `227 ... (h1,h2,h3,h4,p1,p2)`; -1 — не разобрать. */
@@ -41,6 +38,8 @@ object FtpParsers {
         e.name = name
         val type = fact(facts, "type")
         if (type == "cdir" || type == "pdir") return null
+        // Ссылку сервер может пометить как OS.unix=slink или OS.unix=symlink.
+        e.link = type != null && (type.contains("slink") || type.contains("symlink"))
         e.dir = type == "dir"
         fact(facts, "size")?.toLongOrNull()?.let { e.size = it }
         return e
@@ -85,6 +84,7 @@ object FtpParsers {
         if (name.isEmpty() || name == "." || name == "..") return null
         val e = Entry()
         e.name = name
+        e.link = c == 'l'
         e.dir = c == 'd'
         e.size = fields[4].toLongOrNull() ?: -1L
         return e

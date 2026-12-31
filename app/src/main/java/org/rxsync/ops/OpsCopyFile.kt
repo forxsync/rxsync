@@ -8,20 +8,19 @@ import org.rxsync.ui.Str
 import org.rxsync.util.Io
 import org.rxsync.util.Storage
 
-/**
- * Копирует файл [srcPath] в [dest] (имя для строки хода — [name]); true — скопирован целиком;
- * недописанный файл назначения убирается (сбой или остановка). На той же стороне с одним
- * соединением (FTP/FTPS) две передачи сразу не идут: файл сначала читается во временный,
- * затем пишется в назначение.
- */
+/** Копирует файл [srcPath] в [dest] (имя для строки хода — [name]); true — скопирован целиком;
+ * недописанный файл назначения убирается (сбой или остановка). */
 internal fun OpsEngine.copyFile(srcPath: String, dest: String, name: String): Boolean =
     if (src === dst && !src.dualStreams) copyFileStaged(srcPath, dest, name)
     else {
+        var pumped = false
         var complete = false
         try {
             src.openRead(srcPath).use { inp ->
-                dst.openWrite(dest).use { out -> complete = pump(inp, out, name, true) }
+                dst.openWrite(dest).use { out -> pumped = pump(inp, out, name, true) }
             }
+            // Копия полная только после того, как оба потока закрылись без ошибок.
+            complete = pumped
         } catch (e: Exception) {
             // Остановка — не сбой: исключение могло прийти от закрытия потока (FTP).
             if (!cancelled()) rep.fail(srcPath, e)
@@ -41,6 +40,7 @@ private fun OpsEngine.copyFileStaged(srcPath: String, dest: String, name: String
             tmp.outputStream().use { out -> complete = pump(inp, out, name, true) }
         }
         if (complete) {
+            complete = false
             tmp.inputStream().use { inp ->
                 dst.openWrite(dest).use { out -> complete = pump(inp, out, name, false) }
             }
@@ -54,10 +54,8 @@ private fun OpsEngine.copyFileStaged(srcPath: String, dest: String, name: String
     return complete
 }
 
-/**
- * Временный файл для копии через буфер: в каталоге [OpsEngine.tmpDir] (кэш приложения),
- * если он задан, с проверкой свободного места; иначе — системный временный файл.
- */
+/** Временный файл для копии через буфер: в каталоге [OpsEngine.tmpDir] (кэш приложения), если он
+ * задан, с проверкой свободного места; иначе — системный временный файл. */
 private fun OpsEngine.newTempFile(srcPath: String): File {
     val dir = tmpDir ?: return File.createTempFile("rxsync_op_", ".tmp")
     if (!dir.isDirectory && !dir.mkdirs() && !dir.isDirectory) {
@@ -72,10 +70,8 @@ private fun OpsEngine.newTempFile(srcPath: String): File {
     return File.createTempFile("rxsync_op_", ".tmp", dir)
 }
 
-/**
- * Переливает [inp] в [out] по частям; [count] — считать байты и показывать ход.
- * true — поток дочитан до конца, false — остановка или отмена.
- */
+/** Переливает [inp] в [out] по частям; [count] — считать байты и показывать ход. true — поток
+ * дочитан до конца, false — остановка или отмена. */
 private fun OpsEngine.pump(inp: InputStream, out: OutputStream, name: String, count: Boolean): Boolean {
     val buf = ByteArray(BUFFER)
     while (!cancelled()) {
