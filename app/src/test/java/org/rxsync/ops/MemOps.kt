@@ -24,6 +24,18 @@ internal class MemOps : FileOps {
     /** Файлы, чтение которых даёт сбой (проверка «продолжать со следующего»). */
     val deny = HashSet<String>()
 
+    /** Пары «откуда|куда», переименование которых не удаётся (как на сервере без замены). */
+    val denyRename = HashSet<String>()
+
+    /** Файлы, закрытие записи которых даёт сбой (как ответ сервера FTP на закрытие). */
+    val closeFail = HashSet<String>()
+
+    /** Закрытие записи временных файлов замены («.rxsync-part-…») даёт сбой. */
+    var closeFailPart = false
+
+    /** Переименование поверх существующего объекта не удаётся (сервер без замены). */
+    var denyRenameOver = false
+
     /** Что выполнить после открытия файла на чтение (для проверки остановки). */
     var afterOpen: (() -> Unit)? = null
 
@@ -98,6 +110,10 @@ internal class MemOps : FileOps {
     override fun rename(from: String, to: String) {
         val f = OpsPath.trim(from)
         val t = OpsPath.trim(to)
+        if (denyRename.contains("$f|$t")) throw OpsException("не переименовать $f")
+        if (denyRenameOver && (files.containsKey(t) || dirs.contains(t) || links.contains(t))) {
+            throw OpsException("занято $t")
+        }
         val b = files.remove(f)
         if (b != null) {
             if (dirs.contains(t)) {
@@ -150,6 +166,9 @@ internal class MemOps : FileOps {
             files[path] = toByteArray()
             closed()
             afterWriteClose?.invoke()
+            if (closeFail.contains(path) || (closeFailPart && path.contains(".rxsync-part-"))) {
+                throw OpsException("сбой закрытия: $path")
+            }
         }
     }
 

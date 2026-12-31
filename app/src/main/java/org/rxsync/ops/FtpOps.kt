@@ -9,10 +9,8 @@ import org.rxsync.net.FtpLs
 import org.rxsync.ui.Str
 import org.rxsync.util.Io
 
-/**
- * Файловые операции на стороне FTP/FTPS: одно соединение на всё задание. Пароль не
- * хранится, а читается из [password] только на вход; отпечаток сертификата — в [fingerprint].
- */
+/** Файловые операции на стороне FTP/FTPS: одно соединение на всё задание. Пароль не хранится, а
+ * читается из [password] только на вход; отпечаток сертификата — в [fingerprint]. */
 class FtpOps(
     host: String?,
     port: Int,
@@ -55,11 +53,7 @@ class FtpOps(
     private var cachePath: String? = null
     private var cacheList: List<OpsEntry> = emptyList()
 
-    /**
-     * Действие с соединением; ошибка — [OpsException] с текстом для пользователя. После
-     * ошибки соединение закрывается: канал мог остаться несогласованным, а следующее
-     * действие откроет новое.
-     */
+    /** Действие с соединением; ошибка — [OpsException] с текстом для пользователя. */
     private inline fun <T> act(block: (FtpClient) -> T): T {
         val c = open()
         return try {
@@ -82,7 +76,7 @@ class FtpOps(
     override fun list(path: String): List<OpsEntry> {
         val p = at(path)
         val out = act { c ->
-            c.listEntries(p).map { OpsEntry(it.name, it.dir, if (it.dir) -1L else it.size) }
+            c.listEntries(p).map { OpsEntry(it.name, it.dir, if (it.dir) -1L else it.size, it.link) }
         }
         cachePath = p
         cacheList = out
@@ -114,11 +108,15 @@ class FtpOps(
         act { it.rename(at(from), at(to)) }
     }
 
-    override fun openRead(path: String): InputStream = act { it.openRead(at(path)) }
+    override fun openRead(path: String): InputStream {
+        val s = act { it.openRead(at(path)) }
+        return GuardedInput(s) { close() }
+    }
 
     override fun openWrite(path: String): OutputStream {
         dropCache()
-        return act { it.openWrite(at(path)) }
+        val s = act { it.openWrite(at(path)) }
+        return GuardedOutput(s) { close() }
     }
 
     /** Листинг изменился (или мог измениться): кэш сбрасывается. */

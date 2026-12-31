@@ -884,6 +884,7 @@
     <string name="sync_timeout_note">Stopped by the system: the background service time limit has expired (6 hours in 24 hours)</string>
     <string name="schedule_blocked_note">Schedule: the system did not allow starting the background service. Will retry in 15 minutes</string>
     <string name="schedule_fg_failed_note">Schedule: the background service notification was not shown, sync was not started. Will retry in 15 minutes</string>
+    <string name="schedule_start_failed_note">Schedule: could not start the background service. Will retry in 15 minutes</string>
     <string name="settings_exact_title">Exact alarms</string>
     <string name="settings_exact_note">Without this permission the schedule still works, but runs may be delayed.</string>
     <string name="settings_exact_allow">Allow</string>

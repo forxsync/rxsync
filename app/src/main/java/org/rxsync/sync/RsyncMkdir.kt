@@ -5,11 +5,8 @@ import org.rxsync.app.R
 import org.rxsync.data.Profile
 import java.io.File
 
-/**
- * Новая папка на модуле rsync-демона: на модуль отправляется пустая папка, и принимающая
- * сторона создаёт её при передаче. В модуль, открытый только для чтения, запись не пройдёт —
- * демон ответит «ERROR: module is read only».
- */
+/** Новая папка на модуле rsync-демона: на модуль отправляется пустая папка, и принимающая сторона
+ * создаёт её при передаче. */
 internal object RsyncMkdir {
 
     /** Создаёт папку [name] в папке [parentPath] модуля; возвращает текст отказа или null. */
@@ -20,7 +17,9 @@ internal object RsyncMkdir {
         // Своя пустая папка на каждое создание: одновременные вызовы не пересекутся.
         val empty = File(context.cacheDir, "rsync_empty_" + System.nanoTime())
         try {
-            empty.mkdirs()
+            if (!empty.mkdirs() && !empty.isDirectory) {
+                return context.getString(R.string.browser_create_failed)
+            }
         } catch (e: Exception) {
             return context.getString(R.string.browser_create_failed)
         }

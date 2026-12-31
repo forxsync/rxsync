@@ -9,12 +9,7 @@ import org.bouncycastle.jsse.BCExtendedSSLSession
 import org.bouncycastle.jsse.BCSSLSocket
 import org.rxsync.data.Diag
 
-/**
- * Небольшой FTP/FTPS-клиент: каталоги, удаление, переименование, чтение и запись.
- * FTPS — явный режим (AUTH TLS, FTPES). Сертификат сервера проверяется по отпечатку
- * SHA-256 (TOFU) через [prompt], пароль передаётся в [login] массивом символов.
- * Канал управления — [FtpWire], канал данных — [FtpData], рукопожатие — [FtpTlsSupport].
- */
+/** Небольшой FTP/FTPS-клиент: каталоги, удаление, переименование, чтение и запись. */
 class FtpClient(
     private val ftps: Boolean,
     private val expectedFingerprint: String?,
@@ -34,6 +29,8 @@ class FtpClient(
         var name: String = ""
         var dir: Boolean = false
         var size: Long = -1L
+        /** Символическая ссылка (если сервер сообщил о ней в листинге). */
+        var link: Boolean = false
     }
 
     class FtpException(val code: Int, message: String) : IOException(message)
@@ -89,10 +86,8 @@ class FtpClient(
         }
     }
 
-    /**
-     * Вход: USER/PASS. Пустой логин — анонимный доступ (RFC 1635): имя «anonymous»,
-     * паролем принято считать адрес почты, поэтому пустой пароль заменяется условным.
-     */
+    /** Вход: USER/PASS. Пустой логин — анонимный доступ (RFC 1635): имя «anonymous», паролем
+     * принято считать адрес почты, поэтому пустой пароль заменяется условным. */
     fun login(user: String, pass: CharArray) {
         val given = user.trim()
         val anon = given.isEmpty() || given.equals("anonymous", ignoreCase = true) ||
@@ -190,11 +185,7 @@ class FtpClient(
         return out
     }
 
-    /**
-     * Ответ на команду листинга: команда не поддерживается или не принят её аргумент.
-     * 550 — отказ в доступе к именованному аргументу (MLSD с путём): для неё тоже
-     * откатываемся на листинг без пути или без MLSD.
-     */
+    /** Ответ на команду листинга: команда не поддерживается или не принят её аргумент. */
     private fun unsupported(e: FtpException): Boolean =
         e.code == 500 || e.code == 501 || e.code == 502 || e.code == 504 || e.code == 550
 

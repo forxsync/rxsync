@@ -18,10 +18,8 @@ import org.rxsync.net.Ssh
 import org.rxsync.ui.Str
 import org.rxsync.util.Io
 
-/**
- * Файловые операции на стороне SFTP: одно SSH-соединение и один SFTP-канал на всё задание.
- * Вход — по ключу или паролю профиля, как в окне обзора ([Ssh.connect]).
- */
+/** Файловые операции на стороне SFTP: одно SSH-соединение и один SFTP-канал на всё задание. Вход —
+ * по ключу или паролю профиля, как в окне обзора ([Ssh.connect]). */
 class SftpOps(
     private val ctx: Context,
     private val profile: Profile,
@@ -49,10 +47,8 @@ class SftpOps(
         return sftp!!
     }
 
-    /**
-     * Действие с каналом; ошибка — [OpsException] с текстом для пользователя. После
-     * ошибки соединение закрывается: следующее действие откроет новое.
-     */
+    /** Действие с каналом; ошибка — [OpsException] с текстом для пользователя. После ошибки
+     * соединение закрывается: следующее действие откроет новое. */
     private inline fun <T> act(path: String, block: (SFTPClient) -> T): T {
         val c = open()
         return try {
@@ -93,6 +89,7 @@ class SftpOps(
             open().lstat(path)
         } catch (e: Exception) {
             if (missing(e)) return null
+            close()
             throw OpsException(Ssh.trimMsg(SftpLs.describeSftp(e, path)))
         }
         val link = attrs.type == FileMode.Type.SYMLINK
@@ -127,13 +124,13 @@ class SftpOps(
 
     override fun openRead(path: String): InputStream {
         val file = act(path) { it.open(path, EnumSet.of(OpenMode.READ)) }
-        return SftpIn(file)
+        return GuardedInput(SftpIn(file)) { close() }
     }
 
     override fun openWrite(path: String): OutputStream {
         // TRUNC обрезает существующий файл до нуля — запись всегда с заменой.
         val file = act(path) { it.open(path, EnumSet.of(OpenMode.WRITE, OpenMode.CREAT, OpenMode.TRUNC)) }
-        return SftpOut(file)
+        return GuardedOutput(SftpOut(file)) { close() }
     }
 
     override fun close() {

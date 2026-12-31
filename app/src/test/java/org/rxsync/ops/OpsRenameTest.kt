@@ -165,6 +165,33 @@ class OpsRenameTest {
     }
 
     @Test
+    fun renameOverKeepsDestinationWhenRenameFails() {
+        val ops = MemOps()
+        ops.file("/a/old/x.txt", "старый")
+        ops.file("/a/new/y.txt", "назначение")
+        ops.denyRename.add("/a/old|/a/new")
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.REPLACE }).rename(item("/a/old", true), "new")
+        assertEquals(0, res.done)
+        assertEquals(1, res.failures.size)
+        // Не вышло — старый объект назначения возвращён на место, источник цел.
+        assertEquals("назначение", ops.text("/a/new/y.txt"))
+        assertEquals("старый", ops.text("/a/old/x.txt"))
+    }
+
+    @Test
+    fun renameOverThroughBackupWhenRenameOverFails() {
+        val ops = MemOps()
+        ops.file("/a/old/x.txt", "старый")
+        ops.file("/a/new/y.txt", "назначение")
+        ops.denyRenameOver = true
+        val res = OpsEngine(ops, ops, TestEvents { OpsChoice.REPLACE }).rename(item("/a/old", true), "new")
+        assertEquals(1, res.done)
+        assertEquals("старый", ops.text("/a/new/x.txt"))
+        assertNull(ops.text("/a/new/y.txt"))
+        assertEquals(1, ops.files.size)
+    }
+
+    @Test
     fun namesValidation() {
         for (good in listOf("a", "f.txt", "Новая папка", ".скрытый", "a-b (1)")) {
             assertTrue(good, OpsNames.valid(good))
