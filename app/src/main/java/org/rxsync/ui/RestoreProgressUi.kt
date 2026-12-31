@@ -9,12 +9,8 @@ import org.rxsync.app.R
 import org.rxsync.app.databinding.ActivityRestoreBinding
 
 /**
- * Ход восстановления на экране восстановления: строка состояния (процент и имя файла)
- * и две полоски этапов текущего файла — скачивание объекта с сервера и расшифровка.
- *
- * Строка состояния всегда двухстрочная: процент и «Файл N из M» в первой, имя файла —
- * во второй; длинное имя подрезается посередине «...». Значения берутся из состояния
- * экрана ([RestoreState]), чтобы пересозданный экран показал тот же ход.
+ * Ход восстановления: строка состояния (процент, «Файл N из M», имя файла) и полоски
+ * этапов текущего файла — скачивание и расшифровка. Значения — из [RestoreState].
  */
 class RestoreProgressUi(
     private val activity: Activity,
@@ -100,4 +96,26 @@ class RestoreProgressUi(
         if (bar.visibility != View.VISIBLE) bar.visibility = View.VISIBLE
         if (bar.progress != percent) bar.progress = percent
     }
+}
+
+/**
+ * Тексты строки статуса восстановления — без Android, чтобы их можно было
+ * проверить юнит-тестом на JVM.
+ */
+object StatusText {
+
+    /**
+     * Первая строка статуса: значок хода, процент и, если есть, ход словами
+     * («Файл 3 из 10») через разделитель « · ».
+     */
+    fun head(mark: String, percent: Int, progressText: String): String =
+        if (progressText.isEmpty()) "$mark  $percent%"
+        else "$mark  $percent% · $progressText"
+
+    /**
+     * Полный текст статуса: первая строка [head], а если имя файла не пустое —
+     * вторая строка с уже подогнанным по ширине именем [fittedName].
+     */
+    fun full(head: String, name: String, fittedName: String): String =
+        if (name.isEmpty()) head else head + "\n" + fittedName
 }

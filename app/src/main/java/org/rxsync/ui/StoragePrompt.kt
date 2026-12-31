@@ -6,14 +6,9 @@ import org.rxsync.app.R
 import org.rxsync.util.Storage
 
 /**
- * Окно перед переходом в системные настройки на Android 11 и новее: обычные разрешения
- * на память не дают доступа к папкам в общей памяти, нужно системное разрешение
- * «Доступ ко всем файлам».
- *
- * Окно показывается через [ConfirmDialog] и переживает поворот экрана. Экран задаёт номер
- * сценария ([show]) и отвечает на него в общем слушателе [ConfirmDialog.listen]:
- * действие [ConfirmDialog.ACTION_POSITIVE] — открыть системный экран ([openAllFiles]),
- * [ConfirmDialog.ACTION_NEGATIVE] и [ConfirmDialog.ACTION_CANCEL] — отказ.
+ * Окно перед переходом в системные настройки на Android 11 и новее: нужен доступ
+ * «Ко всем файлам». Ответ приходит экрану в слушатель [ConfirmDialog.listen];
+ * утвердительный — открыть системный экран ([openAllFiles]).
  */
 object StoragePrompt {
 

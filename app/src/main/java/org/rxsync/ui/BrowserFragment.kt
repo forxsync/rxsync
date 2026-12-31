@@ -16,15 +16,9 @@ import org.rxsync.data.Profile
 import org.rxsync.ops.OpsNames
 
 /**
- * Окно выбора папки: на устройстве или на сервере по FTP/FTPS/SFTP.
- *
- * Заголовок, путь, галки фильтра, «↑ ..», «+ Новая папка», список папок и файлов,
- * внизу — переключение на другую сторону профиля, «Отмена» и «Выбрать».
- * Галки фильтра запоминаются на приложение. Окно живёт в окне экрана (Fragment)
- * и переживает поворот: состояние хранится в [BrowserWindow].
- *
- * Отметки объектов и меню действий — в [BrowserPickUi] и [BrowserOpsUi]; ход задания
- * и его итог — в [BrowserOpsRun] и [BrowserOpsResult].
+ * Окно выбора папки: на устройстве или на сервере по FTP/FTPS/SFTP. Состояние
+ * переживает поворот ([BrowserWindow]); отметки и меню действий — в [BrowserPickUi]
+ * и [BrowserOpsUi], файловые операции — в [BrowserOpsRun] и [BrowserOpsResult].
  */
 object BrowserDialog {
 

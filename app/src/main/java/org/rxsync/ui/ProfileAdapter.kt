@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.RecyclerView
 import org.rxsync.app.R
 import org.rxsync.app.databinding.ItemProfileBinding
@@ -272,4 +273,18 @@ class ProfileAdapter(
         val run: View = b.profileRun
         val runIcon: ImageView = b.profileRunIcon
     }
+}
+
+/**
+ * Аниматор списка карточек профилей: смена и появление карточки без анимации, иначе
+ * стандартный аниматор сбрасывал прозрачность неактивного профиля до следующей перерисовки.
+ */
+internal class ProfileItemAnimator : DefaultItemAnimator() {
+
+    init {
+        supportsChangeAnimations = false
+    }
+
+    /** Без анимации появления: прозрачность карточки остаётся заданной при привязке. */
+    override fun animateAdd(holder: RecyclerView.ViewHolder): Boolean = false
 }

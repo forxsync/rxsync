@@ -100,9 +100,7 @@ internal object SshKeyCodec {
             "unknown"
         }
 
-    /**
-     * Импортирует ключ из текста. Если такой ключ (по отпечатку) уже есть — возвращает его.
-     */
+    /** Импортирует ключ из текста. Если такой ключ (по отпечатку) уже есть — возвращает его. */
     internal fun importKey(context: Context, name: String, text: String, passphrase: CharArray?): SshKey {
         val kp = parse(text, passphrase, SshKeys.PASSPHRASE_REQUIRED)
         val fp = fingerprint(kp.public)

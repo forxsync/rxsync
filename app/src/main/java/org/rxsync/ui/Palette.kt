@@ -1,8 +1,6 @@
 package org.rxsync.ui
 
-/**
- * Цвета, посчитанные из темы приложения.
- */
+/** Цвета, посчитанные из темы приложения. */
 class Palette(
     val bg: Int,
     val card: Int,

@@ -8,12 +8,8 @@ import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.FragmentActivity
 
 /**
- * Окно выбора времени (системное окно в 24-часовом виде), которое переживает поворот
- * экрана: время в строке расписания.
- *
- * Устроено так же, как [ConfirmDialog]: экран задаёт номер сценария ([show]) и отвечает
- * на него в общем слушателе [ConfirmDialog.listen]. Выбранное время приходит действием
- * [ConfirmDialog.ACTION_POSITIVE] строкой «часы|минуты»; отмена — [ConfirmDialog.ACTION_CANCEL].
+ * Окно выбора времени (24-часовой вид), переживающее поворот: время приходит в
+ * [ConfirmDialog.listen] строкой «часы|минуты».
  */
 object TimePickDialog {
 
