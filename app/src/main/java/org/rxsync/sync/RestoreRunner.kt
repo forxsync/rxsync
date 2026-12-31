@@ -73,9 +73,11 @@ object RestoreRunner {
         up: RestoreSession?,
         skipExisting: Boolean,
         listener: Listener?,
-        log: (String) -> Unit
+        log: (String) -> Unit,
+        /** Только эти файлы архива; null — весь архив. */
+        only: List<ArchiveManifest.Entry>? = null
     ): Result = RestoreDecrypt.run(
         context, src, archiveDir, manifest, dataKey, destLocal, destDir, destPath,
-        up, skipExisting, listener, log
+        up, skipExisting, listener, log, only
     )
 }
