@@ -345,6 +345,7 @@
     <string name="ops_err_into_self">不能将文件夹复制或移动到自身</string>
     <string name="ops_err_link">符号链接 %1$s 不会被复制</string>
     <string name="ops_err_list">无法读取文件夹 %1$s</string>
+    <string name="ops_err_no_space">设备空间不足，无法创建临时副本文件</string>
     <string name="ops_err_mkdir">无法创建文件夹 %1$s</string>
     <string name="ops_err_read">无法打开文件 %1$s</string>
     <string name="ops_err_rename">无法重命名 %1$s</string>
@@ -379,7 +380,10 @@
     <string name="ops_stopping">正在停止…</string>
     <string name="ops_summary">已执行：%1$d，已跳过：%2$d</string>
     <string name="ops_summary_fail">已执行：%1$d，已跳过：%2$d，失败：%3$d</string>
+    <string name="ops_summary_stop">已停止：已完成 %1$d，已跳过 %2$d</string>
+    <string name="ops_summary_stop_fail">已停止：已完成 %1$d，已跳过 %2$d，失败：%3$d</string>
     <string name="ops_done">操作完成</string>
+    <string name="ops_done_stop">操作已停止</string>
     <string name="ops_done_fail">操作完成但有失败</string>
     <string name="ops_conflict_title">对象已存在</string>
     <string name="ops_conflict_msg">目标文件夹中已存在“%1$s”。</string>

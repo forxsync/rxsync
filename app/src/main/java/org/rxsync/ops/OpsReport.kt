@@ -11,6 +11,9 @@ internal class OpsReport(private val events: OpsEvents) {
     var done = 0
     var skipped = 0
 
+    /** Задание остановлено: сделано не всё, что намечалось. */
+    var stopped = false
+
     /** Ответ «для всех» на вопрос об объекте назначения; null — ещё не было. */
     private var all: OpsChoice? = null
 
@@ -24,6 +27,7 @@ internal class OpsReport(private val events: OpsEvents) {
         failures.clear()
         done = 0
         skipped = 0
+        stopped = false
         all = null
         doneBytes = 0L
         totalBytes = total
@@ -31,7 +35,7 @@ internal class OpsReport(private val events: OpsEvents) {
         reported = started
     }
 
-    fun summary(): OpsSummary = OpsSummary(done, skipped, failures.toList())
+    fun summary(): OpsSummary = OpsSummary(done, skipped, failures.toList(), stopped)
 
     /** Байты переданы: накопление для строки хода. */
     fun addBytes(n: Int) {

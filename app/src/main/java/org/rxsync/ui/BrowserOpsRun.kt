@@ -1,7 +1,9 @@
 package org.rxsync.ui
 
 import android.content.Context
+import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.rxsync.app.R
@@ -51,11 +53,20 @@ internal object BrowserOpsRun {
         val app = f.requireActivity().applicationContext
         val dstProfile = w.profile
         OpsDialogs.start(titleOf(kind))
-        w.scope.launch {
-            val sum = withContext(Dispatchers.IO) {
-                run(app, srcProfile, dstProfile, kind, srcLocal, dstLocal, items, destDir, newName)
+        val job = w.scope.launch {
+            // Отмена области окна (окно обзора закрыли) останавливает задание: движок
+            // проверяет и её, и кнопку «Остановить».
+            val scope = this
+            val sum = try {
+                withContext(Dispatchers.IO) {
+                    run(app, srcProfile, dstProfile, kind, srcLocal, dstLocal, items, destDir, newName) {
+                        OpsDialogs.cancelled || !scope.isActive
+                    }
+                }
+            } finally {
+                // Окно хода закрывается всегда: и после завершения, и при отмене области.
+                OpsDialogs.finish()
             }
-            OpsDialogs.finish()
             if (clearClip && sum.complete) OpsClipboard.clear()
             w.picked.clear()
             w.picking = false
@@ -63,6 +74,9 @@ internal object BrowserOpsRun {
             w.reload = true
             w.onUi?.invoke()
         }
+        // Корутина отменена до начала работы (окно закрыли сразу) — finally не выполнялся:
+        // отметка о задании снимается здесь.
+        job.invokeOnCompletion { if (job.isCancelled) OpsDialogs.finish() }
     }
 
     /** Задание целиком в рабочем потоке: движок на двух сторонах, соединения закрываются. */
@@ -75,7 +89,8 @@ internal object BrowserOpsRun {
         dstLocal: Boolean,
         items: List<OpsItem>,
         destDir: String,
-        newName: String
+        newName: String,
+        cancelled: () -> Boolean
     ): OpsSummary {
         // Пути окна и буфера → пути для драйверов сторон: у SFTP добавляется корень профиля.
         // Источник — профиль из буфера, назначение — профиль окна: серверы могут быть разными.
@@ -88,11 +103,18 @@ internal object BrowserOpsRun {
         var dst: FileOps? = null
         return try {
             src = OpsDrivers.open(app, srcProfile, srcLocal)
-            // Та же сторона — когда совпали и профиль, и сторона (или обе стороны на
-            // устройстве): тогда перемещение идёт переименованием, без копирования.
+            // Та же сторона — когда совпали и профиль, и сторона, или настройки
+            // подключения (адрес, порты, логины, корень): тогда перемещение идёт
+            // переименованием, без копирования.
             val sameSide = srcLocal == dstLocal &&
-                (srcProfile.id == dstProfile.id || (srcLocal && dstLocal))
+                (srcProfile.id == dstProfile.id || (srcLocal && dstLocal) ||
+                    OpsClipboard.connKey(srcProfile) == OpsClipboard.connKey(dstProfile))
             dst = if (sameSide) src else OpsDrivers.open(app, dstProfile, dstLocal)
+            // Один сервер (возможно, с разными корнями путей) — пути сопоставимы:
+            // копирование папки внутрь себя видно и при двух соединениях.
+            val sameSpace = sameSide ||
+                (srcLocal == dstLocal && !srcLocal &&
+                    OpsClipboard.serverKey(srcProfile) == OpsClipboard.serverKey(dstProfile))
             val events = object : OpsEvents {
                 override fun conflict(
                     dest: String,
@@ -105,7 +127,7 @@ internal object BrowserOpsRun {
                     OpsDialogs.progress(p)
                 }
             }
-            val engine = OpsEngine(src, dst, events) { OpsDialogs.cancelled }
+            val engine = OpsEngine(src, dst, events, cancelled, sameSpace, File(app.cacheDir, "ops-tmp"))
             when (kind) {
                 KIND_COPY -> engine.copy(list, destPath)
                 KIND_MOVE -> engine.move(list, destPath)
@@ -135,5 +157,49 @@ internal object BrowserOpsRun {
         KIND_MOVE -> R.string.ops_run_move
         KIND_DELETE -> R.string.ops_run_delete
         else -> R.string.ops_run_rename
+    }
+}
+
+/**
+ * Итог файловых операций: сколько объектов сделано и пропущено, где были сбои.
+ * Показывается окном сообщения; список сбоев — не больше [MAX_LINES] строк.
+ */
+internal object BrowserOpsResult {
+
+    private const val RESULT_ID = "browser:ops_result"
+    private const val MAX_LINES = 5
+
+    fun show(f: BrowserFragment, sum: OpsSummary) {
+        val act = f.activity ?: return
+        val text = StringBuilder()
+        text.append(
+            when {
+                sum.stopped && sum.failures.isEmpty() ->
+                    act.getString(R.string.ops_summary_stop, sum.done, sum.skipped)
+                sum.stopped ->
+                    act.getString(R.string.ops_summary_stop_fail, sum.done, sum.skipped, sum.failures.size)
+                sum.failures.isEmpty() ->
+                    act.getString(R.string.ops_summary, sum.done, sum.skipped)
+                else ->
+                    act.getString(R.string.ops_summary_fail, sum.done, sum.skipped, sum.failures.size)
+            }
+        )
+        for (fail in sum.failures.take(MAX_LINES)) {
+            text.append("\n• ").append(fail.path).append(": ").append(fail.message)
+        }
+        if (sum.failures.size > MAX_LINES) text.append("\n…")
+        ConfirmDialog.show(
+            act, RESULT_ID,
+            title = act.getString(
+                when {
+                    sum.stopped -> R.string.ops_done_stop
+                    sum.failures.isEmpty() -> R.string.ops_done
+                    else -> R.string.ops_done_fail
+                }
+            ),
+            message = text.toString(),
+            positive = act.getString(R.string.common_close),
+            resultKey = BrowserFragment.BROWSER_RESULT
+        )
     }
 }

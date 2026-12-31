@@ -27,6 +27,9 @@ internal class MemOps : FileOps {
     /** Что выполнить после открытия файла на чтение (для проверки остановки). */
     var afterOpen: (() -> Unit)? = null
 
+    /** Что выполнить после закрытия файла на запись (остановка между файлами). */
+    var afterWriteClose: (() -> Unit)? = null
+
     /** Можно ли держать поток чтения и поток записи сразу (у FTP — нет). */
     override var dualStreams: Boolean = true
 
@@ -97,10 +100,25 @@ internal class MemOps : FileOps {
         val t = OpsPath.trim(to)
         val b = files.remove(f)
         if (b != null) {
+            if (dirs.contains(t)) {
+                files[f] = b
+                throw OpsException("есть папка $t")
+            }
             files[t] = b
             return
         }
         if (!dirs.contains(f)) throw OpsException("нет $f")
+        // Как на обычной файловой системе: папка не заменяет файл или непустую папку,
+        // пустая папка назначения заменяется.
+        if (files.containsKey(t) || links.contains(t)) throw OpsException("есть файл $t")
+        if (dirs.contains(t)) {
+            val busy = dirs.any { it != t && it.startsWith("$t/") } ||
+                files.keys.any { it.startsWith("$t/") } ||
+                links.any { it.startsWith("$t/") }
+            if (busy) throw OpsException("папка $t не пуста")
+            dirs.remove(t)
+        }
+        if (dirs.any { it.startsWith("$f/") } && t.startsWith("$f/")) throw OpsException("внутрь себя")
         val moved = dirs.filter { it == f || it.startsWith("$f/") }
         for (d in moved) dirs.remove(d)
         for (d in moved) dirs.add(t + d.substring(f.length))
@@ -131,6 +149,7 @@ internal class MemOps : FileOps {
             super.close()
             files[path] = toByteArray()
             closed()
+            afterWriteClose?.invoke()
         }
     }
 
