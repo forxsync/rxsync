@@ -14,7 +14,7 @@ object RsyncRunner {
         fun onProgress(percent: Int, speed: String, eta: String, bytes: Long)
     }
 
-    class Job(val sourceArg: String, val targetArg: String) {
+    class Job(val sourceArg: String, val targetArg: String, val destPath: String = "") {
         val label: String get() = "$sourceArg → $targetArg"
     }
 
@@ -60,8 +60,10 @@ object RsyncRunner {
         profile: Profile,
         source: String,
         target: String,
-        extra: List<String> = emptyList()
-    ): List<String> = RsyncProfile.buildArgs(rsyncPath, profile, source, target, extra)
+        extra: List<String> = emptyList(),
+        now: Long = System.currentTimeMillis(),
+        backupDir: String? = null
+    ): List<String> = RsyncProfile.buildArgs(rsyncPath, profile, source, target, extra, now, backupDir)
 
     /** Разбивает профиль на отдельные запуски: по одному на каждую папку источника. */
     fun jobs(profile: Profile): List<Job> = RsyncProfile.jobs(profile)

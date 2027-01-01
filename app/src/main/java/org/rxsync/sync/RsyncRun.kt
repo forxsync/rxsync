@@ -9,6 +9,7 @@ import org.rxsync.data.Profile
 import org.rxsync.data.Protocol
 import org.rxsync.data.Secrets
 import org.rxsync.net.Ssh
+import org.rxsync.ops.TrashSite
 
 /** Один запуск синхронизации по профилю: проверка, журнал, запуск rsync по источникам и итог [SyncOutcome]. */
 internal object RsyncRun {
@@ -145,8 +146,10 @@ internal object RsyncRun {
                 val runProfile = if (fromList != null) {
                     profile.copy(options = profile.options.filter { it != "--delete" }, optionsSet = true)
                 } else profile
+                val now = System.currentTimeMillis()
                 val args = RsyncProfile.buildArgs(
-                    rsync.absolutePath, runProfile, job.sourceArg, job.targetArg, extra
+                    rsync.absolutePath, runProfile, job.sourceArg, job.targetArg, extra, now,
+                    TrashSite.backupDir(context, runProfile, job.destPath, now)
                 )
                 journal.write("=== ${index + 1}/${cachePlan.jobs.size}: ${job.sourceArg} → ${job.targetArg} ===")
                 journal.write(context.getString(R.string.rs_log_command, args.joinToString(" ").let { if (isSsh && helperCmd != null) it.replace(helperCmd!!, "<helper>") else it }))

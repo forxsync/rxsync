@@ -22,8 +22,10 @@ internal object RsyncProfile {
         profile: Profile,
         source: String,
         target: String,
-        extra: List<String> = emptyList()
-    ): List<String> = RsyncArgs.buildArgs(rsyncPath, profile, source, target, extra)
+        extra: List<String> = emptyList(),
+        now: Long = System.currentTimeMillis(),
+        backupDir: String? = null
+    ): List<String> = RsyncArgs.buildArgs(rsyncPath, profile, source, target, extra, now, backupDir)
 
     /** Разбивает профиль на отдельные запуски: по одному на каждую папку источника. */
     fun jobs(profile: Profile): List<RsyncRunner.Job> {
@@ -55,7 +57,7 @@ internal object RsyncProfile {
             } else {
                 dstPath + "/"
             }
-            out.add(RsyncRunner.Job(src, dst))
+            out.add(RsyncRunner.Job(src, dst, dstPath))
         }
         return out
     }

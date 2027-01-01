@@ -45,6 +45,13 @@ object TrashRules {
         return p.substring(prefix.length).ifEmpty { null }
     }
 
+    /** Путь из ведомости или с сервера: только относительный, без «..», «.» и обратной косой черты. */
+    fun safe(path: String): Boolean {
+        val p = path.trim()
+        if (p.isEmpty() || p.startsWith("/") || p.contains('\\')) return false
+        return p.split('/').none { it.isEmpty() || it == "." || it == ".." }
+    }
+
     fun inTrash(root: String, date: String, stored: String): String =
         OpsPath.join(OpsPath.join(OpsPath.join(root, FOLDER), date), stored.trim().trimStart('/'))
 
