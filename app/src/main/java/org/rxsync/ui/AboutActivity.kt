@@ -142,6 +142,7 @@ class AboutActivity : ThemedActivity() {
         Component(R.drawable.ic_comp_androidx, getString(R.string.about_comp_androidx), "Apache License 2.0"),
         Component(R.drawable.ic_comp_kotlin, "Kotlin stdlib, kotlinx.coroutines", "Apache License 2.0"),
         Component(R.drawable.ic_comp_ssh, "sshj 0.50.0 (slf4j)", getString(R.string.about_license_ssh_desc)),
+        Component(R.drawable.ic_folder_net, "SMBJ 0.15.0 (mbassador, asn-one)", getString(R.string.about_license_smb_desc)),
         Component(R.drawable.ic_comp_bouncy, "Bouncy Castle 1.87", getString(R.string.about_license_bc_desc))
     )
 

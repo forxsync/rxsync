@@ -661,6 +661,7 @@
     <string name="rs_no_changes">No changes</string>
     <string name="about_comp_androidx">AndroidX (AppCompat, RecyclerView, Core)</string>
     <string name="about_license_ssh_desc">Apache License 2.0 / MIT · SSH, SFTP, rsync over SSH</string>
+    <string name="about_license_smb_desc">Apache License 2.0 · SMB2/3 (mbassador — MIT, asn-one — Apache 2.0)</string>
     <string name="about_license_rsync_desc">GNU GPL v3 or later (GPL-3.0-or-later)</string>
     <string name="about_license_bc_desc">Bouncy Castle Licence · Argon2id, Ed25519/X25519, ML-KEM-768, sntrup761/NTRU Prime, TLS (BCJSSE)</string>
     <string name="about_pq_title">SSH: post-quantum key exchange</string>
