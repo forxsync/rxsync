@@ -63,10 +63,15 @@ open class ThemedActivity : AppCompatActivity() {
                 val bars = insets.getInsets(
                     WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
                 )
-                val bottom = if (imeInsetEnabled()) {
-                    maxOf(bars.bottom, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom)
-                } else {
-                    bars.bottom
+                // Нижняя полоса жестов бывает выше полосы навигации или без неё (полоса скрыта,
+                // а область жестов остаётся): кнопки не должны под неё заходить.
+                val gestures = maxOf(
+                    insets.getInsets(WindowInsetsCompat.Type.systemGestures()).bottom,
+                    insets.getInsets(WindowInsetsCompat.Type.mandatorySystemGestures()).bottom
+                )
+                var bottom = maxOf(bars.bottom, gestures)
+                if (imeInsetEnabled()) {
+                    bottom = maxOf(bottom, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom)
                 }
                 v.updatePadding(bars.left, bars.top, bars.right, bottom)
                 WindowInsetsCompat.CONSUMED

@@ -826,8 +826,8 @@
     <string name="archive_part">отмечено %1$d из %2$d</string>
     <string name="archive_empty">Папка пуста</string>
     <string name="archive_selected">Выбрано: %1$s · %2$s</string>
-    <string name="archive_restore_device">Восстановить на устройство</string>
-    <string name="archive_restore_server">Восстановить на сервер</string>
+    <string name="archive_restore_device">Восстановить\nна устройство</string>
+    <string name="archive_restore_server">Восстановить\nна сервер</string>
     <string name="archive_restore_none">Отметьте файлы или папки для восстановления</string>
     <string name="archive_running">Восстановление…</string>
     <string name="tip_archive_view_title">Просмотр архива</string>
