@@ -44,7 +44,6 @@ object RsyncOptionsDialog {
 
     internal val ARCHIVE_IMPLIED = listOf("-r", "-t", "--no-perms")
 
-    /** Опции профиля при открытии окна. */
     internal const val ARG_CURRENT = "arg_current"
     internal const val ARG_SELECTED = "arg_selected"
 
@@ -69,7 +68,6 @@ object RsyncOptionsDialog {
     internal fun tagOf(id: String): String = "rx_rsync_options_$id"
 }
 
-/** Окно выбора опций rsync (см. [RsyncOptionsDialog]). */
 class RsyncOptionsFragment : DialogFragment() {
 
     private var answered = false

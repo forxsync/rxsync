@@ -3,7 +3,6 @@ package org.rxsync.net
 /** NetBIOS: запрос имён узла (NBSTAT, UDP 137) и разбор ответа — чистые функции для юнит-теста. */
 internal object NetbiosNames {
 
-    /** Имя компьютера и рабочая группа из ответа; пустые строки, если поля нет. */
     class Info(val name: String, val group: String)
 
     /** Запрос NBSTAT: имя «*», дополненное пробелами до 16 байт, тип 0x0021, класс IN. */
@@ -59,7 +58,6 @@ internal object NetbiosNames {
 
     private fun u16(d: ByteArray, i: Int): Int = ((d[i].toInt() and 0xFF) shl 8) or (d[i + 1].toInt() and 0xFF)
 
-    /** Пропуск имени NetBIOS (метки или указатель); конец имени — ноль. */
     private fun skipName(d: ByteArray, len: Int, start: Int): Int? {
         var p = start
         while (p < len) {

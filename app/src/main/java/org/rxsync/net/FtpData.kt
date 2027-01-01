@@ -26,7 +26,6 @@ internal class FtpData(
     var controlSession: BCExtendedSSLSession? = null
     var protocols: Array<String> = FtpTls.MODERN
 
-    /** Листинг по команде [cmd] (MLSD, LIST): строки ответа канала данных. */
     fun transfer(cmd: String): List<String> {
         val data = open()
         val r = wire.command(cmd)
@@ -51,8 +50,6 @@ internal class FtpData(
         return text.split('\n')
     }
 
-    /** Чтение файла по команде [cmd] (RETR): поток канала данных. Закрытие потока читает итоговый
-     * ответ сервера и при отказе бросает [FtpClient.FtpException]. */
     fun receive(cmd: String): InputStream {
         val sock = start(cmd)
         val inp = sock.getInputStream()
@@ -80,8 +77,6 @@ internal class FtpData(
         }
     }
 
-    /** Запись файла по команде [cmd] (STOR): поток канала данных. Закрытие потока закрывает канал,
-     * читает итоговый ответ сервера и при отказе бросает [FtpClient.FtpException]. */
     fun send(cmd: String): OutputStream {
         val sock = start(cmd)
         val out = sock.getOutputStream()

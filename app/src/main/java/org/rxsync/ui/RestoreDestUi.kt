@@ -10,12 +10,10 @@ import org.rxsync.sync.RestoreSessions
 import org.rxsync.util.Storage
 import java.io.File
 
-/** Восстановление: шаг 3 — папка назначения (на устройстве или на сервере). */
 
     internal fun RestoreActivity.destPrefs() = getSharedPreferences("rxsync_restore", Context.MODE_PRIVATE)
 
-    /** Папка восстановления: прошлая выбранная (если ещё доступна), иначе умолчание. Умолчание —
-     * /Download/Rxsync на устройстве; без доступа к общей памяти — своя папка. */
+    /** Папка восстановления: прошлая выбранная (если ещё доступна), иначе умолчание. */
     internal fun RestoreActivity.loadDest() {
         val p = destPrefs()
         val root = Storage.publicRoot(this)
@@ -42,7 +40,6 @@ import java.io.File
         }
     }
 
-    /** Запоминает выбранную папку (устройство или сервер) для следующего раза. */
     internal fun RestoreActivity.saveDest() {
         try {
             destPrefs().edit {
@@ -94,7 +91,6 @@ import java.io.File
         return false
     }
 
-    /** Продолжение отложенного выбора папки после того, как доступ получен. */
     internal fun RestoreActivity.continuePick(what: Int) {
         val extra = state.pendingExtraDir
         state.pendingExtraDir = null

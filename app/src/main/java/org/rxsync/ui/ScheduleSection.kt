@@ -13,8 +13,7 @@ import org.rxsync.data.AppSettings
 import org.rxsync.data.Schedule
 import org.rxsync.sync.ScheduleAlarm
 
-/** Секция «Расписание» экрана профиля: участие в расписании, общее время или своё, строки своего
- * расписания. Об изменениях секция сообщает через [onChanged] и [onPicked]. */
+/** Секция «Расписание» экрана профиля: участие в расписании, общее время или своё, строки своего расписания. */
 class ScheduleSection(
     private val activity: FragmentActivity,
     binding: ActivityEditProfileBinding,
@@ -56,7 +55,6 @@ class ScheduleSection(
 
     val own: Boolean get() = modeOwn.isChecked
 
-    /** Показывает значения расписания профиля (или черновика экрана). */
     fun show(enabled: Boolean, afterLeader: Boolean, own: Boolean) {
         if (own) modeOwn.isChecked = true else modeGlobal.isChecked = true
         enabledCheck.isChecked = enabled
@@ -99,7 +97,6 @@ class ScheduleSection(
         }
     }
 
-    /** Номер сценария окна — выбор дня недели или времени в строке расписания. */
     fun handles(id: String): Boolean =
         id.startsWith(ScheduleEditorUi.DAY_PREFIX) || id.startsWith(ScheduleEditorUi.TIME_PREFIX)
 

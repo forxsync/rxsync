@@ -2,13 +2,10 @@ package org.rxsync.sync
 
 import org.rxsync.ui.Lang
 
-/** Памятка в корне архива: как расшифровать архив без приложения Rxsync. Чистый текст на языке
- * приложения — проверяется JVM-тестами. */
 internal object ArchiveNote {
 
     private const val REPO_URL = "https://github.com/forxsync/rxsync"
 
-    /** Текст памятки в корне архива: как расшифровать архив без приложения Rxsync. */
     fun text(archiveName: String, lang: String): String = when (lang) {
         Lang.EN -> textEn(archiveName)
         Lang.ZH -> textZh(archiveName)

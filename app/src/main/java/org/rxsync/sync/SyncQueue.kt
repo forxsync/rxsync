@@ -25,7 +25,6 @@ class SyncQueue {
         return false
     }
 
-    /** Служба не смогла уйти в фон: работу не начинаем, отметку о работе снимаем. */
     @Synchronized
     fun clearWorking() {
         working = false
@@ -34,7 +33,6 @@ class SyncQueue {
     @Synchronized
     fun poll(): String? = ids.removeFirstOrNull()
 
-    /** Добавить профиль в конец очереди (ведомый пары после ведущего). */
     @Synchronized
     fun add(id: String) {
         ids.add(id)

@@ -9,8 +9,6 @@ import java.nio.file.Files
 import org.rxsync.app.R
 import org.rxsync.ui.Str
 
-/** Файловые операции на устройстве: обычные файлы и папки памяти. Символические ссылки не
- * раскрываются: у ссылки [OpsEntry.link] равно true, а [OpsEntry.dir] — false. */
 class LocalOps : FileOps {
 
     override fun list(path: String): List<OpsEntry> {

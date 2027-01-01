@@ -36,7 +36,6 @@ import org.rxsync.data.SshKeys
         blocks.updateRsshAuthUi()
     }
 
-    /** Пункты списка входа SSH: в интернете ключ помечен «(рекомендуется)». */
     internal fun EditProfileActivity.sshAuthItems(): List<String> {
         val internet = netInternet.isChecked
         return listOf(
@@ -190,8 +189,7 @@ internal fun EditProfileActivity.initSections() {
         if (initialized && !loading) state.dirty = true
     }
 
-    /** Пишет текст в поле самой формой (не пользователем): на время записи слушатели не считают это
-     * правкой. Одинаковый текст не переписывается. */
+    /** Пишет текст в поле самой формой (не пользователем): на время записи слушатели не считают это правкой. */
     internal fun EditProfileActivity.setTextQuiet(field: EditText, text: CharSequence) {
         if (field.text.toString() == text.toString()) return
         val prev = loading
@@ -202,7 +200,6 @@ internal fun EditProfileActivity.initSections() {
 
     internal fun EditProfileActivity.hasChanges(): Boolean = initialized && state.dirty
 
-    /** Крестик и «Назад»: если были правки — спросить, сохранить ли. */
     internal fun EditProfileActivity.closeWithCheck() {
         if (!initialized || !hasChanges()) {
             finish()

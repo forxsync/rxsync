@@ -8,8 +8,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import org.rxsync.app.R
 
-/** Спойлер «Дополнительные настройки темы» и поправки под ним: сброс, чёрно-белое и полосатый фон.
- * Градиент — в [AppearanceGradientUi], карточка профиля — в [AppearanceCardUi]. */
+/** Спойлер «Дополнительные настройки темы» и поправки под ним: сброс, чёрно-белое и полосатый фон. */
 internal object AppearanceAdvancedUi {
 
     @Volatile
@@ -108,7 +107,6 @@ internal object AppearanceAdvancedUi {
         b.box.addView(resetRow)
     }
 
-    /** Чёрно-белое: сама настройка и (при включённой) цветные статусы. */
     fun mono(b: AppearanceBuild) {
         val eff = b.eff
         val mono = eff.bg.mono

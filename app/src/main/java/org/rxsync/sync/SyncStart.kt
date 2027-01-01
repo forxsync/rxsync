@@ -4,10 +4,8 @@ package org.rxsync.sync
  * проверить юнит-тестом на JVM. */
 object SyncStart {
 
-    /** Чем кончилась попытка запустить службу. */
     enum class Result { STARTED, EMPTY, BLOCKED, FAILED }
 
-    /** Почему система не дала запустить службу. */
     enum class Reason { BACKGROUND_NOT_ALLOWED, OTHER }
 
     const val RETRY_DELAY_MS = 15L * 60L * 1000L
@@ -29,6 +27,5 @@ object SyncStart {
         return Reason.OTHER
     }
 
-    /** Ставить ли ещё один повтор: [attempts] — сколько повторов уже сделано. */
     fun shouldRetry(attempts: Int): Boolean = attempts in 0 until MAX_ATTEMPTS
 }

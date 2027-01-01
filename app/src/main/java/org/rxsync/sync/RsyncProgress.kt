@@ -1,9 +1,7 @@
 package org.rxsync.sync
 
-/** Разбор строк хода и итогов rsync: проценты передачи и счётчики файлов. */
 internal object RsyncProgress {
 
-    /** Ход передачи файла: процент, скорость, оставшееся время и переданный объём. */
     class Step(val percent: Int, val speed: String, val eta: String, val done: Long)
 
     private val progressPattern = Regex(

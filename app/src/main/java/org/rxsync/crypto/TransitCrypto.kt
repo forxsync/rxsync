@@ -82,8 +82,6 @@ object TransitCrypto {
 
     internal fun newCipher(): Cipher = Cipher.getInstance("AES/GCM/NoPadding")
 
-    /** Шифрует или расшифровывает один чанк готовым [cipher]. Вызов init сбрасывает состояние
-     * экземпляра, поэтому его можно переиспользовать от чанка к чанку. */
     internal fun gcmSeal(cipher: Cipher, key: SecretKeySpec, nonce: ByteArray, aad: ByteArray, plain: ByteArray): ByteArray {
         cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BITS, nonce))
         cipher.updateAAD(aad)
@@ -109,7 +107,6 @@ object TransitCrypto {
             null
         }
 
-    /** Обёртка ключа данных паролем: nonce(12) || шифртекст ключа с тегом (48). */
     fun wrapKey(dataKey: ByteArray, kek: ByteArray): ByteArray {
         val nonce = randomBytes(IV_LEN)
         val ct = gcmSeal(kek, nonce, ByteArray(0), dataKey)
@@ -189,7 +186,6 @@ object TransitCrypto {
 
     fun isObjectFile(file: File): Boolean = TransitFile.isObjectFile(file)
 
-    /** Размер зашифрованного объекта для файла размером [plainSize]. */
     fun objectSize(plainSize: Long): Long = TransitFile.objectSize(plainSize)
 
     /** Шифрует файл [src] в объект [dst]; возвращает SHA-256 открытого текста (hex). */
@@ -197,7 +193,6 @@ object TransitCrypto {
         src: File, dst: File, dataKey: ByteArray, fileId: ByteArray, onProgress: ((Long) -> Unit)? = null
     ): String = TransitFile.encryptFile(src, dst, dataKey, fileId, onProgress)
 
-    /** Расшифровывает объект в [dst]; возвращает SHA-256 открытого текста (hex). */
     fun decryptFile(
         src: File,
         dst: File,

@@ -9,10 +9,8 @@ object RestoreRules {
 
     val SPIN_FRAMES = arrayOf("|", "/", "—", "\\")
 
-    /** Почему восстановление не начинается (кроме «всё готово»). */
     enum class Block { NONE, PASS_FIRST, SERVER_FOLDER, NO_DEVICE_DIR }
 
-    /** Архив профиля по умолчанию — на устройстве, если назначение не на сервере. */
     fun archiveSideLocal(direction: String): Boolean = direction != Direction.TO_SERVER
 
     /** С какой папки начинать ручной обзор на устройстве: назначение профиля, если оно локальное. */

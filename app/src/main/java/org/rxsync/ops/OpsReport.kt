@@ -16,7 +16,6 @@ internal class OpsReport(private val events: OpsEvents) {
     private var started = 0L
     private var reported = 0L
 
-    /** Начало задания; [total] — оценка объёма копирования (0 — неизвестна). */
     fun begin(total: Long) {
         failures.clear()
         done = 0
@@ -35,7 +34,6 @@ internal class OpsReport(private val events: OpsEvents) {
         doneBytes += n
     }
 
-    /** Строка состояния не чаще раза в [REPORT_NS]: имя файла, байты и скорость. */
     fun report(name: String) {
         val now = System.nanoTime()
         if (now - reported < REPORT_NS) return
@@ -45,7 +43,6 @@ internal class OpsReport(private val events: OpsEvents) {
         events.progress(OpsProgress(name, doneBytes, totalBytes, speed))
     }
 
-    /** Простое сообщение о текущем объекте (удаление, переименование). */
     fun note(name: String) {
         events.progress(OpsProgress(name, 0L, 0L, 0L))
     }

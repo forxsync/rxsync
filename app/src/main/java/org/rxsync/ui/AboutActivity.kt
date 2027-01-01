@@ -25,7 +25,6 @@ import org.rxsync.app.databinding.ItemComponentBinding
 import org.rxsync.net.Sntrup761X25519Sha512
 import org.rxsync.net.SshKex
 
-/** Окно «О приложении»: название, версия, лицензия и сторонние компоненты. */
 class AboutActivity : ThemedActivity() {
 
     private lateinit var binding: ActivityAboutBinding

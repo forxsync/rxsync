@@ -14,8 +14,6 @@ import org.rxsync.data.ThemeData
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withRotation
 
-/** Фон приложения из темы: цвет, поверх него (по желанию) полосы и шум. Рисуется как обычный
- * Drawable: фон окна. */
 class ThemeBackgroundDrawable(
     private val density: Float,
     var theme: ThemeData,

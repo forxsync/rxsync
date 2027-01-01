@@ -13,7 +13,6 @@ object ProfileVisibility {
     const val PROTO_DAEMON = 0
     const val PROTO_SSH = 1
 
-    /** Что видно в форме при текущих значениях. */
     data class Plan(
         val ftpAuth: Boolean,
         val ftpCert: Boolean,
@@ -74,7 +73,6 @@ object ProfileVisibility {
         )
     }
 
-    /** Напоминание под паролем SSH-обзора: в интернете вход по ключу безопаснее. */
     fun sshPassNote(internet: Boolean, access: Int, sshAuthPos: Int): Boolean =
         internet && access == ACCESS_SFTP && sshAuthPos == 1
 
@@ -97,7 +95,6 @@ object ProfileVisibility {
         ownBlock = enabled && own
     )
 
-    /** Какую строку показать под блоком расписания. */
     enum class SchedNote { LINKED_AFTER, LINKED_OFF, OFF, OWN, GENERAL_OFF, GENERAL }
 
     fun scheduleNote(
@@ -114,7 +111,6 @@ object ProfileVisibility {
         else -> SchedNote.GENERAL
     }
 
-    /** Сводка парольной фразы ключа: не задана, сохранена (маска) или задана. */
     enum class Phrase { NONE, KEPT, SET }
 
     fun passPhrase(text: String?, mask: String): Phrase = when {

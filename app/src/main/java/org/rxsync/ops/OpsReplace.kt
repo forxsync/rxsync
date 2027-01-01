@@ -4,8 +4,7 @@ import java.security.SecureRandom
 import org.rxsync.app.R
 import org.rxsync.ui.Str
 
-/** Замена существующего объекта: скрытые временные и резервные имена и уборка остатков прошлых
- * замен. */
+/** Замена существующего объекта: скрытые временные и резервные имена и уборка остатков прошлых замен. */
 internal object OpsReplace {
 
     private const val PART = ".rxsync-part-"
@@ -22,7 +21,6 @@ internal object OpsReplace {
         return freeName(ops, dir, prefix)
     }
 
-    /** Резервное имя для старого объекта [name] (скрытое: «.rxsync-old-xxxxxx»). */
     fun oldName(ops: FileOps, dir: String): String = freeName(ops, dir, OLD)
 
     private fun freeName(ops: FileOps, dir: String, prefix: String): String {
@@ -42,11 +40,9 @@ internal object OpsReplace {
 
     private fun suffix(): String = buildString(SUFFIX) { repeat(SUFFIX) { append(CHARS[random.nextInt(CHARS.length)]) } }
 
-    /** Наше ли это имя (остаток прошлой замены или прерванного задания). */
     fun isOurs(name: String): Boolean = STALE.containsMatchIn(name)
 
-    /** Убирает из папки [dir] остатки замен, оставшиеся от прошлых заданий (сбой, закрытое
-     * приложение, отключённая батарея). Ошибки уборки не важны и в итог не идут. */
+    /** Убирает из папки [dir] остатки замен, оставшиеся от прошлых заданий (сбой, закрытое приложение, отключённая батарея). */
     fun sweep(ops: FileOps, dir: String) {
         val entries = try {
             ops.list(dir)

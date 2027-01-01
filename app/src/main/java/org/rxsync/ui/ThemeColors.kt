@@ -74,8 +74,6 @@ object ThemeColors {
         )
     }
 
-    /** Применяет к цвету поправки: чёрно-белый → яркость → контраст. Яркость и контраст работают по
-     * шкале V (0…1): яркость сдвигает на ±0.5, контраст растягивает вокруг 0.5. */
     fun adjust(t: ThemeTint): Int {
         var base = t.color or (0xFF shl 24)
         if (t.mono) {
@@ -234,8 +232,6 @@ object ThemeColors {
 
     fun hex8(c: Int): String = String.format("#%08X", c)
 
-    /** Цвет тени по цвету объекта: на светлом фоне — темнее, на тёмном — светлее. Оттенок остаётся
-     * тем же, меняется только светлота. */
     fun shadowOf(objectColor: Int, onDark: Boolean): Int {
         val c = (objectColor and 0x00FFFFFF) or 0xFF000000.toInt()
         return if (onDark) blend(c, 0xFFFFFFFF.toInt(), 0.22f)

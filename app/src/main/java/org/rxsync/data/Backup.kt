@@ -2,7 +2,6 @@ package org.rxsync.data
 
 import org.rxsync.crypto.KeystoreSecret
 
-/** Ошибка формата резервной копии. Текст показывается пользователю как есть. */
 class BackupFormatException(message: String) : Exception(message)
 
 /** Резервная копия настроек приложения и профилей (JSON, версия 2; версия 1 читается). */
@@ -13,7 +12,6 @@ object Backup {
     const val EXT_PLAIN = "json"
     val NOT_BACKUP: String get() = org.rxsync.ui.Str.get(org.rxsync.app.R.string.backup_not_backup)
 
-    /** Настройки приложения из копии. */
     data class Settings(
         val notificationsEnabled: Boolean,
         val notificationsSilent: Boolean,
@@ -26,7 +24,6 @@ object Backup {
         val wifiSsids: String = ""
     )
 
-    /** Профиль из копии вместе с паролями. */
     class Imported(
         val profile: Profile,
         val rsyncPassword: CharArray,
@@ -63,8 +60,6 @@ object Backup {
             } ||
                 sshKeys.any { it.passphrase.isNotEmpty() }
 
-        /** Затирает пароли, парольные фразы и ключи копии в памяти. Вызывается, когда копия больше
-         * не нужна: после применения ([Backup.apply]) или при отказе от импорта. */
         fun wipeSecrets() {
             for (p in profiles) {
                 KeystoreSecret.wipe(p.rsyncPassword)
@@ -84,7 +79,6 @@ object Backup {
     fun build(store: BackupStore, includePasswords: Boolean, includeKeys: Boolean, allKeys: Boolean): String =
         BackupFormat.build(store, includePasswords, includeKeys, allKeys)
 
-    /** Разбирает и проверяет JSON резервной копии. Бросает BackupFormatException. */
     fun parse(text: String): Data = BackupFormat.parse(text)
 
     /** Применяет копию: [replaceProfiles] — заменить профили (иначе добавить, совпадающий

@@ -1,6 +1,5 @@
 package org.rxsync.net
 
-/** Просмотр каталогов на сервере по FTP/FTPS. */
 object FtpLs {
 
     class Result {

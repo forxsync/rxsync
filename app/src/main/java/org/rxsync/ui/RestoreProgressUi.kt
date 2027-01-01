@@ -20,7 +20,6 @@ class RestoreProgressUi(
     private var fittedText = ""
     private var fittedFor = -1f
 
-    /** Перерисовывает строку состояния и полоски этапов по состоянию экрана. */
     fun render() {
         val mark = RestoreRules.spinMark(state.spinFrame)
         val head = StatusText.head(mark, state.progressPercent, state.progressText)
@@ -35,7 +34,6 @@ class RestoreProgressUi(
             activity.getString(R.string.restore_stage_decrypt), dec)
     }
 
-    /** Скрывает полоски этапов (до начала и после окончания восстановления). */
     fun hide() {
         val gone = View.GONE
         if (binding.restoreDlLabel.visibility != gone) binding.restoreDlLabel.visibility = gone
@@ -92,12 +90,10 @@ class RestoreProgressUi(
     }
 }
 
-/** Тексты строки статуса восстановления — без Android, чтобы их можно было проверить юнит-тестом на
- * JVM. */
+/** Тексты строки статуса восстановления — без Android, чтобы их можно было проверить юнит-тестом на JVM. */
 object StatusText {
 
-    /** Первая строка статуса: значок хода, процент и, если есть, ход словами («Файл 3 из 10») через
-     * разделитель « · ». */
+    /** Первая строка статуса: значок хода, процент и, если есть, ход словами («Файл 3 из 10») через разделитель « · ». */
     fun head(mark: String, percent: Int, progressText: String): String =
         if (progressText.isEmpty()) "$mark  $percent%"
         else "$mark  $percent% · $progressText"

@@ -8,7 +8,6 @@ import org.rxsync.ui.Lang
 import org.rxsync.ui.LangPick
 import org.rxsync.ui.Str
 
-/** Приложение целиком. */
 class App : Application() {
 
     override fun onCreate() {

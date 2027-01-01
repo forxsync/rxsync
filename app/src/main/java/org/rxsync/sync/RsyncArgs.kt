@@ -7,8 +7,7 @@ import org.rxsync.data.Profile
 import org.rxsync.data.Protocol
 import org.rxsync.ops.TrashRules
 
-/** Чистые вычисления rsync: командная строка, адрес модуля и демона, разбор размеров. Без Android —
- * проверяется JVM-тестами; [RsyncRunner] вызывает эти функции. */
+/** Чистые вычисления rsync: командная строка, адрес модуля и демона, разбор размеров. */
 internal object RsyncArgs {
 
     fun buildArgs(

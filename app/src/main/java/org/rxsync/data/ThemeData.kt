@@ -2,10 +2,8 @@ package org.rxsync.data
 
 import org.json.JSONObject
 
-/** Параметры оформления приложения: цвета и форма темы, поправки экрана «Внешний вид» и параметры
- * простого вида. */
+/** Параметры оформления приложения: цвета и форма темы, поправки экрана «Внешний вид» и параметры простого вида. */
 
-/** Цвет с поправками: яркость, контраст (оба −100…100) и «чёрно-белый». */
 data class ThemeTint(
     val color: Int,
     val brightness: Int = 0,
@@ -21,7 +19,6 @@ data class ThemeStripes(
     val alpha: Int = 14
 )
 
-/** Шум на фоне: мелкие точки «соль-перец» без плиток и квадратов. */
 data class ThemeNoise(
     val enabled: Boolean = false,
     val density: Int = 50,
@@ -29,7 +26,6 @@ data class ThemeNoise(
     val scale: Int = 1
 )
 
-/** Полные параметры одной темы. */
 data class ThemeData(
     val kind: String = KIND_LIGHT,
     val bg: ThemeTint = ThemeTint(0xFFE2E5EA.toInt()),
@@ -77,7 +73,6 @@ data class ThemeData(
         const val BTN_SQUARE = 2
         const val BTN_LINK = 3
 
-        /** Фон карточек по умолчанию для типа темы (если пользователь не выбрал свой). */
         fun defaultCardBg(kind: String): ThemeTint =
             if (kind == KIND_DARK) ThemeTint(0xFF1F1F22.toInt()) else ThemeTint(0xFFFFFFFF.toInt())
 
@@ -149,14 +144,12 @@ data class ThemeData(
         )
         const val OLD_DARK_PLUS_NAME = "Неповторимая темная+"
 
-        /** Пункты списка готовых тем: «По умолчанию» и четыре цвета. */
         private val CHOICE_COLORS = listOf("", "синяя", "бирюзовая", "зеленая", "желтая")
         const val CHOICE_COUNT = 5
 
         private val ACCENTS_LIGHT = intArrayOf(0xFFC62828.toInt(), 0xFF008BD6.toInt(), 0xFF0BB3A7.toInt(), 0xFF24AB36.toInt(), 0xFFD4A20D.toInt())
         private val ACCENTS_DARK = intArrayOf(0xFFC62828.toInt(), 0xFF0090DE.toInt(), 0xFF26EDE0.toInt(), 0xFF24AB3A.toInt(), 0xFFEDB526.toInt())
 
-        /** Готовая тема: база (светлая или тёмная по умолчанию) + цвет акцента. */
         fun themeFor(kind: String, choice: Int): ThemeData {
             val c = choice.coerceIn(0, CHOICE_COUNT - 1)
             if (kind == KIND_DARK) return DARK_DEFAULT.copy(accent = ThemeTint(ACCENTS_DARK[c]))

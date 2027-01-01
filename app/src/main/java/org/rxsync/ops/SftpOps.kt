@@ -18,8 +18,7 @@ import org.rxsync.net.Ssh
 import org.rxsync.ui.Str
 import org.rxsync.util.Io
 
-/** Файловые операции на стороне SFTP: одно SSH-соединение и один SFTP-канал на всё задание. Вход —
- * по ключу или паролю профиля, как в окне обзора ([Ssh.connect]). */
+/** Файловые операции на стороне SFTP: одно SSH-соединение и один SFTP-канал на всё задание. */
 class SftpOps(
     private val ctx: Context,
     private val profile: Profile,

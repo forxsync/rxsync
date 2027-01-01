@@ -20,7 +20,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Настройки: экспорт профилей, ключей и настроек в файл и импорт из файла. */
 
 internal fun SettingsActivity.pickExportDir() {
     val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)

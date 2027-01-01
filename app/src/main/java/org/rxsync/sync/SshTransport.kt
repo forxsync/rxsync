@@ -49,7 +49,6 @@ class SshTransport(
         token = hex.substring(24)
     }
 
-    /** Строка для `-e`: путь к helper, имя сокета и токен (без пробелов). */
     fun helperCommand(helper: File): String =
         helper.absolutePath + " " + sockName + " " + token
 
@@ -187,7 +186,6 @@ class SshTransport(
         return Ssh.trimMsg(m.ifEmpty { org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_err) })
     }
 
-    /** Завершает транспорт: закрывает сокет, каналы и SSH-подключение. */
     fun close() {
         closed = true
         val srv = server
@@ -211,7 +209,6 @@ class SshTransport(
         acceptor?.interrupt()
     }
 
-    /** Дожидается обработчиков соединений (после завершения процессов rsync). */
     fun awaitWorkers(timeoutMs: Long) {
         val deadline = System.currentTimeMillis() + timeoutMs
         val list = synchronized(workers) { ArrayList(workers) }
@@ -239,7 +236,6 @@ class SshTransport(
         private const val SAFE_CHARS =
             "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-./:+,=@%"
 
-        /** Экранирование аргумента удалённой команды обратной косой чертой. */
         fun shellQuote(s: String): String {
             val sb = StringBuilder(s.length + 8)
             for (ch in s) {

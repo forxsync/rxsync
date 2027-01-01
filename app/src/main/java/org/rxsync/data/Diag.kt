@@ -7,7 +7,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Записи о сбоях, перенесённых молча: тег, тип исключения и сообщение. */
 object Diag {
 
     private const val FILE_NAME = "diag.log"

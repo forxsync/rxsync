@@ -7,8 +7,6 @@ import org.rxsync.data.Secrets
 import org.rxsync.net.Ssh
 import org.rxsync.util.Io
 
-/** Найденный архив: сторона (устройство или сервер), папка и индекс. Ключ данных и разобранное
- * описание заполняются, когда архив открыт (ключом устройства или паролем). */
 class FoundArchive(
     val local: Boolean,
     val archiveDir: String,
@@ -20,11 +18,9 @@ class FoundArchive(
     var dataKey: ByteArray? = null
 }
 
-/** Поиск и открытие архивов восстановления: без интерфейса, вызывать из фонового потока. Экран
- * только показывает найденное и спрашивает пароль. */
+/** Поиск и открытие архивов восстановления: без интерфейса, вызывать из фонового потока. */
 object RestoreArchive {
 
-    /** Папки архивов: сама папка (если это архив) или «*-Encrypted» внутри неё. */
     fun archivesIn(s: RestoreSession, folder: String): List<Pair<String, RestoreRunner.IndexFile>> {
         val out = ArrayList<Pair<String, RestoreRunner.IndexFile>>()
         val own = s.readIndex(folder)
@@ -46,8 +42,6 @@ object RestoreArchive {
         return out
     }
 
-    /** Описание архива по его индексу. Ключ этого устройства: если архив создан здесь, пароль не
-     * нужен и архив сразу открыт. */
     fun makeFound(context: Context, profileId: String, local: Boolean, dir: String, idx: RestoreRunner.IndexFile): FoundArchive {
         val f = FoundArchive(local, dir, idx)
         val key = Secrets.encKey(context, profileId)
@@ -63,7 +57,6 @@ object RestoreArchive {
         return f
     }
 
-    /** Итог открытия архива паролем. */
     sealed class OpenResult {
         class Opened(val manifest: ArchiveManifest, val key: ByteArray) : OpenResult()
         class Failed(val message: String) : OpenResult()

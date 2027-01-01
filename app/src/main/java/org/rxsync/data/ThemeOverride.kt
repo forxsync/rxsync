@@ -2,7 +2,6 @@ package org.rxsync.data
 
 import org.json.JSONObject
 
-/** Поправки экрана «Настройки» → «Внешний вид» поверх выбранной готовой темы. */
 data class ThemeOverride(
     val mono: Boolean? = null,
     val statusesColored: Boolean? = null,

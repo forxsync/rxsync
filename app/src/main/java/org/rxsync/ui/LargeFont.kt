@@ -5,7 +5,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 
-/** Приспособление разметки к крупному системному шрифту (например, 200 %). */
 object LargeFont {
 
     const val SCALE = 1.3f

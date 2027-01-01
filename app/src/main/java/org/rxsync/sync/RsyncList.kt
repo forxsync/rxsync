@@ -2,7 +2,6 @@ package org.rxsync.sync
 
 import org.rxsync.data.Profile
 
-/** Обзор по rsync-демону: разбор вывода `rsync --list-only` и правила путей. */
 internal object RsyncList {
 
     /** Результат одного запроса списка: папки, файлы и текст ошибки (null — успех). */
@@ -29,7 +28,6 @@ internal object RsyncList {
         return args
     }
 
-    /** Имя модуля из строки списка модулей: «имя<TAB>описание» или просто «имя». */
     fun moduleName(line: String): String? {
         val t = line.trim()
         if (t.isEmpty() || t.startsWith("@")) return null
@@ -46,7 +44,6 @@ internal object RsyncList {
         return out
     }
 
-    /** Содержимое папки модуля: папки и файлы; служебные «.» и «..» пропускаются. */
     fun parseDir(lines: List<String>): Pair<List<String>, List<Pair<String, Long>>> {
         val dirs = ArrayList<String>()
         val files = ArrayList<Pair<String, Long>>()
@@ -59,7 +56,6 @@ internal object RsyncList {
         return dirs to files
     }
 
-    /** Родительская папка в обзоре: «/модуль/папка» → «/модуль», «/модуль» → «/». */
     fun parentOf(path: String): String {
         val p = path.trimEnd('/')
         if (p.isEmpty() || p == ROOT) return ROOT
@@ -71,8 +67,7 @@ internal object RsyncList {
     fun join(dir: String, name: String): String =
         if (dir == ROOT || dir.isEmpty()) ROOT + name else dir.trimEnd('/') + "/" + name
 
-    /** Аргументы создания папки: пустая папка [emptyDir] отправляется на модуль по пути [target].
-     * Папку создаёт принимающая сторона при передаче (отдельной команды у демона нет). */
+    /** Аргументы создания папки: пустая папка [emptyDir] отправляется на модуль по пути [target]. */
     fun mkdirArgs(rsyncPath: String, profile: Profile, target: String, emptyDir: String): List<String> {
         val args = ArrayList<String>()
         args.add(rsyncPath)

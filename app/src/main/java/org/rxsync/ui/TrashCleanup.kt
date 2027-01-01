@@ -22,8 +22,6 @@ import org.rxsync.util.Storage
  * стороны, окна «Корзина» и перед новым удалением. */
 internal object TrashCleanup {
 
-    /** Убирает просроченное в корзинах стороны [profile] (устройство или сервер). Сбои молча:
-     * уборка не должна мешать обзору. */
     fun expireSide(app: Context, profile: Profile, local: Boolean) {
         appScope.launch {
             var ops: org.rxsync.ops.FileOps? = null
@@ -46,7 +44,6 @@ internal object TrashCleanup {
         }
     }
 
-    /** Запись строки в журнал профиля (до удаления его файлов). */
     fun log(app: Context, profileId: String, text: String) {
         RsyncRunner.appendNote(app, profileId, text)
     }

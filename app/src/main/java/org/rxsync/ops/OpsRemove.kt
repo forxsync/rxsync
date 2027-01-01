@@ -3,7 +3,6 @@ package org.rxsync.ops
 import org.rxsync.app.R
 import org.rxsync.ui.Str
 
-/** Удаление объекта целиком: файл, пустая папка или папка со всем содержимым. */
 internal object OpsRemove {
 
     /** Удаляет [path] ([dir] — папка, как её показал обзор). true — удалено целиком и без сбоев. */

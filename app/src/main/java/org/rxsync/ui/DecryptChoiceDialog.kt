@@ -71,8 +71,6 @@ object DecryptChoiceDialog {
     internal fun tagOf(id: String): String = "rx_decrypt_$id"
 }
 
-/** Окно выбора данных для расшифровки (см. [DecryptChoiceDialog]). Строки берутся из аргументов,
- * поэтому после поворота окно показывает тот же список. */
 class DecryptChoiceFragment : DialogFragment() {
 
     private var answered = false

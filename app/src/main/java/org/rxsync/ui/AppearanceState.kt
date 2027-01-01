@@ -6,7 +6,6 @@ import org.rxsync.data.ThemeOverride
  * проверить юнит-тестом на JVM. */
 object AppearanceState {
 
-    /** Галка «Чёрно-белое»: при снятии сбрасывается и «метки статуса цветные». */
     fun setMono(o: ThemeOverride, on: Boolean): ThemeOverride =
         if (on) o.copy(mono = true) else o.copy(mono = false, statusesColored = null)
 
@@ -47,11 +46,9 @@ object AppearanceState {
     fun setAccent(o: ThemeOverride, on: Boolean): ThemeOverride =
         o.copy(folderAccent = on, tagAccent = on)
 
-    /** Ползунок яркости окантовки меток при включённом акценте, −100…100. */
     fun setAccentBrightness(o: ThemeOverride, v: Int): ThemeOverride =
         o.copy(folderAccent = true, tagAccent = true, tagBorder = v.coerceIn(-100, 100))
 
-    /** Прозрачность карточки 0–100 % (0 — плотная) в хранимую плотность карточки. */
     fun cardAlphaFor(transparency: Int): Int = 100 - transparency.coerceIn(0, 100)
 
     /** Хранимая плотность карточки в прозрачность 0–100 % (100 — совсем прозрачная). */

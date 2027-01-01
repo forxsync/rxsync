@@ -14,14 +14,11 @@ object RestoreRunner {
     const val DATA_DIR = "data"
     const val INDEX_NAME = ".rxsync-index"
 
-    /** Возможный архив профиля: папка `<назначение>/<имя>-Encrypted`. */
     class Candidate(val archiveDir: String, val name: String, val local: Boolean)
 
-    /** Содержимое индекса и время его изменения (мс). */
     class IndexFile(val bytes: ByteArray, val time: Long)
 
-    /** Ход восстановления: общий процент, строка шага, имя файла и этапы скачивания и расшифровки.
-     *  */
+    /** Ход восстановления: общий процент, строка шага, имя файла и этапы скачивания и расшифровки. / */
     class Progress(
         val percent: Int,
         val text: String,
@@ -36,7 +33,6 @@ object RestoreRunner {
 
     class RestoreError(message: String) : Exception(message)
 
-    /** Итог восстановления. */
     data class Result(
         val restored: Int,
         val skipped: Int,

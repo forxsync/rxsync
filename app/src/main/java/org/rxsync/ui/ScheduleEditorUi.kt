@@ -13,8 +13,7 @@ import org.rxsync.app.R
 import org.rxsync.data.Schedule
 import java.util.Locale
 
-/** Редактор расписания для экранов настроек и профиля: строки «Ежедневно / Еженедельно», время,
- * день недели. */
+/** Редактор расписания для экранов настроек и профиля: строки «Ежедневно / Еженедельно», время, день недели. */
 object ScheduleEditorUi {
 
     const val DAY_PREFIX = "sched:day:"
@@ -25,7 +24,6 @@ object ScheduleEditorUi {
 
     fun timeId(index: Int): String = TIME_PREFIX + index
 
-    /** Номер строки расписания из номера сценария; -1, если номер не подходит. */
     fun rowIndexOf(id: String, prefix: String): Int =
         if (id.startsWith(prefix)) id.removePrefix(prefix).toIntOrNull() ?: -1 else -1
 

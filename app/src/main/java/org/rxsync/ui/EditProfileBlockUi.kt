@@ -46,7 +46,6 @@ internal fun EditProfileBlocks.updatePassPhraseSummaries() {
     if (vRssh != null) rsshKeyPassSummary.text = passPhraseSummary(rsshKeyPass.text)
 }
 
-/** Напоминание под полем пароля SSH: в интернете ключ безопаснее. */
 internal fun EditProfileBlocks.updatePassNotes() {
     val inet = internet()
     val access = state.currentAccess
@@ -60,7 +59,6 @@ internal fun EditProfileBlocks.updatePassNotes() {
     }
 }
 
-/** Вход rsync через SSH: поля ключа или пароля по выбранному входу. */
 internal fun EditProfileBlocks.updateRsshAuthUi() {
     if (vRssh == null) return
     val byKey = ProfileVisibility.byKey(rsshAuthPos())

@@ -3,7 +3,6 @@ package org.rxsync.data
 import android.content.Context
 import org.rxsync.crypto.KeystoreSecret
 
-/** Реализация [BackupStore] поверх обычных хранилищ Android. */
 class AndroidBackupStore(context: Context) : BackupStore {
 
     private val ctx: Context = context.applicationContext

@@ -17,7 +17,6 @@ import org.rxsync.data.SshPaths
  * диагностика сети) и проверка заполненности профиля. */
 internal object RsyncProfile {
 
-    /** Собирает команду rsync для одного источника (расчёт — в [RsyncArgs]). */
     fun buildArgs(
         rsyncPath: String,
         profile: Profile,
@@ -61,8 +60,7 @@ internal object RsyncProfile {
         return out
     }
 
-    /** Спецификация удалённого пути для rsync через SSH: «host:/путь» от корня rsync-подключения.
-     * IPv6-адрес — в квадратных скобках, иначе rsync обрежет его на первом двоеточии. */
+    /** Спецификация удалённого пути для rsync через SSH: «host:/путь» от корня rsync-подключения. */
     fun remoteSpec(profile: Profile, root: String, canonical: String, trailing: Boolean): String? {
         val rel = SshPaths.canonicalToRsync(root, canonical) ?: return null
         val spec = HostSpec.rsync(profile.host) + ":" + rel

@@ -43,8 +43,7 @@ class MainState : ViewModel() {
             hostRef = if (value == null) null else WeakReference(value)
         }
 
-    /** Обновление экрана из фоновой задачи: попадает в текущий экран, в том числе в пересозданный
-     * после поворота. */
+    /** Обновление экрана из фоновой задачи: попадает в текущий экран, в том числе в пересозданный после поворота. */
     fun ui(block: (MainActivity) -> Unit) {
         val h = host ?: return
         if (h.isDestroyed) return

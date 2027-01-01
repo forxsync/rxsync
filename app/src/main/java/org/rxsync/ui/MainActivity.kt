@@ -33,9 +33,7 @@ class MainActivity : ThemedActivity(), BrowserHost {
     internal lateinit var binding: ActivityMainBinding
     internal lateinit var adapter: ProfileAdapter
 
-    /** Состояние экрана: переживает пересоздание (поворот, смена темы). */
     internal lateinit var state: MainState
-    /** Меню профиля и действия из него. */
     internal lateinit var profileMenu: MainProfileMenu
 
     internal var savedAnimator: RecyclerView.ItemAnimator? = null
@@ -199,8 +197,6 @@ class MainActivity : ThemedActivity(), BrowserHost {
         binding.empty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
     }
 
-    /** Обновление экрана из фоновой задачи. Область экрана отменяется в [onDestroy], поэтому в
-     * закрытый экран обновление не попадёт. */
     internal fun onUi(block: (MainActivity) -> Unit) {
         state.ui(block)
     }

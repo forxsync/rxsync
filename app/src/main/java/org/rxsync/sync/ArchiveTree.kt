@@ -1,8 +1,6 @@
 package org.rxsync.sync
 
-/** Узел дерева архива, собранного по индексу: папки получаются из путей файлов (пустых папок в
- * индексе нет). [path] — путь от корня архива, у корня пустой; [size] у папки — сумма размеров
- * файлов внутри. */
+/** Узел дерева архива, собранного по индексу: папки получаются из путей файлов (пустых папок в индексе нет). */
 class ArchiveNode(
     val name: String,
     val path: String,
@@ -25,7 +23,6 @@ object ArchiveTree {
         return root.node()
     }
 
-    /** Файлы внутри папки [path] (пусто — весь архив), по возрастанию пути. */
     fun entriesUnder(entries: List<ArchiveManifest.Entry>, path: String): List<ArchiveManifest.Entry> {
         val p = path.trim('/')
         if (p.isEmpty()) return entries.sortedBy { it.path.lowercase() }

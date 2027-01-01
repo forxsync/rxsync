@@ -9,7 +9,6 @@ import net.schmizz.sshj.sftp.SFTPException
 import org.rxsync.data.Profile
 import org.rxsync.util.Io
 
-/** Просмотр каталогов на сервере по SFTP. */
 object SftpLs {
 
     class Entry {
@@ -38,7 +37,6 @@ object SftpLs {
         return if (b.endsWith("/")) b + name else "$b/$name"
     }
 
-    /** Листинг каталога. Пустой [path] — домашний каталог пользователя. */
     fun list(ctx: Context, profile: Profile, path: String?, prompt: Ssh.HostKeyPrompt): Result {
         val r = Result()
         if (profile.host.trim().isEmpty()) {
@@ -142,8 +140,7 @@ object SftpLs {
         }
     }
 
-    /** Соединение с SFTP-сервером, пока открыто окно обзора: переход по папкам переиспользует
-     * канал. Если сервер закрыл соединение, подключение одноразово повторяется. */
+    /** Соединение с SFTP-сервером, пока открыто окно обзора: переход по папкам переиспользует канал. */
     class Session(
         private val ctx: Context,
         private val profile: Profile,

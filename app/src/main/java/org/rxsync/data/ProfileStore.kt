@@ -6,8 +6,6 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
 
-/** Хранилище профилей: один JSON-файл в приватной папке приложения. Запись атомарная: сначала во
- * временный файл, затем rename поверх старого. Все методы потокобезопасны. */
 object ProfileStore {
     private const val FILE_NAME = "profiles.json"
     private val lock = Any()
@@ -63,7 +61,6 @@ object ProfileStore {
         }
     }
 
-    /** Отвязать связанные профили от ведущего (ведущий удаляется или отвязан). */
     fun unlink(leaderId: String) {
         synchronized(lock) {
             var changed = false
@@ -104,7 +101,6 @@ object ProfileStore {
         }
     }
 
-    /** Порядок карточек (id) — для синхронизации порядка после перетаскивания. */
     fun orderIds(): List<String> = synchronized(lock) { profiles.map { it.id } }
 
     fun followerIds(leaderId: String): List<String> = synchronized(lock) {

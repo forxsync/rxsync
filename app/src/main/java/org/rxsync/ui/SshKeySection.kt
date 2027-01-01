@@ -18,8 +18,7 @@ import org.rxsync.data.SshKey
 import org.rxsync.data.SshKeys
 import org.rxsync.util.appScope
 
-/** Секция «Ключ SSH» экрана профиля: список ключей, импорт из файла, создание (Ed25519), показ
- * публичного ключа, удаление. Результат — через [onPicked] и [onDeleted]. */
+/** Секция «Ключ SSH» экрана профиля: список ключей, импорт из файла, создание (Ed25519), показ публичного ключа, удаление. */
 class SshKeySection(
     private val activity: Activity,
     private val selectedId: (rsync: Boolean) -> String,
@@ -42,7 +41,6 @@ class SshKeySection(
         }
     }
 
-    /** Результат выбора файла: импорт (или вопрос о парольной фразе). */
     fun onFileChosen(uri: Uri) {
         importFromUri(uri, null)
     }
@@ -66,7 +64,6 @@ class SshKeySection(
 
     private fun idOfList(rsync: Boolean): String = ID_LIST + if (rsync) ":r" else ":s"
 
-    /** Выбран пункт списка ключей: ключ, импорт, создание или удаление. */
     fun onSelect(id: String, which: Int) {
         if (!id.startsWith(ID_LIST)) return
         val rsync = id.endsWith(":r")

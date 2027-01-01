@@ -26,11 +26,9 @@ object NetDiscovery {
     }
 
     private const val TOTAL_MS = 12000L
-    /** Сколько ждём ответы SSDP. */
     internal const val SSDP_MS = 4000L
     private val TYPES = listOf("_ftp._tcp.", "_smb._tcp.", "_workstation._tcp.")
 
-    /** Один сеанс поиска; после stop() или TOTAL_MS ресурсы освобождаются. */
     class Session(context: Context, private val listener: Listener) {
 
         internal val app = context.applicationContext
@@ -115,7 +113,6 @@ object NetDiscovery {
 
         private fun snapshotLocked(): List<NetDevices.Device> = synchronized(lock) { found.snapshot() }
 
-        /** Адреса найденных устройств, у которых ещё не указан вид [kind]. */
         internal fun hostsWithout(kind: String): List<String> = synchronized(lock) { found.hostsWithout(kind) }
 
         private fun startType(manager: NsdManager, type: String) {

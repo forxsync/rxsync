@@ -22,19 +22,16 @@ object ProfileCards {
     fun batchItems(profiles: List<Profile>, valid: (Profile) -> Boolean): List<Profile> =
         profiles.filter { it.active && it.linkLeaderId.isEmpty() && valid(it) }
 
-    /** Первый свободный номер имени профиля: имя с номером [nameOf] уже занято — берётся следующий.
-     * После удаления профилей имена не повторяются. */
+    /** Первый свободный номер имени профиля: имя с номером [nameOf] уже занято — берётся следующий. */
     fun nextFreeNumber(used: Set<String>, nameOf: (Int) -> String): Int {
         var n = 1
         while (used.contains(nameOf(n))) n++
         return n
     }
 
-    /** Вид плашки итога на карточке; текст по нему подбирает экран. */
     enum class Plate { NEVER, STOPPED, ERROR, OUTDATED, OK }
 
-    /** Вид плашки: ещё не запускался; остановлен; ошибка; успешно, но давно (> недели); просто
-     * успешно. Время [now] — для проверки «давно». */
+    /** Вид плашки: ещё не запускался; остановлен; ошибка; успешно, но давно (> недели); просто успешно. */
     fun plateKind(p: Profile, now: Long): Plate = when {
         p.lastRun == 0L && p.lastStatus.isEmpty() -> Plate.NEVER
         p.lastStopped -> Plate.STOPPED

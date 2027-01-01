@@ -1,13 +1,11 @@
 package org.rxsync.data
 
-/** Связь «ведущий → связанный (транзитный) профиль». */
 object Links {
 
     fun followerOf(leaderId: String): Profile? =
         ProfileStore.all().firstOrNull { it.linkLeaderId == leaderId }
 
-    /** Порядок карточек: связанный профиль стоит сразу под ведущим, одиночный профиль между ними
-     * невозможен. */
+    /** Порядок карточек: связанный профиль стоит сразу под ведущим, одиночный профиль между ними невозможен. */
     fun normalizeOrder(list: List<Profile>): List<Profile> {
         val ids = list.map { it.id }.toSet()
         val followers = list.filter { it.linkLeaderId.isNotEmpty() && it.linkLeaderId in ids }
@@ -42,7 +40,6 @@ object Links {
 
     fun hasFollower(profile: Profile): Boolean = followerOf(profile.id) != null
 
-    /** Источники профиля с учётом связи: у связанного — назначение ведущего. */
     fun sources(profile: Profile): List<String> {
         if (!isFollower(profile)) return profile.sources
         val leader = leaderOf(profile) ?: return emptyList()

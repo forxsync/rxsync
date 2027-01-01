@@ -6,8 +6,7 @@ import android.os.LocaleList
 import java.util.Locale
 import androidx.core.content.edit
 
-/** Язык приложения: «Как в системе» (по умолчанию), русский, китайский, английский. Если в системе
- * язык, которого в приложении нет, — английский. Хранится в SharedPreferences «rxsync_lang». */
+/** Язык приложения: «Как в системе» (по умолчанию), русский, китайский, английский. */
 object Lang {
     const val SYSTEM = "system"
     const val RU = "ru"

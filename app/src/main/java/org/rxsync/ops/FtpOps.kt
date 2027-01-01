@@ -9,8 +9,6 @@ import org.rxsync.net.FtpLs
 import org.rxsync.ui.Str
 import org.rxsync.util.Io
 
-/** Файловые операции на стороне FTP/FTPS: одно соединение на всё задание. Пароль не хранится, а
- * читается из [password] только на вход; отпечаток сертификата — в [fingerprint]. */
 class FtpOps(
     host: String?,
     port: Int,

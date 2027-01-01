@@ -10,7 +10,6 @@ object SmbTls {
 
     class Info(val protocol: String, val cipher: String)
 
-    /** Запоминает протокол и шифр последнего подключения к host:port по профилю. */
     fun remember(context: Context, profileId: String, host: String, port: Int, protocol: String, cipher: String) {
         if (protocol.isEmpty()) return
         val h = SmbPaths.normalizeHost(host)

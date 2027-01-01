@@ -10,8 +10,7 @@ import org.rxsync.app.R
 import org.rxsync.app.databinding.DialogOpsRunBinding
 import org.rxsync.ops.OpsProgress
 
-/** Окно хода файловых операций: название, строка состояния, полоса хода и «Остановить». Состояние
- * берёт из [OpsDialogs] по номеру задания, поэтому поворот окно не теряет. */
+/** Окно хода файловых операций: название, строка состояния, полоса хода и «Остановить». */
 class OpsRunDialog : DialogFragment() {
 
     private var binding: DialogOpsRunBinding? = null

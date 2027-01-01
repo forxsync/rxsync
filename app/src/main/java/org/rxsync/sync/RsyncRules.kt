@@ -9,11 +9,8 @@ import org.rxsync.data.SshAuth
 import org.rxsync.data.SshConfig
 import org.rxsync.data.SshPaths
 
-/** Правила заполненности профиля для запуска синхронизации — без Android. [RsyncRunner.validate]
- * берёт первую проблему отсюда и переводит её в строку. */
 internal object RsyncRules {
 
-    /** Причина, по которой запуск невозможен. */
     enum class Error {
         FOLLOWER_DEST,
         NO_SOURCE,
@@ -33,10 +30,8 @@ internal object RsyncRules {
         PATH_OUTSIDE
     }
 
-    /** Проблема с уточнением (например, путь, вышедший за корень путей SSH). */
     data class Problem(val error: Error, val arg: String = "")
 
-    /** Что есть у профиля из секретов и ключей. */
     data class Availability(
         val hasRsyncPassword: Boolean = false,
         val hasEncKey: Boolean = false,

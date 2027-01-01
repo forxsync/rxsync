@@ -6,7 +6,6 @@ import org.rxsync.data.Schedule
  * запуск, какие профили пора запускать и с какого момента смотреть сработавшие строки. */
 object ScheduleRules {
 
-    /** Строки расписания профиля: своё ([own]) или общее приложения. */
     class ProfileSchedule(val own: Boolean, val rows: List<Schedule.Row>)
 
     /** Участвует ли профиль в синхронизации по расписанию: у профиля включена галка, профиль

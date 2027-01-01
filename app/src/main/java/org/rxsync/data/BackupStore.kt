@@ -4,7 +4,6 @@ package org.rxsync.data
  * ключи серверов и ключи SSH. */
 interface BackupStore {
 
-    /** Вид секрета профиля. */
     enum class Secret {
         RSYNC, FTP, SSH, RSYNC_SSH, ENC
     }
@@ -46,6 +45,5 @@ interface BackupStore {
 
     fun privateKeyPem(key: SshKey): String?
 
-    /** Зашифровать приватный ключ локальным ключом устройства для хранения. */
     fun sealPrivateKey(pem: String, keyId: String): String
 }

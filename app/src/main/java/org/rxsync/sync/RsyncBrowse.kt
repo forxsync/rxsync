@@ -8,14 +8,10 @@ import org.rxsync.data.Profile
 import org.rxsync.data.RsyncAuth
 import org.rxsync.data.Secrets
 
-/** Запросы к rsync-демону для окна обзора: список папки и создание папки. Одно соединение — один
- * запуск rsync, постоянной сессии у демона нет. Кэша нет: каждый переход читает сервер заново. */
 internal object RsyncBrowse {
 
-    /** Вывод rsync и код выхода; [code] равен -1, если запустить не удалось. */
     class Out(val code: Int, val lines: List<String>)
 
-    /** Запускает rsync с паролем демона (для входа по логину) и собирает вывод. */
     fun exec(context: Context, profile: Profile, args: List<String>): Out {
         val pass = if (profile.rsyncAuth == RsyncAuth.ANONYMOUS) CharArray(0)
             else Secrets.rsyncPassword(context, profile.id)
@@ -45,7 +41,6 @@ internal object RsyncBrowse {
         return context.getString(R.string.browser_rsync_need_login)
     }
 
-    /** Запрашивает список модулей (путь «/») или содержимое папки модуля. */
     fun list(context: Context, profile: Profile, path: String): RsyncList.Result {
         needLogin(context, profile, path)?.let { return RsyncList.Result(emptyList(), emptyList(), it) }
         val rsync = Binaries.rsync(context)

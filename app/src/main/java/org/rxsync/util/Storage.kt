@@ -16,7 +16,6 @@ import androidx.core.net.toUri
 /** Доступ к общей памяти: на Android 11+ нужно «Доступ ко всем файлам», иначе своя папка. */
 object Storage {
 
-    /** Нужно ли системное разрешение «Доступ ко всем файлам» (Android 11 и новее). */
     fun needsAllFiles(): Boolean = StorageRules.needsAllFiles(Build.VERSION.SDK_INT)
 
     fun hasAccess(ctx: Context): Boolean {
@@ -31,11 +30,8 @@ object Storage {
     @SuppressLint("UsableSpace")
     fun freeBytes(dir: File): Long = dir.usableSpace
 
-    /** Своя папка приложения на общей памяти: доступна всегда, без разрешений. */
     fun appDir(ctx: Context): File = ctx.getExternalFilesDir(null) ?: ctx.filesDir
 
-    /** Корень общей памяти (например, /storage/emulated/0). Берётся из пути своей папки приложения:
-     * …/Android/data/<пакет>/files. Если система свою папку не дала — пустая строка. */
     fun publicRoot(ctx: Context): String =
         StorageRules.publicRoot(ctx.getExternalFilesDir(null)?.absolutePath)
 
@@ -43,11 +39,8 @@ object Storage {
     fun topDir(ctx: Context): String =
         StorageRules.topDir(publicRoot(ctx), hasAccess(ctx), appDir(ctx).absolutePath)
 
-    /** Начальная папка обзора и путей по умолчанию — то же, что [topDir]. */
     fun startDir(ctx: Context): String = topDir(ctx)
 
-    /** Android 8–10: запрос обычных разрешений на память (чтение и запись). На Android 11+ не
-     * используется — там свой экран [openAllFilesSettings]. */
     fun requestLegacy(activity: Activity, requestCode: Int) {
         ActivityCompat.requestPermissions(
             activity,
@@ -56,7 +49,6 @@ object Storage {
         )
     }
 
-    /** Открывает системный экран «Доступ ко всем файлам» для Rxsync (Android 11+). */
     fun openAllFilesSettings(activity: Activity): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
         val candidates = arrayOf(

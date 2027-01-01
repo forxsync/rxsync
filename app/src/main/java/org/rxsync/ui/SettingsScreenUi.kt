@@ -5,7 +5,6 @@ import org.rxsync.app.R
 import org.rxsync.data.AppSettings
 import org.rxsync.sync.ScheduleAlarm
 
-/** Настройки: выбор языка, блок «Внешний вид» и заполнение полей при открытии. */
 
 /** Блок «Выбор языка» в самом верху настроек: «Как в системе», «Русский», «Китайский», «Английский». */
 internal fun SettingsActivity.setupLanguage() {
@@ -71,7 +70,6 @@ internal fun SettingsActivity.bind() {
     updateSysNotifLink()
 }
 
-/** Пояснения к пунктам экрана «Настройки» (значок «i» у названия пункта). */
 object SettingsTips {
 
     val ALL: List<InfoTipUi.Tip> = listOf(

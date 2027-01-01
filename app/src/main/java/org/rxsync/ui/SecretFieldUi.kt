@@ -8,13 +8,9 @@ object SecretFieldUi {
 
     const val MASK = "********"
 
-    /** Что сделать с секретом при сохранении профиля. */
     enum class Action {
-        /** Оставить как есть: поле не меняли или в нём только пробелы. */
         KEEP,
-        /** Записать введённое значение. */
         SAVE,
-        /** Поле очищено пользователем — удалить сохранённый секрет. */
         ERASE
     }
 
@@ -26,7 +22,6 @@ object SecretFieldUi {
         else -> Action.SAVE
     }
 
-    /** Переносит введённое из поля в хранилище и показывает маску или пусто. */
     fun sync(field: EditText, has: () -> Boolean, set: (CharArray) -> Unit) {
         val saved = has()
         val shown = field.text.toString()

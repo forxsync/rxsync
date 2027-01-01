@@ -12,7 +12,6 @@ internal object EncryptLocalIndex {
     fun workDir(context: Context, profileId: String): File =
         File(context.applicationContext.filesDir, "enc/$profileId")
 
-    /** Есть ли на устройстве рабочий индекс архива хотя бы одного источника. */
     fun hasLocalIndex(context: Context, profileId: String): Boolean {
         val stage = File(workDir(context, profileId), "stage")
         val dirs = stage.listFiles() ?: return false

@@ -7,7 +7,6 @@ import org.rxsync.data.ProfileSlot
  * юнит-тестом на JVM. */
 object ProfileCommit {
 
-    /** Значения формы, которые переносятся в профиль при сохранении. */
     data class Form(
         val slots: LinkedHashMap<String, ProfileSlot>,
         val cur: ProfileSlot,
@@ -41,7 +40,6 @@ object ProfileCommit {
         return out
     }
 
-    /** Переносит значения формы в профиль (кроме паролей — их сохраняет экран). */
     fun apply(profile: Profile, form: Form) {
         profile.slots = form.slots
         profile.name = form.name

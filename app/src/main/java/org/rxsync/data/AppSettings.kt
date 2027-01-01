@@ -75,7 +75,6 @@ object AppSettings {
         prefs(context).edit { putBoolean(K_SCHEDULE_ENABLED, value) }
     }
 
-    /** Строки общего расписания (JSON, см. [Schedule]); пусто — ежедневно в 08:00. */
     fun scheduleRows(context: Context): String =
         prefs(context).getString(K_SCHEDULE_ROWS, "") ?: ""
 
@@ -83,7 +82,6 @@ object AppSettings {
         prefs(context).edit { putString(K_SCHEDULE_ROWS, json) }
     }
 
-    /** Время последнего срабатывания расписания (мс), 0 — ещё не срабатывало. */
     fun scheduleLastFire(context: Context): Long =
         prefs(context).getLong(K_SCHEDULE_LAST_FIRE, 0L)
 
@@ -91,7 +89,6 @@ object AppSettings {
         prefs(context).edit { putLong(K_SCHEDULE_LAST_FIRE, value) }
     }
 
-    /** Сколько повторов подряд уже сделано после отказа системы запустить службу. */
     fun scheduleRetryCount(context: Context): Int =
         prefs(context).getInt(K_SCHEDULE_RETRY_COUNT, 0)
 
@@ -114,7 +111,6 @@ object AppSettings {
         prefs(context).edit { putBoolean(K_WIFI_SSID_ONLY, value) }
     }
 
-    /** Список имён сетей Wi-Fi в том виде, как его ввёл пользователь. */
     fun wifiSsids(context: Context): String =
         prefs(context).getString(K_WIFI_SSIDS, "") ?: ""
 
@@ -130,7 +126,6 @@ object AppSettings {
         prefs(context).edit { putBoolean(K_BG_PROMPT_SHOWN, value) }
     }
 
-    /** Показывали ли уже просьбу разрешить уведомления (один раз после установки). */
     fun notifPromptShown(context: Context): Boolean =
         prefs(context).getBoolean(K_NOTIF_PROMPT_SHOWN, false)
 
@@ -138,7 +133,6 @@ object AppSettings {
         prefs(context).edit { putBoolean(K_NOTIF_PROMPT_SHOWN, value) }
     }
 
-    /** Срок хранения корзины профиля, суток (1–30; по умолчанию 30). */
     fun trashDays(context: Context): Int =
         org.rxsync.ops.TrashRules.clampDays(prefs(context).getInt(K_TRASH_DAYS, org.rxsync.ops.TrashRules.DAYS_DEFAULT))
 

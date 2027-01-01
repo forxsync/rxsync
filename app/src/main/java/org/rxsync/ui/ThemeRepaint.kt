@@ -24,7 +24,6 @@ internal object ThemeRepaint {
         }
     }
 
-    /** Окраска вида не обязательна: не поддержал свойство — вид остаётся как есть. */
     internal fun tryTint(body: () -> Unit) {
         try {
             body()
@@ -97,7 +96,6 @@ internal object ThemeRepaint {
         }
     }
 
-    /** Фон-фигура из разметки (помечен тегом «themebg:имя»): пересоздаём из темы. */
     internal fun refixBackground(v: android.view.View) {
         val tag = v.tag
         if (tag is String && tag.startsWith("themebg:")) {
@@ -120,7 +118,6 @@ internal object ThemeRepaint {
         }
     }
 
-    /** Полный проход по виду: цвета, фоны, второй слой, тени, тень текста. */
     internal fun applyShadows(v: android.view.View, density: Float, allowed: Boolean) {
         refixBackground(v)
         recolor(v)

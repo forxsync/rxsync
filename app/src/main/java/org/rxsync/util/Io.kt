@@ -2,7 +2,6 @@ package org.rxsync.util
 
 import java.io.Closeable
 
-/** Вспомогательные ресурсы, у которых ошибка закрытия ничего не меняет. */
 object Io {
 
     fun close(c: Closeable?) {

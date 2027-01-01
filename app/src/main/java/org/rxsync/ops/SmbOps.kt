@@ -5,8 +5,6 @@ import java.io.OutputStream
 import org.rxsync.net.SmbException
 import org.rxsync.net.SmbFs
 
-/** Файловые операции на стороне SMB: одно соединение на всё задание. Пароль не хранится, а читается
- * из [password] только на вход. */
 class SmbOps(
     host: String?,
     port: Int,

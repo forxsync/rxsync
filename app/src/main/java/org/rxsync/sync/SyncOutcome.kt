@@ -3,7 +3,6 @@ package org.rxsync.sync
 import org.rxsync.data.Profile
 import org.rxsync.data.ProfileStore
 
-/** Итог одного запуска синхронизации. */
 data class SyncOutcome(
     val ok: Boolean,
     val message: String,

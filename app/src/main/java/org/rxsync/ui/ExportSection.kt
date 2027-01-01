@@ -4,8 +4,7 @@ import android.widget.CheckBox
 import android.widget.EditText
 import org.rxsync.app.databinding.ActivitySettingsBinding
 
-/** Секция «Экспорт настроек и профилей»: шифрование, пароль и ключи SSH в файле. Без шифрования
- * пароль и ключи недоступны; «Добавлять ключи SSH» снимается вместе с «Добавлять пароли». */
+/** Секция «Экспорт настроек и профилей»: шифрование, пароль и ключи SSH в файле. */
 class ExportSection(binding: ActivitySettingsBinding) {
 
     private val encryptCheck: CheckBox = binding.setEncrypt
@@ -43,7 +42,6 @@ class ExportSection(binding: ActivitySettingsBinding) {
 
     fun password2(): String = password2Field.text.toString()
 
-    /** Ставит фокус в поле пароля или повтора (подсказка при ошибке ввода). */
     fun focusPassword() {
         passwordField.requestFocus()
     }
@@ -52,13 +50,11 @@ class ExportSection(binding: ActivitySettingsBinding) {
         password2Field.requestFocus()
     }
 
-    /** Поля пароля не восстанавливаются системой при пересоздании экрана. */
     fun disablePasswordSave() {
         passwordField.isSaveEnabled = false
         password2Field.isSaveEnabled = false
     }
 
-    /** Начальные значения: шифрование и пароли в файле включены, ключи — нет. */
     fun resetDefaults() {
         encryptCheck.isChecked = true
         withPasswordsCheck.isChecked = true
@@ -66,7 +62,6 @@ class ExportSection(binding: ActivitySettingsBinding) {
         sshAllCheck.isChecked = false
     }
 
-    /** Очищает оба поля пароля (после экспорта, при уходе с экрана). */
     fun clearPassword() {
         if (passwordField.text.isNotEmpty()) passwordField.setText("")
         if (password2Field.text.isNotEmpty()) password2Field.setText("")

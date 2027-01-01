@@ -81,8 +81,7 @@ object InfoTipUi {
         }
     }
 
-    /** Значок «i» для настройки, которая собрана в коде, а не в разметке (блок «Внешний вид» на
-     * экране настроек). */
+    /** Значок «i» для настройки, которая собрана в коде, а не в разметке (блок «Внешний вид» на экране настроек). */
     fun makeIcon(activity: AppCompatActivity, title: Int, text: Int): ImageView {
         val density = activity.resources.displayMetrics.density
         val iconSize = (26 * density).toInt()
@@ -105,8 +104,6 @@ object InfoTipUi {
         return icon
     }
 
-    /** Окно с пояснением: текст можно выделить, отдельной кнопки копирования нет. Окно живёт как
-     * фрагмент экрана и переживает поворот (см. [InfoTipFragment]). */
     fun show(activity: FragmentActivity, title: String, text: String) {
         if (activity.isFinishing || activity.isDestroyed) return
         val fm = activity.supportFragmentManager
@@ -138,8 +135,6 @@ object InfoTipUi {
     }
 }
 
-/** Окно с пояснением к настройке (см. [InfoTipUi.show]): заголовок и текст берутся из аргументов,
- * поэтому после поворота окно показывает то же пояснение. */
 class InfoTipFragment : DialogFragment() {
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {

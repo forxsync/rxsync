@@ -17,7 +17,6 @@ class FtpClient(
     private val legacyOnly: Boolean = false
 ) {
 
-    /** Подтверждение сертификата нового FTPS-сервера (первое подключение). */
     interface FingerprintPrompt {
         fun confirmNew(host: String, port: Int, fingerprint: String): Boolean
     }
@@ -117,7 +116,6 @@ class FtpClient(
         if (r.code / 100 != 2) throw FtpException(r.code, r.text)
     }
 
-    /** Удалить файл ([dir] = false) или пустую папку ([dir] = true). */
     fun delete(path: String, dir: Boolean) {
         val r = wire.command((if (dir) "RMD " else "DELE ") + path)
         if (r.code / 100 != 2) throw FtpException(r.code, r.text)

@@ -2,8 +2,6 @@ package org.rxsync.sync
 
 import java.io.File
 
-/** Проверки путей и имён из индекса архива перед распаковкой. Индекс мог быть подделан, поэтому
- * всё, что приходит из него, считается недоверенным. */
 object ArchivePaths {
 
     /** Путь из индекса безопасен для записи в выбранную папку? (только относительный, без «..»). */
@@ -15,13 +13,11 @@ object ArchivePaths {
         return true
     }
 
-    /** Имя объекта: простое имя файла без «/», обратной косой черты, «..» и NUL. */
     fun safeObjectName(obj: String): Boolean =
         obj.isNotEmpty() && obj != "." && obj != ".." &&
             !obj.contains('/') && !obj.contains('\\') && !obj.contains('\u0000')
 
-    /** Файл [out] не выходит каноническим путём за папку [root] (корень, уже canonical). Сравнение
-     * построчное по разделителю: «/data/a» не считается частью «/data/ab». */
+    /** Файл [out] не выходит каноническим путём за папку [root] (корень, уже canonical). */
     fun insideRoot(out: File, root: File): Boolean {
         val path = try {
             out.canonicalPath

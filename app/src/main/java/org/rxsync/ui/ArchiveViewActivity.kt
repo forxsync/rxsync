@@ -35,7 +35,6 @@ class ArchiveViewActivity : ThemedActivity(), BrowserHost {
     internal var noProfile = false
     internal var hasServer = false
 
-    /** На сервер этого профиля можно восстановить (не «Rsync (демон)»). */
     internal var canServer = false
 
     internal lateinit var binding: ActivityArchiveViewBinding
@@ -195,7 +194,6 @@ class ArchiveViewActivity : ThemedActivity(), BrowserHost {
         }
     }
 
-    /** Меню «⋮»: пока только «Обновить» (перечитать индекс архива). */
     private fun showMenu() {
         if (state.running) return
         ListDialog.show(this, MENU_ID, title = getString(R.string.ops_menu_title), items = listOf(getString(R.string.ops_refresh)))

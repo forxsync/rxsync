@@ -28,7 +28,6 @@ internal object ProfileCardLook {
         return g
     }
 
-    /** Карточка по параметрам темы: цвет, прозрачность, углы, обводка, тень. */
     internal fun bindCardLook(ctx: android.content.Context, holder: ProfileAdapter.Holder) {
         val pal = AppTheme.palette()
         val s = AppTheme.theme()

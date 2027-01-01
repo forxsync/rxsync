@@ -9,7 +9,6 @@ import org.rxsync.data.SshPaths
 
 /** Блоки редактора профиля: сбор значений из раздутых блоков и работа с паролями и парольными фразами. */
 
-/** Переносит значения раздутых блоков в [slot]; нераздутые уже в нём. */
 internal fun EditProfileBlocks.capture() {
     if (vFtpAuth != null) {
         val typed = typedFtpPort()
@@ -131,8 +130,7 @@ internal fun EditProfileBlocks.setSecretMasks() {
     }
 }
 
-/** Маска в поле пароля, если пароль сохранён ([saved]), иначе пусто и подсказка снята. Поле с
- * введённым пользователем значением (не пустое и не маска) не меняется. */
+/** Маска в поле пароля, если пароль сохранён ([saved]), иначе пусто и подсказка снята. */
 internal fun EditProfileBlocks.showSecret(field: EditText, saved: Boolean, savedHint: Int) {
     val cur = field.text.toString()
     if (cur.isNotEmpty() && cur != SecretFieldUi.MASK) return

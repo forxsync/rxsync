@@ -10,8 +10,7 @@ import java.security.MessageDigest
 import javax.crypto.spec.SecretKeySpec
 import org.rxsync.data.Diag
 
-/** Объекты транзитного архива (формат RXSE1): заголовок, чанки, шифрование и расшифровка файлов.
- * Ключи и параметры формата — в [TransitCrypto]. */
+/** Объекты транзитного архива (формат RXSE1): заголовок, чанки, шифрование и расшифровка файлов. */
 internal object TransitFile {
 
 fun isObjectFile(file: File): Boolean {
@@ -27,8 +26,7 @@ fun isObjectFile(file: File): Boolean {
     }
 }
 
-/** Размер зашифрованного объекта для файла размером [plainSize]: заголовок, у каждого чанка — поле
- * длины (4 байта) и тег. Нужен, чтобы оценить ход скачивания объекта. */
+/** Размер зашифрованного объекта для файла размером [plainSize]: заголовок, у каждого чанка — поле длины (4 байта) и тег. */
 fun objectSize(plainSize: Long): Long {
     if (plainSize < 0) return TransitCrypto.OBJ_HEADER_LEN.toLong()
     // Пустой файл — один пустой чанк; полный чанк в конце не дополняется пустым.
@@ -36,8 +34,6 @@ fun objectSize(plainSize: Long): Long {
     return TransitCrypto.OBJ_HEADER_LEN + plainSize + chunks * (TransitCrypto.TAG_BITS / 8 + 4)
 }
 
-/** Шифрует файл [src] в объект [dst] (через .part + fsync + переименование). Возвращает SHA-256
- * открытого текста (TransitCrypto.hex). onProgress — сколько байт обработано. */
 fun encryptFile(src: File, dst: File, dataKey: ByteArray, fileId: ByteArray, onProgress: ((Long) -> Unit)? = null): String {
     val prefix = TransitCrypto.randomBytes(TransitCrypto.PREFIX_LEN)
     val header = ByteBuffer.allocate(TransitCrypto.OBJ_HEADER_LEN)

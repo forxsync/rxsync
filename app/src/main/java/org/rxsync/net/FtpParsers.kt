@@ -2,11 +2,9 @@ package org.rxsync.net
 
 import org.rxsync.net.FtpClient.Entry
 
-/** Разбор ответов и листингов FTP-сервера: чистые функции без состояния и без сети. Сюда перенесены
- * разбор адреса пассивного режима (PASV, EPSV) и строк листинга в форматах MLSD, UNIX и DOS. */
+/** Разбор ответов и листингов FTP-сервера: чистые функции без состояния и без сети. */
 object FtpParsers {
 
-    /** Порт из ответа PASV вида `227 ... (h1,h2,h3,h4,p1,p2)`; -1 — не разобрать. */
     fun parsePasv(text: String): Int {
         val a = text.indexOf('(')
         val b = text.lastIndexOf(')')
@@ -18,7 +16,6 @@ object FtpParsers {
         return hi * 256 + lo
     }
 
-    /** Порт из ответа EPSV вида `229 ... (|||port|)`; -1 — не разобрать. */
     fun parseEpsv(text: String): Int {
         val a = text.indexOf("|||")
         if (a < 0) return -1
@@ -89,7 +86,6 @@ object FtpParsers {
         return e
     }
 
-    /** Строка LIST в формате DOS/Windows: `01-02-24  10:30AM       <DIR>  name`. */
     fun parseDosLine(t: String): Entry? {
         val m = DOS_LINE.matchEntire(t) ?: return null
         val name = m.groupValues[2].trim()

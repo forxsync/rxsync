@@ -120,7 +120,6 @@ class RestoreSession(
         archiveDir: String,
         obj: String,
         tmpDir: File,
-        /** Ожидаемый размер объекта; нужен, чтобы отличить полный файл от оборванного. */
         expectedBytes: Long = -1,
         onProgress: ((Long) -> Unit)? = null
     ): File? {
@@ -178,8 +177,6 @@ class RestoreSession(
         }
     }
 
-    /** Содержимое папки: (имя, это папка). null — папки нет или нет доступа. На сервере список
-     * берётся через `rsync --list-only`. */
     fun listEntries(dir: String): List<Pair<String, Boolean>>? {
         if (local) {
             val list = File(dir).listFiles() ?: return null

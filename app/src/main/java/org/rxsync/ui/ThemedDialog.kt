@@ -3,8 +3,7 @@ package org.rxsync.ui
 import android.content.Context
 import android.view.View
 
-/** Всплывающие окна, которые после показа получают тень текста из темы приложения (как и текст на
- * экранах). Замена обычному AlertDialog.Builder. */
+/** Всплывающие окна, которые после показа получают тень текста из темы приложения (как и текст на экранах). */
 class ThemedDialog {
     class Builder(ctx: Context) : android.app.AlertDialog.Builder(ctx) {
         override fun show(): android.app.AlertDialog {

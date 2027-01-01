@@ -10,7 +10,6 @@ import androidx.core.net.toUri
  * синхронизация по расписанию может не сработать. */
 object BackgroundWork {
 
-    /** Разрешено ли приложению работать в фоне без ограничений батареи. */
     fun allowed(context: Context): Boolean {
         return try {
             val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager

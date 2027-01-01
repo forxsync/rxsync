@@ -4,7 +4,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.rxsync.crypto.KeystoreSecret
 
-/** Сборка и разбор JSON резервной копии (формат описан в [Backup]). */
 internal object BackupFormat {
 
     private val RUNTIME_KEYS = arrayOf(
@@ -115,7 +114,6 @@ internal object BackupFormat {
         }
     }
 
-    /** Разбирает и проверяет JSON резервной копии. Бросает BackupFormatException. */
     fun parse(text: String): Backup.Data {
         val root = try {
             JSONObject(text)

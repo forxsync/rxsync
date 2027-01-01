@@ -12,8 +12,7 @@ import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.FragmentActivity
 import org.rxsync.app.R
 
-/** Окна с одним полем ввода (имя файла, имя ключа, пароль, имя папки), переживающие поворот.
- * Введённый текст приходит в ответе в [ConfirmDialog.listen]. */
+/** Окна с одним полем ввода (имя файла, имя ключа, пароль, имя папки), переживающие поворот. */
 object InputDialog {
 
     internal const val ARG_HINT = "arg_hint"
@@ -58,8 +57,7 @@ object InputDialog {
     internal fun tagOf(id: String): String = "rx_input_$id"
 }
 
-/** Окно с одним полем ввода: поле создаётся по аргументам, поэтому заголовок и подсказка переживают
- * поворот. Обычный ввод сохраняется, пароль — нет. */
+/** Окно с одним полем ввода: поле создаётся по аргументам, поэтому заголовок и подсказка переживают поворот. */
 class InputFragment : DialogFragment() {
 
     private var answered = false

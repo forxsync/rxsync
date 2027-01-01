@@ -19,7 +19,6 @@ object ConfirmDialog {
 
     const val ACTION_SELECT = "select"
 
-    /** Ключ общего канала ответов: окна экрана отвечают в него. */
     internal const val RESULT = "rx_confirm"
     private const val KEY_ID = "id"
     private const val KEY_ACTION = "action"
@@ -101,7 +100,6 @@ object ConfirmDialog {
     }
 }
 
-/** Окно сообщения или подтверждения (см. [ConfirmDialog]). */
 class ConfirmFragment : DialogFragment() {
 
     private var answered = false
