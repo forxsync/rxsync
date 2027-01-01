@@ -5,7 +5,7 @@ package org.rxsync.data
 interface BackupStore {
 
     enum class Secret {
-        RSYNC, FTP, SSH, RSYNC_SSH, ENC
+        RSYNC, FTP, SMB, SSH, RSYNC_SSH, ENC
     }
 
     // Настройки приложения

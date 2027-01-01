@@ -60,6 +60,7 @@ internal object BackupFormat {
     private fun putProfileSecrets(o: JSONObject, p: Profile, store: BackupStore) {
         putSecret(o, "rsyncPassword", store.secret(p.id, BackupStore.Secret.RSYNC))
         putSecret(o, "ftpPassword", store.secret(p.id, BackupStore.Secret.FTP))
+        putSecret(o, "smbPassword", store.secret(p.id, BackupStore.Secret.SMB))
         putSecret(o, "sshPassword", store.secret(p.id, BackupStore.Secret.SSH))
         putSecret(o, "rsyncSshPassword", store.secret(p.id, BackupStore.Secret.RSYNC_SSH))
         if (p.encrypt) {
@@ -172,6 +173,7 @@ internal object BackupFormat {
                     profile = p,
                     rsyncPassword = optSecret(o, "rsyncPassword"),
                     ftpPassword = optSecret(o, "ftpPassword"),
+                    smbPassword = optSecret(o, "smbPassword"),
                     sshPassword = optSecret(o, "sshPassword"),
                     rsyncSshPassword = optSecret(o, "rsyncSshPassword"),
                     encPassword = optSecret(o, "encPassword"),

@@ -96,6 +96,7 @@ class BackupTest {
         a.profiles.add(follower)
         a.secrets["p1/RSYNC"] = "rsync-pass"
         a.secrets["p1/FTP"] = "ftp-pass"
+        a.secrets["p1/SMB"] = "smb-pass"
         a.secrets["p1/ENC"] = "enc-password-123"
         val key = newKey()
         a.encKeys["p1"] = key
@@ -118,11 +119,24 @@ class BackupTest {
         assertEquals("p1", b.profiles[1].linkLeaderId)
         assertEquals("rsync-pass", b.secrets["p1/RSYNC"])
         assertEquals("ftp-pass", b.secrets["p1/FTP"])
+        assertEquals("smb-pass", b.secrets["p1/SMB"])
         assertEquals("enc-password-123", b.secrets["p1/ENC"])
         assertTrue(key.contentEquals(b.encKeys["p1"]!!))
         assertEquals(1, b.hosts.size)
         assertEquals("SHA256:abc", b.hosts[0].fingerprint)
         assertTrue(leader.encrypt)
+    }
+
+    @Test
+    fun oldBackupWithoutSmbPasswordIsRead() {
+        val json = """{
+            "format": "rxsync-backup", "version": 2,
+            "profiles": [{"id": "p1", "name": "SMB", "access": "smb", "ftpPassword": "ftp-pass"}]
+        }"""
+        val data = Backup.parse(json)
+        assertEquals(1, data.profiles.size)
+        assertTrue(data.profiles[0].smbPassword.isEmpty())
+        assertEquals("ftp-pass", String(data.profiles[0].ftpPassword))
     }
 
     @Test
