@@ -17,6 +17,7 @@ class ArchiveViewState : ViewModel() {
     var path = ""
     var query = ""
     val selected = HashSet<String>()
+    var picking = false
 
     var loading = true
     var seq = 0

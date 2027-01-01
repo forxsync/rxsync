@@ -1,13 +1,100 @@
 package org.rxsync.ui
 
+import android.content.Context
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
+import android.widget.BaseAdapter
+import android.widget.CheckBox
+import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import org.rxsync.app.R
+import org.rxsync.data.Network
 import org.rxsync.sync.ArchiveManifest
 import org.rxsync.sync.ArchiveNode
 import org.rxsync.sync.ArchiveTree
 
-/** Окно просмотра архива: показ блоков экрана и строк дерева, отметки файлов и папок, поиск. */
+/** Строка списка окна просмотра архива: «..», папка или файл. */
+internal class ArchiveRow(
+    val kind: Int,
+    val path: String,
+    val text: CharSequence,
+    var checked: Boolean
+)
+
+/** Список как в окне обзора: у папок на сервере значок сети, при отметках справа квадратик с
+ * галкой. */
+internal class ArchiveAdapter(
+    private val ctx: Context,
+    private val remote: () -> Boolean,
+    private val internet: () -> Boolean,
+    private val items: List<ArchiveRow>,
+    private val picking: () -> Boolean
+) : BaseAdapter() {
+
+    override fun getCount(): Int = items.size
+
+    override fun getItem(position: Int): Any = items[position]
+
+    override fun getItemId(position: Int): Long = position.toLong()
+
+    private fun isObject(row: ArchiveRow): Boolean = row.kind != KIND_PARENT
+
+    override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+        val row = items[position]
+        val d = ctx.resources.displayMetrics.density
+        val pal = AppTheme.palette()
+        val tv = TextView(ctx)
+        tv.setTextSize(15f)
+        tv.setTextColor(pal.textPrimary)
+        tv.text = row.text
+        tv.gravity = Gravity.CENTER_VERTICAL
+        tv.setPadding((16 * d).toInt(), (8 * d).toInt(), (16 * d).toInt(), (8 * d).toInt())
+        tv.minimumHeight = (48 * d).toInt()
+        if (remote() && isObject(row)) {
+            val web = internet()
+            val dr = ContextCompat.getDrawable(ctx, if (web) R.drawable.ic_folder_net else R.drawable.ic_net_lan)?.mutate()
+            if (dr != null) {
+                val size = (20 * d).toInt()
+                dr.setBounds(0, 0, size, size)
+                dr.setColorFilter(AppTheme.folderTintColor(web), android.graphics.PorterDuff.Mode.SRC_IN)
+                tv.setCompoundDrawables(dr, null, null, null)
+                tv.compoundDrawablePadding = (8 * d).toInt()
+            }
+        }
+        ThemePaint.applyTextShadow(tv, d)
+        if (!picking() || !isObject(row)) {
+            tv.layoutParams = android.widget.AbsListView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT)
+            return tv
+        }
+        val box = LinearLayout(ctx)
+        box.orientation = LinearLayout.HORIZONTAL
+        box.gravity = Gravity.CENTER_VERTICAL
+        tv.setPadding((16 * d).toInt(), (8 * d).toInt(), (4 * d).toInt(), (8 * d).toInt())
+        tv.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        box.addView(tv)
+        val check = CheckBox(ctx)
+        check.isChecked = row.checked
+        check.isClickable = false
+        check.isFocusable = false
+        check.layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        box.addView(check)
+        box.layoutParams = android.widget.AbsListView.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT)
+        return box
+    }
+
+    companion object {
+        const val KIND_PARENT = 0
+        const val KIND_DIR = 1
+        const val KIND_FILE = 2
+    }
+}
 
 internal fun ArchiveViewActivity.opened(): Boolean {
     val f = state.found ?: return false
@@ -29,10 +116,29 @@ internal fun progressLabel(percent: Int, text: String, name: String): String {
     return if (name.isEmpty()) head else head + "\n" + name
 }
 
+/** Строка состояния: ход работы, отметки, поиск или итог. */
+internal fun ArchiveViewActivity.statusText(): String {
+    val st = state
+    if (st.running) return progressLabel(st.progressPercent, st.progressText, st.progressName)
+    if (st.picking) {
+        val sel = entries().filter { it.path in st.selected }
+        return getString(R.string.archive_selected, Fmt.files(this, sel.size), Fmt.bytes(this, sel.sumOf { it.size }))
+    }
+    if (st.query.isNotEmpty()) {
+        val n = ArchiveTree.search(entries(), st.query).size
+        return if (n == 0) getString(R.string.archive_search_none) else getString(R.string.archive_search_found, n)
+    }
+    val base = st.finishStatus ?: st.status
+    if (base.isNotEmpty() || st.loading || !opened()) return base
+    if (rows.isEmpty()) return getString(R.string.archive_empty)
+    return ""
+}
+
+/** Ход восстановления: полоска и строка состояния. */
 internal fun ArchiveViewActivity.renderProgress() {
     if (!state.running) return
     binding.archiveBar.progress = state.progressPercent
-    binding.archiveStatus.text = progressLabel(state.progressPercent, state.progressText, state.progressName)
+    binding.archiveStatus.text = statusText()
 }
 
 internal fun ArchiveViewActivity.renderAll() {
@@ -48,140 +154,134 @@ internal fun ArchiveViewActivity.renderAll() {
     b.archiveSearch.visibility = if (open) View.VISIBLE else View.GONE
     b.archiveSearch.isEnabled = open && !running
     b.archiveWhere.visibility = if (open) View.VISIBLE else View.GONE
-    b.archiveUp.visibility = if (open && (state.path.isNotEmpty() || state.query.isNotEmpty())) View.VISIBLE else View.GONE
-    b.archiveUp.isEnabled = !running
-    b.archiveUp.text = getString(if (state.query.isNotEmpty()) R.string.archive_to_folder else R.string.archive_up)
-    b.archivePickAll.isEnabled = open && !running
-    b.archivePickNone.isEnabled = open && !running
-    b.archiveRestoreDevice.isEnabled = open && !running
-    b.archiveRestoreServer.isEnabled = open && canServer && !running
+    if (open) b.archiveWhere.text = if (state.path.isEmpty()) "/" else "/" + state.path
+    b.archiveToprow.visibility = if (open) View.VISIBLE else View.GONE
+    b.archiveOpsMenu.isEnabled = open && !running
+    val picking = state.picking && state.selected.isNotEmpty() && open && !running
+    val marks = if (picking) View.VISIBLE else View.GONE
+    b.archivePickAll.visibility = marks
+    b.archivePickNone.visibility = marks
+    b.archiveList.visibility = if (open) View.VISIBLE else View.GONE
+    b.archiveActions.visibility = if (running) View.GONE else View.VISIBLE
     b.archiveStop.visibility = if (running) View.VISIBLE else View.GONE
     b.archiveStop.isEnabled = !state.stopping
     b.archiveSkip.isEnabled = !running
-    b.archiveSel.visibility = if (open) View.VISIBLE else View.GONE
-    b.archiveSummary.visibility = if (open) View.VISIBLE else View.GONE
+    b.archiveRestoreServer.isEnabled = open && canServer && !running && state.selected.isNotEmpty()
+    b.archiveRestoreDevice.isEnabled = open && !running && state.selected.isNotEmpty()
     b.archiveBar.visibility = if (running) View.VISIBLE else View.GONE
-    if (open) {
-        val m = f!!.manifest!!
-        b.archiveSummary.text = getString(
-            R.string.restore_summary, Fmt.files(this, m.entries.size),
-            Fmt.bytes(this, m.entries.sumOf { it.size })
-        )
-        b.archiveWhere.text = getString(R.string.archive_where, if (state.path.isEmpty()) "/" else "/" + state.path)
-        val sel = state.selected
-        val bytes = entries().filter { it.path in sel }.sumOf { it.size }
-        b.archiveSel.text = if (sel.isEmpty()) getString(R.string.archive_selected_none)
-        else getString(R.string.archive_selected, Fmt.files(this, sel.size), Fmt.bytes(this, bytes))
-    }
-    if (running) {
-        b.archiveBar.progress = state.progressPercent
-        b.archiveStatus.text = progressLabel(state.progressPercent, state.progressText, state.progressName)
-    } else {
-        b.archiveStatus.text = state.finishStatus ?: state.status
-    }
-    renderRows()
+    if (running) b.archiveBar.progress = state.progressPercent
+    rebuildRows()
+    b.archiveStatus.text = statusText()
 }
 
-internal fun ArchiveViewActivity.renderRows() {
-    val b = binding
-    b.archiveRows.removeAllViews()
-    b.archiveSearchStatus.visibility = View.GONE
-    if (!opened()) {
-        b.archiveEmpty.visibility = View.GONE
-        return
-    }
-    val list = entries()
-    val pal = AppTheme.palette()
-    val pad = (8 * resources.displayMetrics.density).toInt()
-    fun add(text: String, color: Int, onClick: () -> Unit, onLong: (() -> Unit)? = null) {
-        val tv = TextView(this)
-        tv.text = text
-        tv.textSize = 14f
-        tv.setPadding(0, pad, 0, pad)
-        tv.setTextColor(color)
-        tv.setOnClickListener { onClick() }
-        if (onLong != null) tv.setOnLongClickListener {
-            onLong()
-            true
-        }
-        b.archiveRows.addView(tv)
-    }
-    val q = state.query
-    if (q.isNotEmpty()) {
-        val found = ArchiveTree.search(list, q)
-        b.archiveSearchStatus.visibility = View.VISIBLE
-        b.archiveSearchStatus.text = if (found.isEmpty()) getString(R.string.archive_search_none)
-        else getString(R.string.archive_search_found, found.size)
-        b.archiveEmpty.visibility = View.GONE
-        for (e in found) {
-            val mark = if (e.path in state.selected) "●" else "○"
-            add(
-                getString(R.string.archive_file_row, mark, e.path, Fmt.bytes(this, e.size)),
-                if (e.path in state.selected) pal.accent else pal.textPrimary,
-                { toggleFile(e.path) }
-            )
-        }
-        return
-    }
-    val node: ArchiveNode? = state.tree?.let { ArchiveTree.find(it, state.path) } ?: state.tree
-    val children = node?.children ?: emptyList()
-    b.archiveEmpty.visibility = if (children.isEmpty()) View.VISIBLE else View.GONE
-    for (c in children) {
-        if (c.dir) {
-            val under = ArchiveTree.entriesUnder(list, c.path)
-            val marked = under.count { it.path in state.selected }
-            val all = under.isNotEmpty() && marked == under.size
-            val mark = if (all) "●" else "○"
-            val info = Fmt.files(this, under.size) + " · " + Fmt.bytes(this, c.size)
-            val text = if (marked in 1 until under.size) {
-                getString(
-                    R.string.archive_folder_row_part, mark, c.name, info,
-                    getString(R.string.archive_part, marked, under.size)
+/** Пересобирает строки списка по текущей папке, поиску и отметкам. */
+internal fun ArchiveViewActivity.rebuildRows() {
+    rows.clear()
+    if (opened()) {
+        val list = entries()
+        val q = state.query
+        if (q.isNotEmpty()) {
+            for (e in ArchiveTree.search(list, q)) {
+                rows.add(
+                    ArchiveRow(
+                        ArchiveAdapter.KIND_FILE, e.path,
+                        "📄 " + e.path + " · " + Fmt.bytes(this, e.size), e.path in state.selected
+                    )
                 )
-            } else {
-                getString(R.string.archive_folder_row, mark, c.name, info)
             }
-            add(text, if (all) pal.accent else pal.textPrimary, { openFolder(c) }, { toggleFolder(c) })
         } else {
-            val on = c.path in state.selected
-            add(
-                getString(R.string.archive_file_row, if (on) "●" else "○", c.name, Fmt.bytes(this, c.size)),
-                if (on) pal.accent else pal.textPrimary,
-                { toggleFile(c.path) }
-            )
+            if (state.path.isNotEmpty()) rows.add(ArchiveRow(ArchiveAdapter.KIND_PARENT, "", "⬆ ..", false))
+            val node: ArchiveNode? = state.tree?.let { ArchiveTree.find(it, state.path) } ?: state.tree
+            val local = state.found?.local != false
+            for (c in node?.children ?: emptyList()) {
+                if (c.dir) {
+                    val under = ArchiveTree.entriesUnder(list, c.path)
+                    val marked = under.count { it.path in state.selected }
+                    var text: CharSequence = (if (local) "📁 " else "") + c.name + "/ · " +
+                        Fmt.files(this, under.size) + " · " + Fmt.bytes(this, c.size)
+                    if (marked in 1 until under.size) {
+                        text = "$text · " + getString(R.string.archive_part, marked, under.size)
+                    }
+                    rows.add(
+                        ArchiveRow(
+                            ArchiveAdapter.KIND_DIR, c.path, text,
+                            under.isNotEmpty() && marked == under.size
+                        )
+                    )
+                } else {
+                    rows.add(
+                        ArchiveRow(
+                            ArchiveAdapter.KIND_FILE, c.path,
+                            "📄 " + c.name + " · " + Fmt.bytes(this, c.size), c.path in state.selected
+                        )
+                    )
+                }
+            }
         }
+    }
+    adapter?.notifyDataSetChanged()
+}
+
+/** Короткое нажатие по строке списка. */
+internal fun ArchiveViewActivity.onRowClick(row: ArchiveRow) {
+    if (state.running) return
+    when (row.kind) {
+        ArchiveAdapter.KIND_PARENT -> goUp()
+        ArchiveAdapter.KIND_DIR -> if (state.picking) toggleFolder(row.path) else openFolder(row)
+        ArchiveAdapter.KIND_FILE -> if (state.picking) toggleFile(row.path)
+        else -> Unit
     }
 }
 
-internal fun ArchiveViewActivity.openFolder(node: ArchiveNode) {
-    if (state.running) return
-    state.path = node.path
+/** Долгое нажатие: включает отметки и отмечает объект (у папки — все файлы внутри). */
+internal fun ArchiveViewActivity.onRowLong(row: ArchiveRow): Boolean {
+    if (state.running || row.kind == ArchiveAdapter.KIND_PARENT) return false
+    if (!opened()) return false
+    state.picking = true
+    if (row.kind == ArchiveAdapter.KIND_DIR) toggleFolder(row.path) else toggleFile(row.path)
+    return true
+}
+
+internal fun ArchiveViewActivity.openFolder(row: ArchiveRow) {
+    state.path = row.path
+    renderAll()
+}
+
+/** Отметка после нажатия: отметок не осталось — режим отметок выключается. */
+internal fun ArchiveViewActivity.afterMark() {
+    if (state.selected.isEmpty()) state.picking = false
     renderAll()
 }
 
 internal fun ArchiveViewActivity.toggleFile(path: String) {
-    if (state.running) return
     if (!state.selected.remove(path)) state.selected.add(path)
-    renderAll()
+    afterMark()
 }
 
-/** Долгое нажатие на папке: отметить или снять все файлы внутри неё. */
-internal fun ArchiveViewActivity.toggleFolder(node: ArchiveNode) {
-    if (state.running) return
-    val under = ArchiveTree.entriesUnder(entries(), node.path)
+/** Папка в режиме отметок (и долгое нажатие): отметить или снять все файлы внутри неё. */
+internal fun ArchiveViewActivity.toggleFolder(path: String) {
+    val under = ArchiveTree.entriesUnder(entries(), path)
     if (under.isNotEmpty() && under.all { it.path in state.selected }) {
         state.selected.removeAll(under.map { it.path }.toSet())
     } else {
         for (e in under) state.selected.add(e.path)
     }
+    afterMark()
+}
+
+/** «Выбрать все»: файлы текущей папки (или найденные поиском). */
+internal fun ArchiveViewActivity.markAll() {
+    if (state.running) return
+    state.selected.addAll(choiceEntries().map { it.path })
+    state.picking = state.selected.isNotEmpty()
     renderAll()
 }
 
-/** «Выбрать все» / «Сбросить выбор» для найденного поиском или для файлов текущей папки. */
-internal fun ArchiveViewActivity.markAll(on: Boolean) {
+/** «Сбросить выбор»: снимает все отметки. */
+internal fun ArchiveViewActivity.markNone() {
     if (state.running) return
-    val paths = choiceEntries().map { it.path }
-    if (on) state.selected.addAll(paths) else state.selected.removeAll(paths.toSet())
+    state.selected.clear()
+    state.picking = false
     renderAll()
 }
 
