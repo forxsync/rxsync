@@ -44,6 +44,7 @@ class AndroidBackupStore(context: Context) : BackupStore {
     override fun secret(profileId: String, kind: BackupStore.Secret): CharArray = when (kind) {
         BackupStore.Secret.RSYNC -> Secrets.rsyncPassword(ctx, profileId)
         BackupStore.Secret.FTP -> Secrets.ftpPassword(ctx, profileId)
+        BackupStore.Secret.SMB -> Secrets.smbPassword(ctx, profileId)
         BackupStore.Secret.SSH -> Secrets.sshPassword(ctx, profileId)
         BackupStore.Secret.RSYNC_SSH -> Secrets.rsyncSshPassword(ctx, profileId)
         BackupStore.Secret.ENC -> Secrets.encPassword(ctx, profileId)
@@ -53,6 +54,7 @@ class AndroidBackupStore(context: Context) : BackupStore {
         when (kind) {
             BackupStore.Secret.RSYNC -> Secrets.setRsyncPassword(ctx, profileId, value)
             BackupStore.Secret.FTP -> Secrets.setFtpPassword(ctx, profileId, value)
+            BackupStore.Secret.SMB -> Secrets.setSmbPassword(ctx, profileId, value)
             BackupStore.Secret.SSH -> Secrets.setSshPassword(ctx, profileId, value)
             BackupStore.Secret.RSYNC_SSH -> Secrets.setRsyncSshPassword(ctx, profileId, value)
             BackupStore.Secret.ENC -> Secrets.setEncPassword(ctx, profileId, value)

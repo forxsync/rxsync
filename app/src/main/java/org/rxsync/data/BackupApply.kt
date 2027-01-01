@@ -193,6 +193,7 @@ internal object BackupApply {
     private fun applyPasswords(store: BackupStore, profileId: String, item: Backup.Imported) {
         setSecret(store, profileId, item.rsyncPassword, BackupStore.Secret.RSYNC)
         setSecret(store, profileId, item.ftpPassword, BackupStore.Secret.FTP)
+        setSecret(store, profileId, item.smbPassword, BackupStore.Secret.SMB)
         setSecret(store, profileId, item.sshPassword, BackupStore.Secret.SSH)
         setSecret(store, profileId, item.rsyncSshPassword, BackupStore.Secret.RSYNC_SSH)
         // Пароль шифрования архива короче 8 знаков не сохраняем; ключ данных без

@@ -28,6 +28,7 @@ object Backup {
         val profile: Profile,
         val rsyncPassword: CharArray,
         val ftpPassword: CharArray,
+        val smbPassword: CharArray,
         val sshPassword: CharArray,
         val rsyncSshPassword: CharArray,
         val encPassword: CharArray,
@@ -55,7 +56,8 @@ object Backup {
         val hasPasswords: Boolean
             get() = profiles.any {
                 it.rsyncPassword.isNotEmpty() || it.ftpPassword.isNotEmpty() ||
-                    it.sshPassword.isNotEmpty() || it.rsyncSshPassword.isNotEmpty() ||
+                    it.smbPassword.isNotEmpty() || it.sshPassword.isNotEmpty() ||
+                    it.rsyncSshPassword.isNotEmpty() ||
                     it.encPassword.isNotEmpty() || it.encKey.isNotEmpty()
             } ||
                 sshKeys.any { it.passphrase.isNotEmpty() }
@@ -64,6 +66,7 @@ object Backup {
             for (p in profiles) {
                 KeystoreSecret.wipe(p.rsyncPassword)
                 KeystoreSecret.wipe(p.ftpPassword)
+                KeystoreSecret.wipe(p.smbPassword)
                 KeystoreSecret.wipe(p.sshPassword)
                 KeystoreSecret.wipe(p.rsyncSshPassword)
                 KeystoreSecret.wipe(p.encPassword)
