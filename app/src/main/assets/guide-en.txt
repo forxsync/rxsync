@@ -479,8 +479,12 @@ its own settings, including --delete.
   separately for the device and for the server. A list row is the deletion date and the
   object's previous path; tapping a row offers "Restore" or "Delete" ("Replace?" if the name
   is already taken). At the top there are the number of objects and the size, and the
-  "Empty trash" button. Expired objects are deleted when browsing this side opens, when the
-  "Trash" window opens and before a new deletion; the retention is 1 to 30 days (section
+  "Empty trash" button. An rsync reserve has no list: such objects are shown under their own
+  name, and a folder restored from the reserve with replacement is not replaced as a whole —
+  its files are merged into the existing folder and extra files are kept. Expired objects are
+  deleted when browsing this side opens, when the
+  "Trash" window opens and before a new deletion; the retention is 1 to 30 days, an object is
+  kept at least the given number of full days (section
   12). The trash size is not limited: when it becomes larger than 1 GB, a warning "Profile
   trash is larger than 1 GB" is shown once with the buttons "Empty trash" and "Not now".
   Moving to trash, restoring and deleting expired objects are recorded in the profile log. A
@@ -508,10 +512,12 @@ The sliders button at "Extra rsync options": -v verbose, -r recursive, -t keep
 modification time, -h human-readable sizes, -z compression, -a archive mode (enables
 -r, -t, --no-perms), --no-perms do not change permissions, --delete delete extra
 files on the receiver (only in this source's subfolder; a warning on first enabling),
---backup backup folder: replaced and deleted files are moved to .rxsync-trash/<date> on
-the receiver, so replacement and --delete become reversible (a run always adds
---exclude=.rxsync-trash, and for --backup without its own --backup-dir —
---backup-dir=.rxsync-trash/<date>; an rsync daemon module or rrsync may forbid these
+--backup backup folder: replaced and deleted files are moved to the hidden folder
+.rxsync-trash/<date> in the root of the side (top folder of shared storage, root of the rsync
+connection or daemon module, share root) keeping the path from that root, so replacement and
+--delete become reversible and the reserve is visible in the "Trash" window (a run always adds
+--exclude=.rxsync-trash, and for --backup without its own --backup-dir — --backup-dir
+with that path; an rsync daemon module or rrsync may forbid these
 options — then the run ends with an rsync error), --partial keep partial files, -u skip
 files newer on the receiver, -n dry run.
 
@@ -602,7 +608,7 @@ The long-press menu on a card (also in the profile editor's ⋮):
 • Empty trash — empties the trash of the device and of the server of this profile; the
   item is missing for a profile with an rsync daemon;
 • Delete profile — with confirmation, passwords are deleted too; for a pair's leader —
-  "Unlink the follower" or "Delete both". Before deletion the profile trash is emptied: after
+  "Unlink the follower" or "Delete both". Before deletion the profile trash is emptied (for a pair — of both profiles): after
   the cleanup a message "Profile trash emptied (objects: N, size)" is shown, and if the
   server is unavailable — "The server is unavailable — automatic trash cleanup was not done,
   delete unneeded files manually", and the profile is deleted anyway;
@@ -696,7 +702,8 @@ ML-KEM-768; then "Available: sntrup761x25519-sha512" and "(NTRU Prime + X25519)"
 If neither is available — one line "Not available on this device: using X25519".
 Then the list of components: rsync 3.5.2
 (GPL-3.0-or-later), AndroidX (Apache 2.0), Kotlin and kotlinx.coroutines (Apache 2.0),
-sshj 0.50.0 with slf4j and asn-one (Apache 2.0 / MIT), Bouncy Castle 1.87 (Bouncy Castle Licence;
+sshj 0.50.0 with slf4j and asn-one (Apache 2.0 / MIT), smbj 0.15.0 with mbassador and asn-one
+(Apache 2.0 / MIT), Bouncy Castle 1.87 (Bouncy Castle Licence;
 SSH cryptography, ML-KEM-768, sntrup761/NTRU Prime, TLS for FTPS — BCJSSE). The helper program rxssh is part of the
 Rxsync source code (GPL-3.0-only, see NOTICE). The icon is original work for the Rxsync
 project, GPL-3.0-only. Full texts are the LICENSE and NOTICE files in the repository (NOTICE.en.md is the English
@@ -713,7 +720,7 @@ network named next to the address.
 -------------------------------
 
 • The schedule works while the phone is on; the time may shift because of battery saving.
-• Network search covers the local network and IPv4 only, the port is not filled in.
+• Network search covers the local network and IPv4 only; the port is not filled in when a device is chosen, except for the "SMB" access type: it sets port 445.
 • rsync over SSH needs rsync on the server (protocol 30 or newer); with
   ForceCommand internal-sftp it will not run — use a dedicated rsync user.
 • --protect-args is not used; spaces, quotes and non-ASCII characters in paths work due to
