@@ -41,6 +41,16 @@ object MainRules {
     fun hasTrash(direction: String, access: String): Boolean =
         direction == Direction.LOCAL || access != Access.RSYNC
 
+    /** Итог очистки корзин при удалении профиля: что не удалось очистить. */
+    enum class ClearResult { OK, DEVICE, SERVER, BOTH }
+
+    fun clearResult(deviceFail: Boolean, serverFail: Boolean): ClearResult = when {
+        deviceFail && serverFail -> ClearResult.BOTH
+        deviceFail -> ClearResult.DEVICE
+        serverFail -> ClearResult.SERVER
+        else -> ClearResult.OK
+    }
+
     enum class EditCheck { WAIT, NEED_TWO, OK }
 
     /** Идёт батч или синхронизация — ждать; профилей меньше двух — нечего менять; иначе можно. */
