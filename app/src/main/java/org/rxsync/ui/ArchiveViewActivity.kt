@@ -15,11 +15,13 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import org.rxsync.app.R
 import org.rxsync.app.databinding.ActivityArchiveViewBinding
+import org.rxsync.crypto.TransitCrypto
 import org.rxsync.data.Access
 import org.rxsync.data.Direction
 import org.rxsync.data.Links
 import org.rxsync.data.Profile
 import org.rxsync.data.ProfileStore
+import org.rxsync.sync.ArchiveManifest
 import org.rxsync.sync.ArchiveTree
 import org.rxsync.sync.FoundArchive
 import org.rxsync.sync.RestoreArchive
@@ -40,6 +42,9 @@ class ArchiveViewActivity : ThemedActivity(), BrowserHost {
     internal lateinit var state: ArchiveViewState
     internal lateinit var sessions: RestoreSessions
 
+    internal val rows = ArrayList<ArchiveRow>()
+    internal var adapter: ArchiveAdapter? = null
+
     override fun imeInsetEnabled(): Boolean = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,7 +53,7 @@ class ArchiveViewActivity : ThemedActivity(), BrowserHost {
         setContentView(binding.root)
         state = ViewModelProvider(this, ViewModelProvider.NewInstanceFactory()).get(ArchiveViewState::class.java)
         state.host = this
-        ConfirmDialog.listen(this) { id, action, _ -> onConfirm(id, action) }
+        ConfirmDialog.listen(this) { id, action, extra -> onConfirm(id, action, extra) }
         ProfileStore.init(this)
         val pid = intent.getStringExtra(EXTRA_PROFILE_ID)
         if (pid != null) {
@@ -71,8 +76,23 @@ class ArchiveViewActivity : ThemedActivity(), BrowserHost {
         // Пароль не восстанавливается из сохранённого состояния экрана.
         binding.archivePassword.isSaveEnabled = false
 
+        adapter = ArchiveAdapter(
+            this,
+            { state.found?.local == false },
+            { !noProfile && profile.network == org.rxsync.data.Network.INTERNET },
+            rows
+        ) { state.picking }
+        binding.archiveList.adapter = adapter
+        binding.archiveList.setOnItemClickListener { _, _, position, _ ->
+            rows.getOrNull(position)?.let { onRowClick(it) }
+        }
+        binding.archiveList.setOnItemLongClickListener { _, _, position, _ ->
+            val r = rows.getOrNull(position) ?: return@setOnItemLongClickListener false
+            onRowLong(r)
+        }
+
         binding.archiveOpen.setOnClickListener { openWithPassword() }
-        binding.archiveUp.setOnClickListener { goUp() }
+        binding.archiveOpsMenu.setOnClickListener { showMenu() }
         binding.archiveSearch.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
@@ -83,8 +103,8 @@ class ArchiveViewActivity : ThemedActivity(), BrowserHost {
                 renderAll()
             }
         })
-        binding.archivePickAll.setOnClickListener { markAll(true) }
-        binding.archivePickNone.setOnClickListener { markAll(false) }
+        binding.archivePickAll.setOnClickListener { markAll() }
+        binding.archivePickNone.setOnClickListener { markNone() }
         binding.archiveRestoreDevice.setOnClickListener { askDevice() }
         binding.archiveRestoreServer.setOnClickListener { askServer() }
         binding.archiveStop.setOnClickListener { stopRestore() }
@@ -96,6 +116,7 @@ class ArchiveViewActivity : ThemedActivity(), BrowserHost {
                     state.running -> confirmStopRestore()
                     state.query.isNotEmpty() -> binding.archiveSearch.setText("")
                     state.path.isNotEmpty() -> goUp()
+                    state.picking -> markNone()
                     else -> {
                         isEnabled = false
                         onBackPressedDispatcher.onBackPressed()
@@ -103,7 +124,7 @@ class ArchiveViewActivity : ThemedActivity(), BrowserHost {
                 }
             }
         })
-        if (state.found == null) loadIndex() else renderAll()
+        if (state.found == null) loadIndex(false) else renderAll()
     }
 
     override fun onResume() {
@@ -155,7 +176,7 @@ class ArchiveViewActivity : ThemedActivity(), BrowserHost {
 
     override fun onBrowserFingerprint(id: String, fingerprint: String) {}
 
-    internal fun onConfirm(id: String, action: String) {
+    internal fun onConfirm(id: String, action: String, extra: String?) {
         if (id == CONFIRM_STORAGE) {
             if (action == ConfirmDialog.ACTION_POSITIVE) {
                 StoragePrompt.openAllFiles(this)
@@ -165,19 +186,32 @@ class ArchiveViewActivity : ThemedActivity(), BrowserHost {
             }
             return
         }
-        if (id == CONFIRM_STOP_RESTORE && action == ConfirmDialog.ACTION_POSITIVE) stopRestore()
+        if (id == CONFIRM_STOP_RESTORE && action == ConfirmDialog.ACTION_POSITIVE) {
+            stopRestore()
+            return
+        }
+        if (id == MENU_ID && action == ConfirmDialog.ACTION_SELECT) {
+            if ((extra?.toIntOrNull() ?: -1) == 0) loadIndex(true)
+        }
+    }
+
+    /** Меню «⋮»: пока только «Обновить» (перечитать индекс архива). */
+    private fun showMenu() {
+        if (state.running) return
+        ListDialog.show(this, MENU_ID, title = getString(R.string.ops_menu_title), items = listOf(getString(R.string.ops_refresh)))
     }
 
     private fun archiveName(): String =
         intent.getStringExtra(EXTRA_ARCHIVE_DIR).orEmpty().trimEnd('/').substringAfterLast('/')
             .removeSuffix("-Encrypted").ifEmpty { getString(R.string.archive_title) }
 
-    /** Загружает индекс архива и пробует открыть его ключом этого устройства. */
-    internal fun loadIndex() {
+    /** Читает индекс архива. [keepKey] — обновление: прежний ключ остаётся, отметки сохраняются. */
+    internal fun loadIndex(keepKey: Boolean) {
         val dir = intent.getStringExtra(EXTRA_ARCHIVE_DIR).orEmpty().trimEnd('/')
         val local = intent.getBooleanExtra(EXTRA_LOCAL, true)
         state.loading = true
         state.status = getString(R.string.archive_open_index)
+        state.finishStatus = null
         renderAll()
         if (dir.isEmpty()) {
             state.loading = false
@@ -185,6 +219,8 @@ class ArchiveViewActivity : ThemedActivity(), BrowserHost {
             renderAll()
             return
         }
+        val prev = if (keepKey) state.found else null
+        val prevKey = prev?.dataKey
         val prompt = HostKeyPromptUi.create()
         val log = { _: String -> }
         val pid = if (noProfile) RestoreActivity.ANON_ID else profile.id
@@ -196,7 +232,19 @@ class ArchiveViewActivity : ThemedActivity(), BrowserHost {
                 withContext(Dispatchers.IO) {
                     val s = sessions.forSide(local, prompt, log)
                     val idx = s.readIndex(dir)
-                    if (idx != null) got = RestoreArchive.makeFound(applicationContext, pid, local, dir, idx)
+                    if (idx != null) {
+                        // Ключ уже в памяти (архив открыт паролем) — новый индекс читается им.
+                        val text = if (prevKey != null) TransitCrypto.openIndex(idx.bytes, prevKey) else null
+                        val m = if (text != null) ArchiveManifest.fromJson(text) else null
+                        if (m != null) {
+                            val f = FoundArchive(local, dir, idx)
+                            f.manifest = m
+                            f.dataKey = prevKey
+                            got = f
+                        } else {
+                            got = RestoreArchive.makeFound(applicationContext, pid, local, dir, idx)
+                        }
+                    }
                 }
             } catch (e: Exception) {
                 err = e.message ?: e.javaClass.simpleName
@@ -207,7 +255,11 @@ class ArchiveViewActivity : ThemedActivity(), BrowserHost {
             if (f == null) {
                 state.status = if (err != null) getString(R.string.archive_no_index, err)
                 else getString(R.string.archive_no_index_plain)
-            } else if (f.manifest != null && f.dataKey != null) {
+                renderAll()
+                return@launch
+            }
+            if (prev != null && prev !== f && prev.dataKey === prevKey) prev.dataKey = null
+            if (f.manifest != null && f.dataKey != null) {
                 state.status = ""
                 onOpened(f)
             } else {
@@ -220,9 +272,18 @@ class ArchiveViewActivity : ThemedActivity(), BrowserHost {
     }
 
     internal fun onOpened(f: FoundArchive) {
+        val entries = f.manifest?.entries ?: emptyList()
         state.found = f
-        state.tree = ArchiveTree.build(f.manifest?.entries ?: emptyList())
+        state.tree = ArchiveTree.build(entries)
         state.status = ""
+        // Пути, которых больше нет в индексе, из отметок убираются.
+        if (state.selected.isNotEmpty()) {
+            val have = entries.map { it.path }.toSet()
+            state.selected.retainAll(have)
+            if (state.selected.isEmpty()) state.picking = false
+        }
+        // Текущей папки может уже не быть — тогда корень архива.
+        if (state.path.isNotEmpty() && ArchiveTree.find(state.tree!!, state.path) == null) state.path = ""
     }
 
     internal fun openWithPassword() {
@@ -240,7 +301,7 @@ class ArchiveViewActivity : ThemedActivity(), BrowserHost {
         uiScope.launch {
             val res = withContext(Dispatchers.IO) { RestoreArchive.openWithPassword(f.index.bytes, chars) }
             if (isFinishing) {
-                (res as? RestoreArchive.OpenResult.Opened)?.key?.let { org.rxsync.crypto.TransitCrypto.wipe(it) }
+                (res as? RestoreArchive.OpenResult.Opened)?.key?.let { TransitCrypto.wipe(it) }
                 return@launch
             }
             when (res) {
@@ -266,6 +327,7 @@ class ArchiveViewActivity : ThemedActivity(), BrowserHost {
         const val ID_BROWSER_DEST = "archive:dst"
         internal const val CONFIRM_STORAGE = "archive:storage"
         internal const val CONFIRM_STOP_RESTORE = "archive:stop"
+        internal const val MENU_ID = "archive:menu"
         internal const val REQ_STORAGE = 3
 
         /** Открывает окно просмотра архива. [profileId] = null — архив без профиля (только пароль). */

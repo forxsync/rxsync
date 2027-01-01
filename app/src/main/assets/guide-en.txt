@@ -642,18 +642,29 @@ left by earlier runs).
    apps list) also stops the restore.
 
 "View contents" — the "Archive view" window for an opened archive (the button is also in
-the archive list after the key or password is entered). The file tree is built from the
-index: nothing is downloaded or decrypted while you browse. Tap a folder to open it; use
-"Up" to go back. A short tap on a file marks or unmarks it, a long tap on a folder marks or
-unmarks all files inside it; "Mark all" and "Clear marks" apply to the files of the current
-folder or to the search results. Search looks for files by name in every folder of the
-archive.
+the archive list after the key or password is entered). The window is laid out like the
+folder browser: at the top the title, the profile name, the path in the archive in the
+accent colour, the status line and the search field; above the list a row with "⋮" where
+"Mark all" and "Clear marks" appear once marks exist; at the bottom the "Skip already
+restored" check box and the buttons "Restore to server" | "Restore to device" | "Cancel".
+While restoring, the row is replaced by the "Stop" button and the progress is shown by the
+bar above the status line and by the status line itself.
 
-"Restore to device…" and "Restore to server…" decrypt only the marked files into the folder
+The file tree is built from the index: nothing is downloaded or decrypted while you browse.
+Folders are shown with a folder icon (on a server archive — the network icon, as in the
+browser), files with a file icon; the first row "⬆ .." goes up. A short tap on a folder opens
+it. A long tap on a file or folder turns on marks and marks the object (for a folder all
+files inside); the box on the right shows the mark. While marking, a short tap marks or
+unmarks a file, and on a folder all files inside; when no marks are left the mode is turned
+off. "Mark all" and "Clear marks" apply to the files of the current folder or to the search
+results. The "⋮" menu holds "Refresh" (re-read the archive index). Search looks for files by
+name in every folder of the archive.
+
+"Restore to server" and "Restore to device" decrypt only the marked files into the folder
 chosen in the browser (the server is only the one of this same profile). Only the objects of
 the marked files are downloaded; no extra decrypted copies are left on the device or on the
 server. The "Skip already restored" check box works as in a full restore. With the "Rsync
-(daemon)" access type only restoring to the device is available: the "Restore to server…"
+(daemon)" access type only restoring to the device is available: the "Restore to server"
 button is disabled. In the browser opened from the main screen, opening a *-Encrypted
 folder also opens the "Archive view" window instead of the folder list. The window has an
 "i" tip with the same explanation.

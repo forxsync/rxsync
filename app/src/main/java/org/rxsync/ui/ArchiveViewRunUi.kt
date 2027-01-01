@@ -202,6 +202,8 @@ internal fun ArchiveViewActivity.finishRestore(
     val st = state
     st.running = false
     st.stopping = false
+    // После работы режим отметок выключается: в строке состояния виден итог.
+    st.picking = false
     st.finishStatus = doneStatus(err, r, destLocal, destDir, destPath)
     st.finishToast = err == null && r != null && !r.stopped
     // Экран мог быть пересоздан во время восстановления: итог покажет видимый экран.
