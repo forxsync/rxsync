@@ -60,6 +60,7 @@ internal object TrashProfileClear {
         appScope.launch {
             var count = 0
             var bytes = 0L
+            var deviceFail = false
             var serverFail = false
             for (profile in profiles) {
                 var ops: FileOps? = null
@@ -70,6 +71,7 @@ internal object TrashProfileClear {
                         count += TrashOps.clear(ops, root)
                     }
                 } catch (e: Exception) {
+                    deviceFail = true
                 } finally {
                     try {
                         ops?.close()
@@ -94,11 +96,19 @@ internal object TrashProfileClear {
                     }
                 }
             }
-            val text = if (serverFail) {
-                TrashCleanup.log(app, profiles[0].id, Str.get(R.string.trash_log_clear_fail))
-                Str.get(R.string.trash_profile_clear_fail)
-            } else {
-                Str.get(R.string.trash_profile_cleared, count, BrowserFragment.formatSize(app, bytes))
+            val text = when (MainRules.clearResult(deviceFail, serverFail)) {
+                MainRules.ClearResult.OK ->
+                    Str.get(R.string.trash_profile_cleared, count, BrowserFragment.formatSize(app, bytes))
+                MainRules.ClearResult.DEVICE -> Str.get(R.string.trash_profile_clear_device_fail)
+                MainRules.ClearResult.SERVER -> {
+                    TrashCleanup.log(app, profiles[0].id, Str.get(R.string.trash_log_clear_fail))
+                    Str.get(R.string.trash_profile_clear_fail)
+                }
+                MainRules.ClearResult.BOTH -> {
+                    TrashCleanup.log(app, profiles[0].id, Str.get(R.string.trash_log_clear_fail))
+                    Str.get(R.string.trash_profile_clear_fail) + ". " +
+                        Str.get(R.string.trash_profile_clear_device_fail)
+                }
             }
             for (profile in profiles) {
                 Secrets.remove(app, profile.id)

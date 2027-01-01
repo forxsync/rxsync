@@ -45,6 +45,14 @@ class MainRulesTest {
     }
 
     @Test
+    fun clearResult_reports_device_server_or_both() {
+        assertEquals(MainRules.ClearResult.OK, MainRules.clearResult(deviceFail = false, serverFail = false))
+        assertEquals(MainRules.ClearResult.DEVICE, MainRules.clearResult(deviceFail = true, serverFail = false))
+        assertEquals(MainRules.ClearResult.SERVER, MainRules.clearResult(deviceFail = false, serverFail = true))
+        assertEquals(MainRules.ClearResult.BOTH, MainRules.clearResult(deviceFail = true, serverFail = true))
+    }
+
+    @Test
     fun editCheck_wait_need_two_ok() {
         assertEquals(EditCheck.WAIT, MainRules.editCheck(batchActive = true, running = 0, count = 3))
         assertEquals(EditCheck.WAIT, MainRules.editCheck(batchActive = false, running = 1, count = 3))

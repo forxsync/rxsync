@@ -475,14 +475,18 @@ its own settings, including `--delete`.
   separately for the device and for the server. A list row is the deletion date and the
   object's previous path; tapping a row offers "Restore" or "Delete" ("Replace?" if the name
   is already taken). At the top there are the number of objects and the size, and the
-  "Empty trash" button. An rsync reserve has no list: such objects are shown under their own
-  name, and a folder restored from the reserve with replacement is not replaced as a whole —
-  its files are merged into the existing folder and extra files are kept. Expired objects are
+  "Empty trash" button. The trash is shared per side: on the device it is common to all local
+  profiles, on the server it is in the root of the module or share, so the window shows
+  objects of all profiles of this side. An rsync reserve has no list: such objects are shown
+  under their own name, and a folder restored from the reserve with replacement is not replaced
+  as a whole — its files are merged into the existing folder and extra files are kept; if the
+  restore is interrupted, the remaining files stay in the trash — restore again, already
+  moved files are not moved again and no data is lost. Expired objects are
   deleted when browsing this side opens, when the
   "Trash" window opens and before a new deletion; the retention is 1 to 30 days, an object is
   kept at least the given number of full days (section
-  12). The trash size is not limited: when it becomes larger than 1 GB, a warning "Profile
-  trash is larger than 1 GB" is shown once with the buttons "Empty trash" and "Not now".
+  12). The trash size is not limited: when it becomes larger than 1 GB, a warning "Trash
+  is larger than 1 GB" is shown once with the buttons "Empty trash" and "Not now".
   Moving to trash, restoring and deleting expired objects are recorded in the profile log. A
   profile with an rsync daemon has no trash: it has no file actions and no "Trash" item.
 - **Task progress** — a window with a status line (file name, size and speed) and a
@@ -512,7 +516,10 @@ files on the receiver (only in this source's subfolder; a warning on first enabl
 connection or daemon module, share root) keeping the path from that root, so replacement and
 `--delete` become reversible and the reserve is visible in the "Trash" window (a run always adds
 `--exclude=.rxsync-trash`, and for `--backup` without its own `--backup-dir` — `--backup-dir`
-with that path; an rsync daemon module or rrsync may forbid these
+with that path; if the destination folder is outside the trash root (for example, the SFTP
+browsing root is wider than the rsync connection root), `--backup-dir` stays relative: the
+reserve is placed in the destination folder and is not visible in the "Trash" window; an
+rsync daemon module or rrsync may forbid these
 options — then the run ends with an rsync error), `--partial` keep partial files, `-u` skip
 files newer on the receiver, `-n` dry run.
 
@@ -598,13 +605,16 @@ The long-press menu on a card (also in the profile editor's **⋮**):
 - **Deactivate / Activate profile**;
 - **Clone profile** — a copy "<name> - copy N" with the same passwords; for a pair's leader
   you are asked "Clone both profiles" or "Main profile only";
-- **Empty trash** — empties the trash of the device and of the server of this profile; the
+- **Empty trash** — empties the trash of the device and of the server of this profile (the
+  trash is shared per side — objects of all profiles of this side, section 4); the
   item is missing for a profile with an rsync daemon;
 - **Delete profile** — with confirmation, passwords are deleted too; for a pair's leader —
-  "Unlink the follower" or "Delete both". Before deletion the profile trash is emptied (for a pair — of both profiles): after
-  the cleanup a message "Profile trash emptied (objects: N, size)" is shown, and if the
+  "Unlink the follower" or "Delete both". Before deletion the trash is emptied (for a pair — of both profiles; the trash is shared per side, section 4): after
+  the cleanup a message "Trash emptied (objects: N, size)" is shown, and if the
   server is unavailable — "The server is unavailable — automatic trash cleanup was not done,
-  delete unneeded files manually", and the profile is deleted anyway;
+  delete unneeded files manually", if the device storage fails — "The device trash was not
+  fully emptied — delete unneeded files manually" (both messages if both fail), and the
+  profile is deleted anyway;
 - **Restore from archive…** — see below;
 - **Open log** — the last run's log (refreshed every half second, "Copy" puts it on the
   clipboard). Each source is a block "=== 1/N: source → destination ===", at the end
@@ -723,10 +733,16 @@ network named next to the address.
   `rxsync-decrypt.py` script (Python 3); the format is described in `docs/Archive-format.md`.
 - In an encrypted run `-n` does not apply: comparison uses size and time from the index
   and SHA-256 for changed files.
-- The profile trash works for the device, FTP/FTPS, SFTP and SMB; a profile with an rsync
-  daemon has none. An rsync daemon module or a restricted SSH login (rrsync) may forbid
+- The trash works for the device, FTP/FTPS, SFTP and SMB; a profile with an rsync
+  daemon has none. The trash is shared per side: on the device it is common to all local
+  profiles, on the server it is in the root of the module or share, so emptying the trash on
+  profile deletion affects objects of all profiles of this side. An rsync daemon module or a
+  restricted SSH login (rrsync) may forbid
   `--backup` and `--backup-dir` — then a run with the "backup folder" option ends with an
   rsync error.
+- If profile deletion is interrupted (for example, the app is closed by the system) between
+  emptying the trash and deleting the passwords, unused passwords of the deleted profile
+  remain in the app's protected storage.
 - Builds are arm64-v8a only.
 
 ## 11. Troubleshooting
@@ -866,7 +882,7 @@ off.
 before the change or turning off: their time is kept as "Own schedule". After a reboot, an app
 update, a time or time zone change the schedule is recalculated.
 
-**"Trash retention, days"** (30) — how many days to keep objects deleted to the profile
+**"Trash retention, days"** (30) — how many days to keep objects deleted to the
 trash: 1 to 30. Expired objects are deleted when the browsing window of this side opens, when
 the "Trash" window opens and before a new deletion; no background service is needed. Details
 are behind the "i" icon next to the title.

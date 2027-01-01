@@ -978,17 +978,18 @@
     <string name="trash_log_expire">回收站：已删除过期对象：%1$d</string>
     <string name="trash_log_warn">回收站超过 1 GB：%1$s</string>
     <string name="trash_log_clear_fail">回收站未清空：服务器不可用</string>
-    <string name="trash_profile_cleared">配置文件回收站已清空（对象：%1$d，%2$s）</string>
+    <string name="trash_profile_cleared">回收站已清空（对象：%1$d，%2$s）</string>
     <string name="trash_partial">%1$s · 不可用：%2$s</string>
     <string name="trash_profile_clear_fail">服务器不可用——未自动清理回收站，请手动删除不需要的文件</string>
-    <string name="trash_warn_title">配置文件回收站超过 1 GB</string>
+    <string name="trash_profile_clear_device_fail">设备回收站未完全清空——请手动删除不需要的文件</string>
+    <string name="trash_warn_title">回收站超过 1 GB</string>
     <string name="trash_warn_text">回收站中有 %1$s。不需要的内容可以现在或以后清理：在配置文件卡片的“⋮”菜单中选择“清空回收站”。超过 %2$d 天的对象会自动删除。</string>
     <string name="trash_warn_later">现在不</string>
     <string name="settings_trash_days">回收站保留天数</string>
     <string name="settings_trash_days_note">1 到 30 天，默认 30 天。过期对象在打开浏览窗口、打开“回收站”窗口以及新的删除之前删除。</string>
-    <string name="tip_set_trash_days_text">移到配置文件回收站的对象保留多少天。默认 30 天，可设置 1 到 30 天。对象至少保留指定的完整天数。不需要后台服务：过期对象在打开该侧的文件夹浏览、打开“回收站”窗口以及新的删除之前删除。回收站容量不限；超过 1 GB 时显示一次提示，并有“清空回收站”按钮。</string>
+    <string name="tip_set_trash_days_text">移到回收站的对象保留多少天。默认 30 天，可设置 1 到 30 天。对象至少保留指定的完整天数。回收站按侧共用：设备上与所有本地配置共用，服务器上位于模块或共享的根。不需要后台服务：过期对象在打开该侧的文件夹浏览、打开“回收站”窗口以及新的删除之前删除。回收站容量不限；超过 1 GB 时显示一次提示，并有“清空回收站”按钮。</string>
     <string name="browser_menu_trash">回收站</string>
     <string name="rsopt_backup">备份文件夹：被替换和删除的文件</string>
-    <string name="rsopt_backup_desc">rsync 自己把被替换和删除的文件移到该侧根目录中的隐藏文件夹 .rxsync-trash——与配置文件回收站同一位置，因此备份在「回收站」窗口中可见；该文件夹不参与同步；rsync 守护进程的模块或 rrsync 可能禁止此选项。</string>
+    <string name="rsopt_backup_desc">rsync 自己把被替换和删除的文件移到该侧根目录中的隐藏文件夹 .rxsync-trash——与该侧回收站同一位置，因此备份在「回收站」窗口中可见；该文件夹不参与同步；rsync 守护进程的模块或 rrsync 可能禁止此选项。</string>
     <string name="trash_move_fail_reason">原因：%1$s</string>
 </resources>
