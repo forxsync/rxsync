@@ -4,18 +4,20 @@ Android 文件同步客户端：配置文件中包含设备与服务器上的文
 
 界面和指南语言：русский、English、简体中文。[Русская версия](README.md) · [English version](README.en.md)
 
-**当前版本：0.9.2-beta（versionCode 199）。** 这是测试版，以 GitHub Releases 预发布形式发布。
+**当前版本：0.9.3-beta（versionCode 200）。** 这是测试版，以 GitHub Releases 预发布形式发布。
 
 ## 功能
 
-- 配置文件：通过 rsync（守护进程或经 SSH）同步；通过 FTP/FTPS（含匿名）、SFTP 或 rsync 守护进程浏览服务器文件夹。
-- 文件夹浏览中的文件操作：复制、「剪切」和「粘贴」（共用剪贴板）、删除和重命名——在设备和服务器上均可。
+- 配置文件：通过 rsync（守护进程或经 SSH）同步；通过 FTP/FTPS（含匿名）、SFTP、SMB（SMB2/3）或 rsync 守护进程浏览服务器文件夹。
+- SMB/CIFS：Windows 和 Samba 共享——文件夹浏览和文件操作、SMB3 加密、按 NetBIOS（UDP 137）和端口 445 在局域网中搜索。
+- 文件夹浏览中的文件操作：复制、「剪切」和「粘贴」（共用剪贴板）、删除和重命名——在设备和服务器上均可（FTP/FTPS、SFTP、SMB）。
+- 回收站：删除的对象移到该侧的隐藏文件夹 `.rxsync-trash`，有「回收站」窗口可恢复，保留 1–30 天，以及 rsync 的「备份文件夹」选项。
 - 通过 SSH 使用 rsync：使用 `rxssh` 和 SSH 客户端 sshj；SSH 密钥——导入 OpenSSH/PEM/PuTTY 以及创建 Ed25519 密钥；服务器密钥校验（TOFU）并维护受信任密钥列表。
 - 计划任务：设置中的统一时间和每个配置文件自己的计划；在重启、应用更新、时区变更和时间变更后重新安排。
 - 关联（中转）配置文件：用两个配置文件完成“设备 → 本地文件夹 → 服务器”的同步。
 - 归档加密：RXSE1 格式（Argon2id、AES-256-GCM），说明见 [docs/归档格式.md](docs/归档格式.md)；解密脚本：[tools/rxsync-decrypt.py](tools/rxsync-decrypt.py)。
 - 应用设置和配置文件设置的导出和导入：不加密的 `.json` 文件，或用密码加密的 `.rxsb`（JSON）文件。
-- 从归档恢复加密数据，包括从配置文件菜单恢复。
+- 从归档恢复加密数据，包括从配置文件菜单恢复；查看归档内容并有选择地恢复已标记的文件。
 - 安全性：归档和备份使用 Argon2id + AES-256-GCM，SSH 密钥交换为混合方式（ML-KEM-768 或 NTRU Prime）；详见 [NOTICE.zh.md](NOTICE.zh.md)。
 - 外观：浅色和深色主题、“跟随系统”、预设主题、简洁视图和“终端”主题。
 - 同步进度和结果的系统通知，以及后台运行。
@@ -27,7 +29,7 @@ Android 文件同步客户端：配置文件中包含设备与服务器上的文
 
 ## 安装
 
-- 已构建的安装包见 Releases 页面：`rxsync-0.9.2-beta.apk`。
+- 已构建的安装包见 Releases 页面：`rxsync-0.9.3-beta.apk`。
 - 签名证书：CN=Rxsync，SHA-256 `5f29cf0a6ae861ec67fc2bba739b6326451f314c08c665fc759ba71d75ead65b`。
 - 新版本覆盖安装旧版本；证书指纹必须与上述一致。
 
@@ -87,6 +89,7 @@ rsync 源代码取自 `vendor/rsync`，文件列表为 `tools/rsync_files.txt`�
 
 - rsync 3.5.2 — GNU GPL v3 或更高版本（GPL-3.0-or-later）；由 rsync 3.5.2 源代码构建（https://download.samba.org/pub/rsync/src/rsync-3.5.2.tar.gz）。
 - sshj 0.50.0（slf4j、asn-one）— Apache License 2.0 / MIT。
+- smbj 0.15.0（mbassador、asn-one）— Apache License 2.0 / MIT。
 - AndroidX — Apache License 2.0。
 - Kotlin 标准库、kotlinx.coroutines — Apache License 2.0。
 - Bouncy Castle 1.87 — Bouncy Castle Licence；包括 FTPS 所用 TLS（BCJSSE）。
