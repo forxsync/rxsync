@@ -10,9 +10,7 @@ import org.rxsync.data.Profile
 import org.rxsync.data.ProfileSlot
 import org.rxsync.data.ProfileSlots
 import org.rxsync.data.ProfileStore
-import org.rxsync.data.Secrets
 import org.rxsync.ops.OpsClipboard
-import org.rxsync.sync.ProfileData
 import org.rxsync.sync.RestoreRunner
 import org.rxsync.sync.RsyncRunner
 import org.rxsync.sync.ScheduleAlarm
@@ -84,13 +82,13 @@ class ProfileMenuUi(
 
     fun doDeleteProfile(follower: Profile?, deleteFollower: Boolean) {
         val p = profile()
+        val gone = ArrayList<Profile>()
         if (follower != null) {
             if (deleteFollower) {
                 RsyncRunner.stop(follower.id)
                 OpsClipboard.dropProfile(follower.id)
                 ProfileStore.remove(follower.id)
-                Secrets.remove(activity, follower.id)
-                ProfileData.purge(activity, follower.id)
+                gone.add(follower)
             } else {
                 ProfileStore.unlink(p.id)
             }
@@ -98,10 +96,9 @@ class ProfileMenuUi(
         RsyncRunner.stop(p.id)
         OpsClipboard.dropProfile(p.id)
         ProfileStore.remove(p.id)
-        Secrets.remove(activity, p.id)
-        // Корзина профиля очищается в фоне (устройство — всегда, сервер — если доступен),
-        // рабочие файлы профиля убираются следом.
-        TrashProfileClear.start(activity.applicationContext, p)
+        gone.add(p)
+        // Корзина очищается в фоне, пока секреты ещё на месте; затем секреты и рабочие файлы.
+        TrashProfileClear.start(activity.applicationContext, gone)
         ScheduleAlarm.reload(activity)
         activity.finish()
     }

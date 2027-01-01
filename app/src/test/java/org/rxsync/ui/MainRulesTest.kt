@@ -1,7 +1,9 @@
 package org.rxsync.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.rxsync.data.Access
 import org.rxsync.data.Direction
@@ -32,6 +34,14 @@ class MainRulesTest {
             listOf(Item.ACTIVATE, Item.EMPTY_TRASH, Item.DELETE, Item.LOG),
             MainRules.profileMenu(cloneAllowed = false, hasRestore = false, active = false)
         )
+    }
+
+    @Test
+    fun hasTrash_server_only_with_file_ops() {
+        assertFalse(MainRules.hasTrash(Direction.TO_SERVER, Access.RSYNC))
+        assertTrue(MainRules.hasTrash(Direction.TO_SERVER, Access.SMB))
+        assertTrue(MainRules.hasTrash(Direction.TO_SERVER, Access.FTPS))
+        assertTrue(MainRules.hasTrash(Direction.LOCAL, Access.RSYNC))
     }
 
     @Test

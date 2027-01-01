@@ -10,21 +10,23 @@ import org.rxsync.data.Access
 import org.rxsync.data.AppSettings
 import org.rxsync.data.Direction
 import org.rxsync.data.Profile
+import org.rxsync.data.Secrets
+import org.rxsync.ops.FileOps
 import org.rxsync.ops.OpsDrivers
 import org.rxsync.ops.TrashOps
 import org.rxsync.ops.TrashSite
 import org.rxsync.sync.ProfileData
 import org.rxsync.sync.RsyncRunner
 import org.rxsync.util.appScope
-import org.rxsync.util.Storage
 
 /** Уборка корзины в фоне без фоновой службы: просроченное удаляется при открытии обзора этой
  * стороны, окна «Корзина» и перед новым удалением. */
 internal object TrashCleanup {
 
     fun expireSide(app: Context, profile: Profile, local: Boolean) {
+        if (!local && !MainRules.hasTrash(profile.direction, profile.access)) return
         appScope.launch {
-            var ops: org.rxsync.ops.FileOps? = null
+            var ops: FileOps? = null
             try {
                 ops = OpsDrivers.open(app, profile, local)
                 val days = AppSettings.trashDays(app)
@@ -49,54 +51,62 @@ internal object TrashCleanup {
     }
 }
 
-/** Удаление профиля: корзина очищается автоматически (устройство — всегда, сервер — если
- * доступен), после — уведомление; рабочие файлы профиля убираются следом. */
+/** Удаление профилей: сначала корзина очищается (пока секреты на месте), затем секреты и рабочие
+ * файлы профилей убираются; итог — уведомлением. */
 internal object TrashProfileClear {
 
-    fun start(app: Context, profile: Profile) {
+    fun start(app: Context, profiles: List<Profile>) {
+        if (profiles.isEmpty()) return
         appScope.launch {
             var count = 0
             var bytes = 0L
             var serverFail = false
-            try {
-                val ops = OpsDrivers.open(app, profile, true)
+            for (profile in profiles) {
+                var ops: FileOps? = null
                 try {
-                    val root = Storage.topDir(app)
-                    bytes += TrashOps.totalSize(TrashOps.list(ops, root))
-                    count += TrashOps.clear(ops, root)
-                } finally {
-                    ops.close()
-                }
-            } catch (e: Exception) {
-            }
-            val server = profile.direction != Direction.LOCAL && profile.access != Access.RSYNC
-            if (server) {
-                var ops: org.rxsync.ops.FileOps? = null
-                try {
-                    ops = OpsDrivers.open(app, profile, false)
-                    for (root in TrashSite.rootsOf(app, profile, false, ops)) {
+                    ops = OpsDrivers.open(app, profile, true)
+                    for (root in TrashSite.rootsOf(app, profile, true, ops)) {
                         bytes += TrashOps.totalSize(TrashOps.list(ops, root))
                         count += TrashOps.clear(ops, root)
                     }
                 } catch (e: Exception) {
-                    serverFail = true
                 } finally {
                     try {
                         ops?.close()
                     } catch (ignored: Exception) {
                     }
                 }
+                if (profile.direction != Direction.LOCAL && profile.access != Access.RSYNC) {
+                    ops = null
+                    try {
+                        ops = OpsDrivers.open(app, profile, false)
+                        for (root in TrashSite.rootsOf(app, profile, false, ops)) {
+                            bytes += TrashOps.totalSize(TrashOps.list(ops, root))
+                            count += TrashOps.clear(ops, root)
+                        }
+                    } catch (e: Exception) {
+                        serverFail = true
+                    } finally {
+                        try {
+                            ops?.close()
+                        } catch (ignored: Exception) {
+                        }
+                    }
+                }
             }
             val text = if (serverFail) {
-                TrashCleanup.log(app, profile.id, Str.get(R.string.trash_log_clear_fail))
+                TrashCleanup.log(app, profiles[0].id, Str.get(R.string.trash_log_clear_fail))
                 Str.get(R.string.trash_profile_clear_fail)
             } else {
                 Str.get(R.string.trash_profile_cleared, count, BrowserFragment.formatSize(app, bytes))
             }
+            for (profile in profiles) {
+                Secrets.remove(app, profile.id)
+                ProfileData.purge(app, profile.id)
+            }
             Handler(Looper.getMainLooper()).post {
                 Toast.makeText(app, text, Toast.LENGTH_LONG).show()
             }
-            ProfileData.purge(app, profile.id)
         }
     }
 }
