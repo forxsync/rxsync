@@ -827,8 +827,8 @@
     <string name="archive_part" tools:ignore="PluralsCandidate">%1$d of %2$d marked</string>
     <string name="archive_empty">The folder is empty</string>
     <string name="archive_selected">Marked: %1$s · %2$s</string>
-    <string name="archive_restore_device">Restore to device</string>
-    <string name="archive_restore_server">Restore to server</string>
+    <string name="archive_restore_device">Restore\nto device</string>
+    <string name="archive_restore_server">Restore\nto server</string>
     <string name="archive_restore_none">Mark files or folders to restore</string>
     <string name="archive_running">Restoring…</string>
     <string name="tip_archive_view_title">Archive view</string>

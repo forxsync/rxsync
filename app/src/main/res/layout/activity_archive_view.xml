@@ -162,6 +162,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
+        android:baselineAligned="false"
         android:orientation="horizontal"
         tools:ignore="ButtonStyle,ButtonOrder">
 
@@ -198,6 +199,7 @@
             android:layout_height="38dp"
             android:layout_marginLeft="6dp"
             android:layout_weight="1"
+            android:gravity="center"
             android:paddingLeft="0dp"
             android:paddingRight="0dp"
             android:singleLine="true"

@@ -826,8 +826,8 @@
     <string name="archive_part">已标记 %1$d / %2$d</string>
     <string name="archive_empty">文件夹为空</string>
     <string name="archive_selected">已选：%1$s · %2$s</string>
-    <string name="archive_restore_device">恢复到设备</string>
-    <string name="archive_restore_server">恢复到服务器</string>
+    <string name="archive_restore_device">恢复到\n设备</string>
+    <string name="archive_restore_server">恢复到\n服务器</string>
     <string name="archive_restore_none">请标记要恢复的文件或文件夹</string>
     <string name="archive_running">正在恢复…</string>
     <string name="tip_archive_view_title">查看归档</string>
