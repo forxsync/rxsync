@@ -2,7 +2,6 @@ package org.rxsync.ui
 
 import org.rxsync.app.R
 
-/** Пояснения к настройкам экрана профиля (значок «i» у подписи). */
 object ProfileTips {
 
     val FORM: List<InfoTipUi.Tip> = listOf(

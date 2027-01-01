@@ -9,8 +9,6 @@ import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
-/** Шифрование резервной копии паролем: Argon2id + AES-256-GCM. Формат: "RXSB" | версия(1) |
- * соль(16) | IV(12) | шифртекст с тегом; заголовок входит в AAD. */
 object BackupCrypto {
 
     private val MAGIC = byteArrayOf('R'.code.toByte(), 'X'.code.toByte(), 'S'.code.toByte(), 'B'.code.toByte())

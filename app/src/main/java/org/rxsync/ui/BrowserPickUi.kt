@@ -5,7 +5,6 @@ import android.view.View
 /** Отметки в окне обзора: долгое нажатие включает, короткое отмечает или снимает. */
 internal object BrowserPickUi {
 
-    /** Долгое нажатие на строке: включает отметки и отмечает объект. */
     fun longPress(f: BrowserFragment, row: BrowserDialog.Row) {
         if (row.kind != BrowserDialog.KIND_DIR && row.kind != BrowserDialog.KIND_FILE) return
         val w = f.win ?: return
@@ -24,7 +23,6 @@ internal object BrowserPickUi {
         refresh(f)
     }
 
-    /** Отметить все показанные объекты (кроме «..» и «＋ Новая папка»). */
     fun all(f: BrowserFragment) {
         val w = f.win ?: return
         for (r in f.rows) {

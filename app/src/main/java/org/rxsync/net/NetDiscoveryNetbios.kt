@@ -90,8 +90,6 @@ private fun broadcastAddresses(app: Context): List<InetAddress> {
     return out
 }
 
-/** Проверка порта 445 у найденных устройств: открытый порт — признак SMB. Повторяется, пока идёт
- * поиск, чтобы подхватить и устройства, найденные позже. */
 internal fun NetDiscovery.Session.startSmbProbe() {
     val t = Thread {
         try {

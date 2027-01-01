@@ -44,12 +44,10 @@ object EncryptRunner {
     fun workDir(context: Context, profileId: String): java.io.File =
         EncryptLocalIndex.workDir(context, profileId)
 
-    /** Есть ли на устройстве рабочий индекс архива хотя бы одного источника. */
     fun hasLocalIndex(context: Context, profileId: String): Boolean =
         EncryptLocalIndex.hasLocalIndex(context, profileId)
 
-    /** Сколько записей в рабочем индексе архива на устройстве (0 — индекса нет или он пуст). Нужно
-     * ведущему: если архив ведомого пуст, кэш списка файлов не годится — качать всё заново. */
+    /** Сколько записей в рабочем индексе архива на устройстве (0 — индекса нет или он пуст). */
     fun localIndexEntries(context: Context, profileId: String): Int =
         EncryptLocalIndex.localIndexEntries(context, profileId)
 

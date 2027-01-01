@@ -12,7 +12,6 @@ import org.rxsync.app.R
 class ThemedSpinner : AppCompatSpinner {
     constructor(ctx: Context) : super(ctx)
 
-    /** Конструктор для разметки: Spinner из XML создаётся с набором атрибутов. */
     constructor(ctx: Context, attrs: android.util.AttributeSet?) : super(ctx, attrs)
 
     constructor(ctx: Context, attrs: android.util.AttributeSet?, defStyleAttr: Int) : super(ctx, attrs, defStyleAttr)

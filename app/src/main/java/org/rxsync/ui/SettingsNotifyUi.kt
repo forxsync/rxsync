@@ -11,7 +11,6 @@ import org.rxsync.sync.ScheduleAlarm
 
 /** Настройки: системные уведомления, разрешение работы в фоне и точные будильники. */
 
-    /** Статус справа от кнопки «Разрешить»: «Разрешено» или «Запрещено». */
     internal fun SettingsActivity.updateBackgroundUi() {
         val ok = BackgroundWork.allowed(this)
         val pal = AppTheme.palette()

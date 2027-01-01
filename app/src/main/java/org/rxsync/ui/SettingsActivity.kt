@@ -43,12 +43,10 @@ class SettingsActivity : ThemedActivity(), BrowserHost {
     internal lateinit var export: ExportSection
     /** Импорт настроек и профилей из файла копии: файл, пароль, подтверждение, применение. */
     internal lateinit var importUi: ImportSection
-    /** Окно «Выберите данные для расшифровки» и действия из него. */
     internal lateinit var decrypt: DecryptSection
 
     internal var loading = false
 
-    /** Состояние экрана, переживающее пересоздание (смена языка, темы). */
     internal lateinit var state: SettingsState
 
     override fun imeInsetEnabled(): Boolean = true

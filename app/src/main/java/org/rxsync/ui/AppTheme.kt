@@ -49,7 +49,6 @@ object AppTheme {
             android.content.res.Configuration.UI_MODE_NIGHT_YES
     }
 
-    /** Какая сторона темы действует: при «Как в системе» — по настройке телефона. */
     fun resolvedKind(ctx: Context): String {
         val m = mode(ctx)
         return when (m) {
@@ -59,7 +58,6 @@ object AppTheme {
         }
     }
 
-    /** Выбранная готовая тема для стороны (0 — «По умолчанию» … 4 — «Желтая»). */
     fun choice(ctx: Context, kind: String): Int {
         val k = if (kind == ThemeData.KIND_DARK) "theme_choice_dark" else "theme_choice_light"
         return prefs(ctx).getInt(k, 0).coerceIn(0, ThemeData.CHOICE_COUNT - 1)
@@ -88,7 +86,6 @@ object AppTheme {
         refresh(ctx)
     }
 
-    /** Поправки экрана «Внешний вид» для стороны темы (светлая / тёмная). */
     fun overrideFor(ctx: Context, kind: String): ThemeOverride {
         val k = if (kind == ThemeData.KIND_DARK) "ovr_dark" else "ovr_light"
         return ThemeOverride.fromJson(prefs(ctx).getString(k, "") ?: "")
@@ -106,8 +103,6 @@ object AppTheme {
         return overrideFor(ctx, kind).applyTo(base)
     }
 
-    /** Пересчитывает действующую тему и отпечаток [sig]. Вызывается при старте экранов и после
-     * смены настроек внешнего вида. */
     fun refresh(ctx: Context) {
         val simple = simpleOn(ctx)
         effective = if (simple) {
@@ -130,7 +125,6 @@ object AppTheme {
     /** Действующая тема (после [refresh] — выбранная в настройках или простой вид). */
     fun theme(): ThemeData = effective ?: ThemeData.ORIGINAL
 
-    /** Отпечаток параметров: по нему экраны понимают, что тему нужно перерисовать. */
     fun sig(): String = sig
 
     fun palette(): Palette {

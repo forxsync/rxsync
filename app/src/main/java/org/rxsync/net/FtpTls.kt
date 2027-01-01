@@ -39,13 +39,11 @@ object FtpTls {
     @Volatile
     private var sharedLegacy: SSLContext? = null
 
-    /** Короткая запись версии TLS: "TLSv1.2" → "1.2", "TLSv1" → "1.0". */
     fun shortVersion(protocol: String): String {
         val p = protocol.removePrefix("TLSv").removePrefix("TLS")
         return if (p == "1" || p.isEmpty()) "1.0" else p
     }
 
-    /** Версия устаревшая (TLS 1.0 или 1.1): соединение защищено слабо. */
     fun isLegacy(protocol: String): Boolean {
         val v = shortVersion(protocol)
         return v == "1.1" || v == "1.0"
@@ -66,7 +64,6 @@ object FtpTls {
         }
     }
 
-    /** Включает послабления для устаревших серверов («Режим совместимости»). */
     @Synchronized
     fun ensureLegacy() {
         if (legacyApplied) {
@@ -101,8 +98,7 @@ object FtpTls {
         if (kept.size != items.size) Security.setProperty(DISABLED, kept.joinToString(", "))
     }
 
-    /** Контекст TLS на BCJSSE со своим проверяющим сертификат (проверка идёт по отпечатку). При
-     * [legacy] (режим совместимости) включает послабления для старых серверов. */
+    /** Контекст TLS на BCJSSE со своим проверяющим сертификат (проверка идёт по отпечатку). */
     fun context(tm: X509TrustManager, legacy: Boolean = false): SSLContext {
         if (legacy) ensureLegacy() else ensure()
         val ctx = SSLContext.getInstance("TLS", PROVIDER)
@@ -144,7 +140,6 @@ object FtpTls {
         override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
     }
 
-    /** Запоминает версию TLS последнего подключения к host:port по профилю. */
     fun remember(context: Context, profileId: String, host: String, port: Int, protocol: String) {
         if (protocol.isEmpty()) return
         val h = FtpLs.normalizeHost(host)

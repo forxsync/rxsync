@@ -38,7 +38,6 @@ class RestoreRunUi(
 
     private var spinJob: Job? = null
 
-    /** Нажатие «Восстановить»: проверки, журнал, работа в фоне, ход и итог. */
     fun startRestore() {
         if (state.running) return
         val f = state.selected ?: return
@@ -146,7 +145,6 @@ class RestoreRunUi(
         }
     }
 
-    /** Выход с экрана во время восстановления: только после явного подтверждения. */
     fun confirmStopRestore() {
         if (activity.isFinishing || activity.isDestroyed) return
         ConfirmDialog.show(

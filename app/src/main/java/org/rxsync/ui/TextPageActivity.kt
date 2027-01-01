@@ -13,7 +13,6 @@ import androidx.core.content.ContextCompat
 import org.rxsync.app.R
 import org.rxsync.app.databinding.ActivityTextPageBinding
 
-/** Текстовая страница из assets: текст лицензии или руководство пользователя. */
 class TextPageActivity : ThemedActivity() {
 
     override fun textShadowAllowed(): Boolean = false

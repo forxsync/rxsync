@@ -153,8 +153,7 @@ object LeaderCache {
     private fun goneFile(context: Context, leaderId: String) =
         File(context.applicationContext.filesDir, "gone_$leaderId.txt")
 
-    /** Ведущий после успешной сверки: файлы, которые были в кэше, но пропали с сервера, — это
-     * удаление пользователем. */
+    /** Ведущий после успешной сверки: файлы, которые были в кэше, но пропали с сервера, — это удаление пользователем. */
     fun recordGone(context: Context, leaderId: String, prevKeys: Set<String>, nowKeys: Set<String>) {
         try {
             val gone = prevKeys - nowKeys
@@ -180,7 +179,6 @@ object LeaderCache {
         }
     }
 
-    /** Файлы, пропавшие с сервера (сигнал ведущего для связанного профиля). */
     fun pendingGone(context: Context, leaderId: String): Set<String> {
         val f = goneFile(context, leaderId)
         if (!f.exists()) return emptySet()
@@ -203,8 +201,7 @@ object LeaderCache {
         "^([dlcbps-])([rwxsStT-]{9})\\s+([\\d.,]+)\\s+(\\d{4})/(\\d{2})/(\\d{2})\\s+(\\d{2}):(\\d{2}):(\\d{2})\\s+(.*)$"
     )
 
-    /** Разбор строки вывода `rsync --list-only -r`: «-rw-r--r-- 1,234 2026/12/19 10:00:00 name».
-     * Возвращает null для строк, которые не удалось разобрать. */
+    /** Разбор строки вывода `rsync --list-only -r`: «-rw-r--r-- 1,234 2026/12/19 10:00:00 name». */
     fun parseListLine(line: String): ListEntry? {
         val m = linePattern.matchEntire(line) ?: return null
         val type = m.groupValues[1]

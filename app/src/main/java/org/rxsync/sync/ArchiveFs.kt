@@ -16,7 +16,6 @@ internal object ArchiveFs {
 
     const val MAX_INDEX_BYTES = 64L * 1024 * 1024
 
-    /** Файл источника в плане шифрования. */
     class PlanItem(
         val path: String,
         val file: File,
@@ -128,7 +127,6 @@ internal object ArchiveFs {
         }
     }
 
-    /** Удаляет пустые папки внутри [dir] и саму [dir], если она опустела. */
     fun removeSubdirs(dir: File) {
         val list = dir.listFiles() ?: return
         for (f in list) if (f.isDirectory) removeSubdirs(f)
@@ -136,7 +134,6 @@ internal object ArchiveFs {
         if (left != null && left.isEmpty()) dir.delete()
     }
 
-    /** Затирает (best-effort) и удаляет расшифрованные файлы временной папки. */
     fun wipeTree(dir: File) {
         try {
             val list = dir.listFiles() ?: return

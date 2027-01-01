@@ -5,8 +5,7 @@ import kotlin.math.roundToInt
 import org.rxsync.app.R
 import org.rxsync.data.ThemeData
 
-/** Отрисовка по теме: тени текста и видов, второй слой-контур, подмена статических цветов из
- * разметки, перекраска видов. Действующая тема и палитра — в [AppTheme]. */
+/** Отрисовка по теме: тени текста и видов, второй слой-контур, подмена статических цветов из разметки, перекраска видов. */
 object ThemePaint {
 
     fun textShadowColorFor(textColor: Int, alphaPct: Int, tone: Int, onDark: Boolean = false): Int {
@@ -37,7 +36,6 @@ object ThemePaint {
         return ThemeColors.withAlpha(base, a)
     }
 
-    /** Ставит тень из темы одному TextView; при плотности 0 — снимает тень. */
     fun applyTextShadow(tv: android.widget.TextView, density: Float) {
         val s = AppTheme.theme()
         val a = s.textShadowAlpha.coerceIn(0, 100)
@@ -73,8 +71,7 @@ object ThemePaint {
         else Color.argb((170f * p / 100f).roundToInt(), 0, 0, 0)
     }
 
-    /** Тень по высоте (dp) через elevation + собственный контур (roundRect или овал). Контур рисуем
-     * сами: у фона-фигуры он бывает без скругления, и тень пропадает. */
+    /** Тень по высоте (dp) через elevation + собственный контур (roundRect или овал). */
     fun applyShadow(
         v: android.view.View,
         density: Float,
@@ -102,8 +99,6 @@ object ThemePaint {
         if (elevationDp > 0 && s.shadowAlpha > 0) unclip(v)
     }
 
-    /** Снимает обрезание тени у родителей вверх по дереву. Списки и прокрутку не трогаем: иначе их
-     * содержимое при листании вылезает за свои границы. */
     fun unclip(v: android.view.View) {
         // Снимаем обрезание только у контейнеров, помеченных в разметке тегом
         // «themeunclip» (карточка профиля, верхняя строка).
@@ -127,7 +122,6 @@ object ThemePaint {
         )
     }
 
-    /** Тень элемента (кнопки, метки, плашки, папки) высотой itemShadowElevation. */
     fun applyItemShadow(v: android.view.View, density: Float, radiusDp: Int = -100) {
         val s = AppTheme.theme()
         val shape = ThemeResources.shapeOf(v.background)
@@ -141,7 +135,6 @@ object ThemePaint {
     /** Цвет из разметки, замененный цветом палитры по совпадению с исходным (см. [ThemeRepaint]). */
     fun mapStaticColor(c: Int): Int? = ThemeRepaint.mapStaticColor(c)
 
-    /** Полный проход по виду: цвета, фоны, второй слой, тени, тень текста. */
     fun applyShadows(v: android.view.View, density: Float, allowed: Boolean) =
         ThemeRepaint.applyShadows(v, density, allowed)
 
@@ -157,7 +150,6 @@ object ThemePaint {
         return android.content.res.ColorStateList(states, intArrayOf(p.accent, p.textSecondary))
     }
 
-    /** Цвет галок и радиокнопок: акцент темы, у выключенных — серый. */
     fun compoundTint(): android.content.res.ColorStateList {
         val p = AppTheme.palette()
         val states = arrayOf(
@@ -170,7 +162,6 @@ object ThemePaint {
         return android.content.res.ColorStateList(states, colors)
     }
 
-    /** Фон всплывающего окна (AlertDialog) по теме — как фон карточек. */
     fun dialogBackground(density: Float): android.graphics.drawable.Drawable = cardShape(density)
 
     fun popupBackground(density: Float): android.graphics.drawable.Drawable = cardShape(density)

@@ -6,8 +6,7 @@ import java.util.Calendar
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Расписание синхронизации: список строк «ежедневно / еженедельно + время (+ день недели)». Строки
- * хранятся строкой JSON как в общих настройках приложения, так и в своём расписании профиля. */
+/** Расписание синхронизации: список строк «ежедневно / еженедельно + время (+ день недели)». */
 object Schedule {
 
     /** Одна строка расписания. [day]: 1 — понедельник … 7 — воскресенье (для еженедельной строки). */
@@ -84,7 +83,6 @@ object Schedule {
         return arr.toString()
     }
 
-    /** Ближайшее время срабатывания строки после момента [from] (мс). */
     fun nextTime(row: Row, from: Long): Long {
         val c = Calendar.getInstance()
         c.timeInMillis = from
@@ -104,7 +102,6 @@ object Schedule {
         return c.timeInMillis
     }
 
-    /** Ближайшее срабатывание любой строки после [from]; 0 — строк нет. */
     fun nextTime(rows: List<Row>, from: Long): Long {
         var best = 0L
         for (r in rows) {

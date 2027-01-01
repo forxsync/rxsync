@@ -2,8 +2,6 @@ package org.rxsync.ui
 
 import java.util.Locale
 
-/** Выбор языка приложения без Android: по выбранному языку и языку телефона. Отдельно от [Lang],
- * чтобы правила можно было проверить юнит-тестом на JVM. */
 object LangPick {
 
     /** Действующий язык: выбранный (ru / zh / en) или, при «Как в системе», язык телефона. */
@@ -19,7 +17,6 @@ object LangPick {
         else -> Lang.EN
     }
 
-    /** Локаль для контекста и системных надписей: своя для каждого из трёх языков. */
     fun localeOf(code: String): Locale = when (code) {
         Lang.RU -> Locale.forLanguageTag("ru")
         Lang.ZH -> Locale.SIMPLIFIED_CHINESE

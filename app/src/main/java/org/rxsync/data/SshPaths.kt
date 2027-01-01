@@ -44,8 +44,7 @@ object SshPaths {
         return "/"
     }
 
-    /** Канонический путь → путь для rsync-подключения: «/» — сам корень, «/sub» — подпапка. null —
-     * путь вне корня rsync-пользователя. */
+    /** Канонический путь → путь для rsync-подключения: «/» — сам корень, «/sub» — подпапка. */
     fun canonicalToRsync(root: String, canonical: String): String? {
         val r = normalize(root)
         val c = normalize(canonical)

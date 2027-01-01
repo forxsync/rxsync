@@ -18,21 +18,16 @@ class TrashEntry(
     val dir: Boolean,
     val size: Long
 ) {
-    /** Полный путь объекта сейчас. */
     val path: String get() = TrashRules.inTrash(root, date, stored)
 
-    /** Куда вернуть объект. */
     val original: String get() = OpsPath.join(root, orig)
 
     val name: String get() = OpsPath.name(orig)
 }
 
-/** Перенос в корзину и работа с ней на стороне [FileOps]: только переименование, без копирования
- * байтов. Внутри папки даты ведётся список «исходный путь — путь в папке даты». */
+/** Перенос в корзину и работа с ней на стороне [FileOps]: только переименование, без копирования байтов. */
 object TrashOps {
 
-    /** Переносит [items] в корзину стороны с верхней папкой [root]. Возвращает число перенесённых;
-     * сбои — в [onFail], перенесённые — в [onMoved]. */
     fun put(
         ops: FileOps,
         root: String,
@@ -78,8 +73,6 @@ object TrashOps {
         return done
     }
 
-    /** Содержимое корзины стороны [root]: сначала новые. Размер папок считается с ограничением
-     * [cap] — на больших корзинах подсчёт может быть долгим (особенно по FTP). */
     fun list(ops: FileOps, root: String, cancelled: () -> Boolean = { false }, cap: Long = CAP): List<TrashEntry> {
         val trashDir = OpsPath.join(root, TrashRules.FOLDER)
         val dates = try {
@@ -132,12 +125,8 @@ object TrashOps {
         return out
     }
 
-    /** Суммарный размер списка, байт. */
     fun totalSize(entries: List<TrashEntry>): Long = entries.sumOf { it.size }
 
-    /** Возвращает объект [entry] на исходное место. [replace] — заменить объект, который уже есть
-     * на месте (старый уводится в скрытый резерв и удаляется после возврата). false — место занято
-     * и замены не надо. */
     fun restore(ops: FileOps, entry: TrashEntry, replace: Boolean): Boolean {
         val dest = entry.original
         val parent = OpsPath.parent(dest)
@@ -169,7 +158,6 @@ object TrashOps {
         return true
     }
 
-    /** Удаляет объект корзины навсегда. */
     fun remove(ops: FileOps, entry: TrashEntry) {
         if (!OpsRemove.tree(ops, entry.path, entry.dir, { false }) { _, _ -> }) {
             throw OpsException(Str.get(R.string.ops_err_delete, entry.name))
@@ -219,7 +207,6 @@ object TrashOps {
         return n
     }
 
-    /** Есть ли у стороны корзина (папка существует). */
     fun exists(ops: FileOps, root: String): Boolean = try {
         ops.stat(OpsPath.join(root, TrashRules.FOLDER))?.dir == true
     } catch (e: Exception) {
@@ -239,7 +226,6 @@ object TrashOps {
         throw OpsException(Str.get(R.string.trash_fail_busy))
     }
 
-    /** Создаёт папку [dir] со всеми верхними папками, которых ещё нет. */
     private fun mkdirs(ops: FileOps, dir: String) {
         val p = OpsPath.trim(dir)
         if (p == "/" || p.isEmpty()) return
@@ -295,7 +281,6 @@ object TrashOps {
         }
     }
 
-    /** Убирает объект из списка папки даты. */
     private fun forget(ops: FileOps, entry: TrashEntry) {
         val dateDir = OpsPath.join(OpsPath.join(entry.root, TrashRules.FOLDER), entry.date)
         val list = readList(ops, dateDir)?.toMutableList() ?: return
@@ -369,8 +354,6 @@ object TrashSite {
         else -> "/"
     }
 
-    /** Все верхние папки стороны, где может лежать корзина. У SMB корзина у каждой доступной общей
-     * папки своя, поэтому список шар берётся у сервера. */
     fun rootsOf(app: Context, profile: Profile, local: Boolean, ops: FileOps): List<String> = when {
         local -> listOf(Storage.topDir(app))
         profile.access == Access.SFTP -> listOf(SshPaths.normalize(profile.sshRoot))

@@ -70,7 +70,6 @@ internal object MainFolderUi {
     private fun sideLocal(direction: String, isSource: Boolean): Boolean =
         ProfileCards.sideLocal(direction, isSource)
 
-    /** Профиль и сторона по идентификатору окна обзора папок с главного экрана. */
     fun mainBrowser(id: String): Pair<Profile, Boolean>? {
         val parts = id.split(":")
         if (parts.size != 3 || parts[0] != "main") return null

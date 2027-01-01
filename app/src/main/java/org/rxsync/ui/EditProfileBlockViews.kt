@@ -51,7 +51,6 @@ import java.util.Locale
     internal val EditProfileBlocks.rsshRootEdit: EditText get() = advancedBlock.findViewById(R.id.edit_rssh_root)
     internal val EditProfileBlocks.rsyncRemotePath: EditText get() = advancedBlock.findViewById(R.id.edit_rsync_remote_path)
 
-    /** На время привязки блока слушатели не считают изменения полей правкой. */
     internal fun EditProfileBlocks.bindBlock(stub: ViewStub, bind: (View) -> Unit): View {
         val root = stub.inflate()
         LargeFont.stackTaggedRows(activity, root)

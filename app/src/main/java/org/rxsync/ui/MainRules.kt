@@ -18,7 +18,6 @@ object MainRules {
         return list
     }
 
-    /** Пункты меню профиля (долгое нажатие). */
     enum class Item { CLONE, RESTORE, ACTIVATE, DEACTIVATE, EMPTY_TRASH, DELETE, LOG }
 
     fun profileMenu(
@@ -42,7 +41,6 @@ object MainRules {
     fun hasTrash(direction: String, access: String): Boolean =
         direction == Direction.LOCAL || access != Access.RSYNC
 
-    /** Можно ли войти в правку порядка карточек. */
     enum class EditCheck { WAIT, NEED_TWO, OK }
 
     /** Идёт батч или синхронизация — ждать; профилей меньше двух — нечего менять; иначе можно. */
@@ -71,7 +69,6 @@ object MainRules {
         }
     }
 
-    /** Заголовок окна обзора папок: с устройства или по протоколу доступа. */
     enum class PickTitle { DEVICE, RSYNC, SFTP, SMB, FTPS, FTP }
 
     fun pickTitle(local: Boolean, direction: String, access: String, ftpSecure: Boolean): PickTitle = when {
@@ -96,7 +93,6 @@ object MainRules {
     fun otherPath(isSource: Boolean, destination: String, sources: List<String>): String? =
         if (isSource) destination.ifBlank { null } else sources.firstOrNull { it.isNotBlank() }
 
-    /** Отложенное действие, ждущее доступа к общей памяти. */
     sealed class Pending {
         object None : Pending()
         data class Folder(val profileId: String, val isSource: Boolean) : Pending()
@@ -104,7 +100,6 @@ object MainRules {
         object Batch : Pending()
     }
 
-    /** Что продолжить после выдачи доступа: папку, запуск, батч или ничего. */
     fun pending(folder: Pair<String, Boolean>?, start: String?, batch: Boolean): Pending = when {
         folder != null -> Pending.Folder(folder.first, folder.second)
         start != null -> Pending.Start(start)

@@ -38,7 +38,6 @@ internal object BrowserLoader {
     fun toServer(profile: Profile, local: Boolean, p: String): String =
         if (local || profile.access != Access.SFTP) p else SshPaths.browseToSftp(rootOf(profile), p)
 
-    /** Путь на сервере → путь окна обзора: у SFTP убирается корень профиля. */
     fun toWindow(profile: Profile, local: Boolean, p: String): String =
         if (local || profile.access != Access.SFTP) p else SshPaths.canonicalToBrowse(rootOf(profile), p)
 
@@ -237,7 +236,6 @@ internal object BrowserLoader {
         f.refreshUi()
     }
 
-    /** Ошибка загрузки: текст в строке состояния и всплывающей строкой. */
     fun showError(f: BrowserFragment, message: String, path: String? = null) {
         val w = f.win ?: return
         if (path != null) w.pathText = path

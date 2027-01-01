@@ -9,14 +9,11 @@ object SettingsRules {
 
     const val EXPORT_PASS_MIN = 8
 
-    /** Что не так с паролем шифруемой копии (поля «Пароль» и «Повторите»). */
     enum class ExportError { PASS_SHORT, PASS_MISMATCH }
 
-    /** Какой вопрос задать после проверок перед экспортом. */
     enum class ExportStep { NONE, PLAIN_WARN, KEYS_WARN }
 
-    /** Проверка пароля при шифруемом экспорте: короче [EXPORT_PASS_MIN] — ошибка, повтор не совпал
-     * — ошибка. Без шифрования пароль не проверяется. */
+    /** Проверка пароля при шифруемом экспорте: короче [EXPORT_PASS_MIN] — ошибка, повтор не совпал — ошибка. */
     fun exportError(encrypt: Boolean, pw: String, pw2: String): ExportError? {
         if (!encrypt) return null
         if (pw.length < EXPORT_PASS_MIN) return ExportError.PASS_SHORT
@@ -33,7 +30,6 @@ object SettingsRules {
         else -> ExportStep.NONE
     }
 
-    /** Имя файла копии по умолчанию: rxsync-backup-<отметка времени>.<расширение>. */
     fun defaultExportName(encrypted: Boolean, stamp: String): String {
         val ext = if (encrypted) Backup.EXT_ENCRYPTED else Backup.EXT_PLAIN
         return "rxsync-backup-$stamp.$ext"
@@ -48,7 +44,6 @@ object SettingsRules {
         return n
     }
 
-    /** Предупреждения в окне импорта настроек; текст по коду берёт экран. */
     enum class ImportWarn { PLAIN, PLAIN_REPLACE, NO_PASS, REPLACE, TRUST }
 
     /** Состав предупреждений окна импорта: копия без шифрования, замена профилей без паролей,
@@ -71,7 +66,6 @@ object SettingsRules {
         return parts
     }
 
-    /** Имена профилей в кавычках через запятую; профиль без имени — [blank]. */
     fun profileNames(names: List<String>, blank: String): String =
         names.joinToString(", ") { "«" + it.ifBlank { blank } + "»" }
 

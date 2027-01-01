@@ -16,8 +16,7 @@ import org.rxsync.ops.OpsNames
 import org.rxsync.ops.OpsPath
 import org.rxsync.ops.OpsSummary
 
-/** Меню действий в окне обзора: копировать, вырезать, вставить, удалить, переименовать, обновить.
- *  */
+/** Меню действий в окне обзора: копировать, вырезать, вставить, удалить, переименовать, обновить. / */
 internal object BrowserOpsUi {
 
     internal const val MENU_ID = "browser:ops_menu"
@@ -85,7 +84,6 @@ internal object BrowserOpsUi {
         }
     }
 
-    /** Ввод имени общей папки SMB вручную: список шар отдаёт не каждый сервер. */
     private fun askShare(f: BrowserFragment) {
         val act = f.activity as? FragmentActivity ?: return
         InputDialog.show(
@@ -99,7 +97,6 @@ internal object BrowserOpsUi {
         )
     }
 
-    /** Введено имя общей папки: открыть «/имя». */
     fun shareEntered(f: BrowserFragment, name: String) {
         val n = name.trim().trim('/')
         if (n.isEmpty() || n.contains('/') || n.contains('\\')) {
@@ -110,7 +107,6 @@ internal object BrowserOpsUi {
         BrowserLoader.load(f, SmbPaths.ROOT + n)
     }
 
-    /** Отмеченные объекты: папки, затем файлы — в том же порядке, что в списке. */
     fun items(f: BrowserFragment): List<OpsItem> {
         val w = f.win ?: return emptyList()
         val out = ArrayList<OpsItem>()
@@ -177,7 +173,6 @@ internal object BrowserOpsUi {
         )
     }
 
-    /** «В корзину»: перенести отмеченные объекты в корзину стороны окна. */
     fun trashConfirmed(f: BrowserFragment) {
         val w = f.win ?: return
         val list = items(f)
@@ -185,7 +180,6 @@ internal object BrowserOpsUi {
         BrowserOpsRun.start(f, BrowserOpsRun.KIND_TRASH, w.profile, w.local, w.local, list, "")
     }
 
-    /** «Удалить навсегда»: второе подтверждение (если его не отключили галкой). */
     fun deleteForever(f: BrowserFragment) {
         val act = f.activity as? FragmentActivity ?: return
         val list = items(f)
@@ -212,7 +206,6 @@ internal object BrowserOpsUi {
         deleteConfirmed(f)
     }
 
-    /** Удаление без корзины: удалить отмеченные объекты на стороне окна. */
     fun deleteConfirmed(f: BrowserFragment) {
         val w = f.win ?: return
         val list = items(f)
@@ -220,7 +213,6 @@ internal object BrowserOpsUi {
         BrowserOpsRun.start(f, BrowserOpsRun.KIND_DELETE, w.profile, w.local, w.local, list, "")
     }
 
-    /** Объекты не удалось перенести в корзину: предложить удалить их навсегда. */
     fun askDeleteFailed(f: BrowserFragment, list: List<OpsItem>) {
         val act = f.activity as? FragmentActivity ?: return
         if (list.isEmpty()) return
@@ -238,7 +230,6 @@ internal object BrowserOpsUi {
         )
     }
 
-    /** Удалить навсегда те объекты, которые не удалось перенести в корзину. */
     fun deleteFailedNow(f: BrowserFragment) {
         val w = f.win ?: return
         val list = w.opsFailed ?: return
@@ -264,7 +255,6 @@ internal object BrowserOpsUi {
         )
     }
 
-    /** Окно «Корзина» для стороны окна обзора. */
     private fun openTrash(f: BrowserFragment) {
         val w = f.win ?: return
         val act = f.activity ?: return
@@ -295,7 +285,6 @@ internal object BrowserOpsUi {
         )
     }
 
-    /** Введено новое имя отмеченного объекта: проверить имя и переименовать. */
     fun renameEntered(f: BrowserFragment, name: String) {
         val act = f.activity ?: return
         val w = f.win ?: return

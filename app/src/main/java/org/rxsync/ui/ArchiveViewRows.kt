@@ -15,7 +15,6 @@ import org.rxsync.sync.ArchiveManifest
 import org.rxsync.sync.ArchiveNode
 import org.rxsync.sync.ArchiveTree
 
-/** Строка списка окна просмотра архива: «..», папка или файл. */
 internal class ArchiveRow(
     val kind: Int,
     val path: String,
@@ -23,8 +22,7 @@ internal class ArchiveRow(
     var checked: Boolean
 )
 
-/** Список как в окне обзора: у папок на сервере значок сети, при отметках справа квадратик с
- * галкой. */
+/** Список как в окне обзора: у папок на сервере значок сети, при отметках справа квадратик с галкой. */
 internal class ArchiveAdapter(
     private val ctx: Context,
     private val remote: () -> Boolean,
@@ -116,7 +114,6 @@ internal fun progressLabel(percent: Int, text: String, name: String): String {
     return if (name.isEmpty()) head else head + "\n" + name
 }
 
-/** Строка состояния: ход работы, отметки, поиск или итог. */
 internal fun ArchiveViewActivity.statusText(): String {
     val st = state
     if (st.running) return progressLabel(st.progressPercent, st.progressText, st.progressName)
@@ -134,7 +131,6 @@ internal fun ArchiveViewActivity.statusText(): String {
     return ""
 }
 
-/** Ход восстановления: полоска и строка состояния. */
 internal fun ArchiveViewActivity.renderProgress() {
     if (!state.running) return
     binding.archiveBar.progress = state.progressPercent
@@ -174,7 +170,6 @@ internal fun ArchiveViewActivity.renderAll() {
     b.archiveStatus.text = statusText()
 }
 
-/** Пересобирает строки списка по текущей папке, поиску и отметкам. */
 internal fun ArchiveViewActivity.rebuildRows() {
     rows.clear()
     if (opened()) {
@@ -222,7 +217,6 @@ internal fun ArchiveViewActivity.rebuildRows() {
     adapter?.notifyDataSetChanged()
 }
 
-/** Короткое нажатие по строке списка. */
 internal fun ArchiveViewActivity.onRowClick(row: ArchiveRow) {
     if (state.running) return
     when (row.kind) {
@@ -247,7 +241,6 @@ internal fun ArchiveViewActivity.openFolder(row: ArchiveRow) {
     renderAll()
 }
 
-/** Отметка после нажатия: отметок не осталось — режим отметок выключается. */
 internal fun ArchiveViewActivity.afterMark() {
     if (state.selected.isEmpty()) state.picking = false
     renderAll()
@@ -269,7 +262,6 @@ internal fun ArchiveViewActivity.toggleFolder(path: String) {
     afterMark()
 }
 
-/** «Выбрать все»: файлы текущей папки (или найденные поиском). */
 internal fun ArchiveViewActivity.markAll() {
     if (state.running) return
     state.selected.addAll(choiceEntries().map { it.path })
@@ -277,7 +269,6 @@ internal fun ArchiveViewActivity.markAll() {
     renderAll()
 }
 
-/** «Сбросить выбор»: снимает все отметки. */
 internal fun ArchiveViewActivity.markNone() {
     if (state.running) return
     state.selected.clear()

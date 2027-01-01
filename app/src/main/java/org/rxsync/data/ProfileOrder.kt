@@ -4,7 +4,6 @@ package org.rxsync.data
  * проверить юнит-тестом на JVM. */
 object ProfileOrder {
 
-    /** Одиночный сдвиг: карточка с позиции [from] встаёт на позицию [to]. */
     data class Shift(val from: Int, val to: Int)
 
     /** Перестановка карточки с позиции [from] на позицию [to] с учётом связи: связанный профиль

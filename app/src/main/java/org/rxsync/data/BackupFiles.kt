@@ -8,22 +8,18 @@ import java.io.IOException
 import java.io.InputStream
 import org.rxsync.crypto.BackupCrypto
 
-/** Файл резервной копии настроек: сборка и запись в выбранную папку, чтение и разбор выбранного
- * файла. Экран только спрашивает пароль и показывает итог. */
+/** Файл резервной копии настроек: сборка и запись в выбранную папку, чтение и разбор выбранного файла. */
 object BackupFiles {
 
     const val MAX_SIZE = 8 * 1024 * 1024
 
-    /** Прочитанный файл: расшифрованный или требующий пароля. */
     sealed class Opened {
         class Plain(val data: Backup.Data) : Opened()
 
-        /** Файл зашифрован: нужен пароль ([parseEncrypted]). */
         class Encrypted(val bytes: ByteArray) : Opened()
     }
 
-    /** Собирает резервную копию и записывает её файлом [name] в папку [tree] (адрес из системного
-     * выбора папки). */
+    /** Собирает резервную копию и записывает её файлом [name] в папку [tree] (адрес из системного выбора папки). */
     fun export(
         context: Context,
         tree: Uri,

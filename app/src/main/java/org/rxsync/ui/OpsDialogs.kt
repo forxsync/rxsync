@@ -11,8 +11,7 @@ import org.rxsync.ops.OpsProgress
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/** Окна файловых операций: ход задания ([OpsRunDialog]) и вопрос о существующем объекте назначения
- * ([OpsAskDialog]). Состояние хранится здесь, поэтому поворот экрана окна не теряет. */
+/** Окна файловых операций: ход задания ([OpsRunDialog]) и вопрос о существующем объекте назначения ([OpsAskDialog]). */
 object OpsDialogs {
 
     private val main = Handler(Looper.getMainLooper())
@@ -84,7 +83,6 @@ object OpsDialogs {
         f.dismissAllowingStateLoss()
     }
 
-    /** Ожидающий вопрос: варианты ответа и защёлка. */
     class Ask(val title: String, val message: String, val options: List<String>, val choices: List<OpsChoice>) {
         val latch = CountDownLatch(1)
 
@@ -95,7 +93,6 @@ object OpsDialogs {
         @Volatile
         private var done = false
 
-        /** Ответ (номер пункта; −1 — окно закрыли). Засчитывается один раз. */
         @Synchronized
         fun resolve(index: Int) {
             if (done) return
@@ -113,7 +110,6 @@ object OpsDialogs {
         pending?.resolve(index)
     }
 
-    /** Спрашивает, что делать с существующим объектом назначения [dest]. */
     fun chooseConflict(
         dest: String,
         sourceDir: Boolean,
@@ -180,7 +176,6 @@ object OpsDialogs {
         if (pending != null) main.post { showAsk() } else main.post { hideAsk() }
     }
 
-    /** Экран ушёл с переднего плана: в нём окно больше не показываем. */
     fun onPaused(activity: FragmentActivity) {
         if (activity.isChangingConfigurations) return
         if (foreground !== activity) return

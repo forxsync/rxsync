@@ -150,7 +150,6 @@ class ProfileMenuUi(
         Toast.makeText(activity, activity.getString(R.string.edit_inactive_reset), Toast.LENGTH_SHORT).show()
     }
 
-    /** Включение и выключение профиля (вместе со связанным ведомым). */
     fun toggleActive() {
         val p = profile()
         ProfileStore.setActiveWithFollower(p, !p.active)

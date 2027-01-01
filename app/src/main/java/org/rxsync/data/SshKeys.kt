@@ -19,7 +19,6 @@ import org.json.JSONObject
 import org.rxsync.crypto.KeystoreSecret
 import org.rxsync.net.Ssh
 
-/** Ошибка ключа SSH с понятным пользователю текстом. */
 class SshKeyException(message: String) : Exception(message)
 
 /** Созданный ключ SSH (метаданные). Приватный материал лежит только в зашифрованном виде. */
@@ -58,9 +57,7 @@ data class SshKey(
     }
 }
 
-/** Хранилище ключей SSH: ssh_keys.json в приватной папке приложения. */
 object SshKeys {
-    /** Сообщение разбора: ключ зашифрован, нужна парольная фраза (см. KeyFiles). */
     val PASSPHRASE_REQUIRED: String get() = org.rxsync.ui.Str.get(org.rxsync.app.R.string.ssh_pass_title)
 
     private const val FILE_NAME = "ssh_keys.json"
@@ -166,7 +163,6 @@ object SshKeys {
     fun parse(text: String, passphrase: CharArray?): KeyPair =
         SshKeyCodec.parse(text, passphrase, PASSPHRASE_REQUIRED)
 
-    /** Отпечаток ключа в формате OpenSSH: SHA256:<base64 без выравнивания>. */
     fun fingerprint(pub: PublicKey): String = SshKeyCodec.fingerprint(pub)
 
     fun publicLine(pub: PublicKey): String = SshKeyCodec.publicLine(pub)

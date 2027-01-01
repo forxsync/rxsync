@@ -14,7 +14,6 @@ object TimePickDialog {
     internal const val ARG_HOUR = "arg_hour"
     internal const val ARG_MINUTE = "arg_minute"
 
-    /** Показывает выбор времени; [hour] и [minute] — время при открытии. */
     fun show(
         activity: FragmentActivity,
         id: String,
@@ -49,7 +48,6 @@ object TimePickDialog {
     }
 }
 
-/** Окно выбора времени (см. */
 class TimePickFragment : DialogFragment() {
 
     private var answered = false

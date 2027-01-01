@@ -215,8 +215,7 @@ internal object BrowserOpsRun {
     }
 }
 
-/** Итог файловых операций: сколько объектов сделано и пропущено, где были сбои. Показывается окном
- * сообщения; список сбоев — не больше [MAX_LINES] строк. */
+/** Итог файловых операций: сколько объектов сделано и пропущено, где были сбои. */
 internal object BrowserOpsResult {
 
     private const val RESULT_ID = "browser:ops_result"

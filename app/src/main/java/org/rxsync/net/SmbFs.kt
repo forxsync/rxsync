@@ -26,12 +26,9 @@ import org.rxsync.app.R
 import org.rxsync.ui.Str
 import org.rxsync.util.Io
 
-/** Отказ SMB с текстом для пользователя. */
 class SmbException(message: String) : Exception(message)
 
-/** SMB2/3 (общие папки Windows и Samba): одно соединение и один сеанс на окно обзора или задание.
- * Корень «/» — список общих папок сервера, «/шара/папка» — путь внутри шары. Шифрование
- * запрашивается всегда ([SmbConfig.withEncryptData]); идёт, когда его поддерживает сервер. */
+/** SMB2/3 (общие папки Windows и Samba): одно соединение и один сеанс на окно обзора или задание. */
 class SmbFs(
     host: String?,
     port: Int,
@@ -52,11 +49,9 @@ class SmbFs(
     private var session: Session? = null
     private val shares = HashMap<String, DiskShare>()
 
-    /** Версия протокола последнего подключения: «3.1.1», «3.0.2», «2.1». */
     var protocol: String = ""
         private set
 
-    /** Шифр сеанса («AES-128-GCM»); пусто — соединение без шифрования. */
     var cipher: String = ""
         private set
 
@@ -360,7 +355,6 @@ class SmbFs(
             else -> ""
         }
 
-        /** Текст ошибки SMB для пользователя. */
         fun describe(e: Throwable): String {
             val api = e as? SMBApiException
             if (api != null) {

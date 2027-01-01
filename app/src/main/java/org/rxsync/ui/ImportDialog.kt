@@ -13,7 +13,6 @@ import org.rxsync.app.R
 import org.rxsync.app.databinding.DialogImportBinding
 import org.rxsync.data.ProfileStore
 
-/** Окно импорта настроек приложения. */
 object ImportDialog {
 
     internal const val ARG_REPLACE_PROFILES = "arg_replace_profiles"
@@ -47,7 +46,6 @@ object ImportDialog {
     }
 }
 
-/** Окно импорта настроек (см. [ImportDialog]). */
 class ImportFragment : DialogFragment() {
 
     private var answered = false

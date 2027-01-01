@@ -31,7 +31,6 @@ class ArchiveViewState : ViewModel() {
     var finishStatus: String? = null
     var finishToast = false
 
-    /** Ожидание доступа к памяти: 1 — обзор папки устройства для восстановления. */
     var pendingPick = 0
 
     /** Сторона, которую сейчас показывает обзор папки назначения: true — устройство. */

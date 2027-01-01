@@ -3,7 +3,6 @@ package org.rxsync.sync
 import org.rxsync.data.Links
 import org.rxsync.data.Profile
 
-/** Запуск связанного профиля после успешного выполнения ведущего. */
 object LinkedRun {
 
     /** Отпечаток источника, назначения и режима шифрования ведомого: по нему видно, что назначение

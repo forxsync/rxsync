@@ -16,7 +16,6 @@ object NetDevices {
             }
     }
 
-    /** Поля ответа SSDP, которые нужны поиску: SERVER и LOCATION. */
     class Ssdp(val server: String, val location: String)
 
     private val CIFS_SUFFIX = Pattern.compile("\\s*\\(CIFS\\)\\s*$", Pattern.CASE_INSENSITIVE)
@@ -33,7 +32,6 @@ object NetDevices {
         return n
     }
 
-    /** Поля SERVER и LOCATION из ответа SSDP; имя поля без учёта регистра. */
     fun parseSsdp(text: String): Ssdp {
         var server = ""
         var location = ""
@@ -78,7 +76,6 @@ object NetDevices {
 
         private val items = LinkedHashMap<String, Item>()
 
-        /** Добавить службу; [fromMdns] — имя взято из mDNS (имя устройства). */
         fun add(rawName: String, host: String, port: Int, kind: String, fromMdns: Boolean) {
             val f = items.getOrPut(host) { Item(host) }
             val n = cleanName(rawName)

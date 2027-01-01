@@ -30,7 +30,6 @@ import org.rxsync.util.Io
  * паролю, таймауты и keepalive. */
 object Ssh {
 
-    /** Ошибка SSH с готовым для пользователя текстом. */
     class SshException(message: String) : Exception(message)
 
     /** Ключ сервера не совпал с сохранённым: подключение остановлено до сброса доверия. */
@@ -46,7 +45,6 @@ object Ssh {
 
     /** Вопросы к пользователю во время проверки ключа сервера. Вызывается из рабочего потока. */
     interface HostKeyPrompt {
-        /** Первое подключение к host:port. true — доверять и запомнить отпечаток. */
         fun confirmNew(host: String, port: Int, keyType: String, fingerprint: String): Boolean
 
         /** true — спросить пользователя нельзя (запуск в фоне): отказ с понятной подсказкой. */
@@ -60,8 +58,7 @@ object Ssh {
     @Volatile
     private var providerReady = false
 
-    /** Полный Bouncy Castle вместо урезанного системного: sshj нужен X25519 и Ed25519. Системный
-     * провайдер "BC" на Android не содержит этих алгоритмов. */
+    /** Полный Bouncy Castle вместо урезанного системного: sshj нужен X25519 и Ed25519. */
     @Synchronized
     fun ensureProvider() {
         if (providerReady) return
@@ -129,8 +126,7 @@ object Ssh {
     fun connect(ctx: Context, profile: Profile, prompt: HostKeyPrompt): SSHClient =
         connect(ctx, profile, SshConfig.browse(profile), prompt)
 
-    /** Подключается по заданному SSH-подключению профиля ([SshConfig.Conn]); потоки и сокеты при
-     * ошибке закрываются. Пароль берётся из Secrets по виду подключения и сразу затирается. */
+    /** Подключается по заданному SSH-подключению профиля ([SshConfig.Conn]); потоки и сокеты при ошибке закрываются. */
     fun connect(ctx: Context, profile: Profile, conn: SshConfig.Conn, prompt: HostKeyPrompt): SSHClient {
         ensureProvider()
         val host = conn.host

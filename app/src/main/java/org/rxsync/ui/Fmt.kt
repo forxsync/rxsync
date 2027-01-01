@@ -44,7 +44,6 @@ object Fmt {
     fun transferred(ctx: Context, files: Int): String =
         ctx.resources.getQuantityString(R.plurals.fmt_transferred, files, files)
 
-    /** «Зашифрован 1 файл» / «Зашифровано 2 файла» — итог шифрованного запуска. */
     fun encrypted(ctx: Context, files: Int): String =
         ctx.resources.getQuantityString(R.plurals.fmt_encrypted, files, files)
 

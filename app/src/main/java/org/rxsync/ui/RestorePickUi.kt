@@ -29,7 +29,6 @@ internal fun RestoreActivity.openSourceLocal(start: String) {
     )
 }
 
-/** Обзор на сервере: всегда с назначения профиля (если оно на сервере). */
 internal fun RestoreActivity.openSourceServer(start: String) {
     if (!hasServer) return
     state.browserSourceLocal = false

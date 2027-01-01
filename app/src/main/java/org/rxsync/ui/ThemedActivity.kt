@@ -83,7 +83,6 @@ open class ThemedActivity : AppCompatActivity() {
         }
     }
 
-    /** Добавлять ли к отступу снизу высоту экранной клавиатуры (экраны с вводом). */
     protected open fun imeInsetEnabled(): Boolean = false
 
     private fun applySystemBars() {
@@ -115,7 +114,6 @@ open class ThemedActivity : AppCompatActivity() {
         applyShadowsToContent()
     }
 
-    /** Тень текста из темы на все надписи экрана (кроме лицензии и руководства). */
     internal fun applyShadowsToContent() {
         val root = findViewById<android.view.View>(android.R.id.content) ?: return
         ThemePaint.applyShadows(root, resources.displayMetrics.density, textShadowAllowed())
@@ -140,7 +138,6 @@ open class ThemedActivity : AppCompatActivity() {
         super.onPause()
     }
 
-    /** Нужно ли перерисовывать экран при смене параметров темы. */
     protected open fun recreateOnLabChange(): Boolean = true
 
     override fun onDestroy() {

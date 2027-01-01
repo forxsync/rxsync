@@ -7,7 +7,6 @@ import android.graphics.drawable.GradientDrawable
 import org.rxsync.data.ThemeData
 import java.util.WeakHashMap
 
-/** Фигура из темы. */
 class ThemeShape(
     val cardShadow: Boolean = false,
     val itemShadow: Boolean = false,
@@ -18,8 +17,7 @@ class ThemeShape(
     val plateText: Int = 0
 ) : GradientDrawable()
 
-/** Обёртка ресурсов: цвета @color/… из темы приложения и скруглённые фоны-фигуры по настройке
- * «Скругление углов». */
+/** Обёртка ресурсов: цвета @color/… из темы приложения и скруглённые фоны-фигуры по настройке «Скругление углов». */
 @SuppressLint("UseCompatLoadingForDrawables", "UseCompatLoadingForColorStateLists")
 class ThemeResources(base: Resources) :
     Resources(base.assets, base.displayMetrics, base.configuration) {
@@ -184,7 +182,6 @@ class ThemeResources(base: Resources) :
             return null
         }
 
-        /** Одна обёртка на исходные ресурсы, чтобы не создавать её на каждый вызов. */
         @Synchronized
         fun wrap(base: Resources): Resources {
             cache[base]?.let { return it }

@@ -11,7 +11,6 @@ import org.rxsync.data.ProfileStore
 import org.rxsync.data.Schedule
 import org.rxsync.sync.ScheduleAlarm
 
-/** Настройки: общее расписание и связанные с ним профили. */
 
 /** Строки расписания показываются, только когда синхронизация по расписанию включена. */
 internal fun SettingsActivity.updateScheduleUi() {
@@ -41,7 +40,6 @@ internal fun SettingsActivity.hasLocation(): Boolean =
         ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) ==
         PackageManager.PERMISSION_GRANTED
 
-/** Профили, которые берут время из общих настроек («Как в общих настройках»). */
 internal fun SettingsActivity.linkedProfiles(): List<Profile> =
     ProfileStore.all().filter { it.schedEnabled && !it.schedOwn }
 

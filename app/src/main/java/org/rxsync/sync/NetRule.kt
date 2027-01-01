@@ -19,8 +19,6 @@ object NetRule {
     fun parseSsids(raw: String): List<String> =
         raw.split('\n', '\r', ',', ';').map { it.trim() }.filter { it.isNotEmpty() }
 
-    /** Можно ли сейчас запускать синхронизацию. null — можно; иначе готовый текст причины (полное
-     * предложение) для сообщения на экране или записи в журнал. */
     fun denyReason(context: Context): String? {
         if (!AppSettings.wifiOnly(context)) return null
         if (!isWifi(context)) {

@@ -70,7 +70,6 @@ internal object SshKeyCodec {
         }
     }
 
-    /** Отпечаток ключа в формате OpenSSH: SHA256:<base64 без выравнивания>. */
     internal fun fingerprint(pub: PublicKey): String {
         val blob = publicBlob(pub)
         val digest = MessageDigest.getInstance("SHA-256").digest(blob)

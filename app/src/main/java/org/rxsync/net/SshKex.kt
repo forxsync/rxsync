@@ -67,7 +67,6 @@ object SshKex {
         false
     }
 
-    /** Запоминает обмен, выбранный при последнем подключении к host:port. */
     fun remember(context: Context, profileId: String, host: String, port: Int, algorithm: String) {
         if (algorithm.isEmpty()) return
         prefs(context).edit { putString(profileId, "$host:$port|$algorithm") }
@@ -85,7 +84,6 @@ object SshKex {
         return value.substring(cut + 1)
     }
 
-    /** Строка в журнал запуска: какой обмен ключами выбран при подключении. */
     fun logLine(context: Context, profileId: String, host: String): String? {
         val algorithm = last(context, profileId, host) ?: return null
         return when (algorithm) {

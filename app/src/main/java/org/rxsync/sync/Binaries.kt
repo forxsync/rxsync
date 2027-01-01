@@ -15,7 +15,6 @@ object Binaries {
 
     fun rsync(context: Context): File? = nativeLib(context, RSYNC)
 
-    /** Нативный helper rxssh: транспорт rsync через SSH (AF_UNIX + SSH exec). */
     fun sshHelper(context: Context): File? = nativeLib(context, RXSSH)
 
     private fun nativeLib(context: Context, name: String): File? {

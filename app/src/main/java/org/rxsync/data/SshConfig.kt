@@ -2,8 +2,7 @@ package org.rxsync.data
 
 import android.content.Context
 
-/** Два SSH-подключения профиля: [browse] — обзор папок по SFTP, [rsync] — rsync через SSH. Адрес
- * сервера и доверие к ключу (known_hosts по паре host:port) общие. */
+/** Два SSH-подключения профиля: [browse] — обзор папок по SFTP, [rsync] — rsync через SSH. */
 object SshConfig {
 
     const val PASS_BROWSE = 0
@@ -60,7 +59,6 @@ object SshConfig {
         else Secrets.setSshPassword(context, profile.id, value)
     }
 
-    /** Настроено ли SSH-подключение настолько, чтобы можно было подключаться. */
     fun ready(context: Context, profile: Profile, conn: Conn): Boolean {
         if (conn.host.isEmpty() || conn.user.isEmpty()) return false
         return if (conn.auth == SshAuth.PASSWORD) hasPassword(context, profile, conn)

@@ -7,7 +7,6 @@ import androidx.recyclerview.widget.RecyclerView
 import org.rxsync.app.R
 import org.rxsync.data.ProfileStore
 
-/** Главный экран: правка порядка карточек профилей. */
 
 /** Долгое нажатие в режиме правки поднимает карточку; порядок сохраняется сразу. */
 internal fun MainActivity.attachReorder(list: RecyclerView) {

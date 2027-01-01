@@ -10,7 +10,6 @@ import org.rxsync.data.Protocol
 
 /** Редактор профиля: слоты направления и сети — сбор из полей, показ в полях и переключение. */
 
-/** Значения формы: поля экрана, раздутые блоки и слот (для нераздутых). */
 internal fun ProfileFormUi.captureSlot(): ProfileSlot {
     blocks.capture()
     val f = fields
@@ -40,7 +39,6 @@ internal fun ProfileFormUi.captureSlot(): ProfileSlot {
     return m.copy()
 }
 
-/** Показывает в полях сохранённый слот (или умолчания нового экрана). */
 internal fun ProfileFormUi.applySlot(slot: ProfileSlot) {
     val f = fields
     blocks.slot = slot.copy()
@@ -70,7 +68,6 @@ internal fun ProfileFormUi.applySlot(slot: ProfileSlot) {
     blocks.showSlot()
 }
 
-/** Ключ слота, который сейчас выбран в полях направления и сети. */
 internal fun ProfileFormUi.slotKeyNow(): String {
     val net = if (fields.netInternet.isChecked) Network.INTERNET else Network.LAN
     return Profile.slotKey(selectedDir(), net)

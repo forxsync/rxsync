@@ -45,8 +45,7 @@ class ProfileAdapter(
     /** Порядок карточек (id) — чтобы сохранить его в ProfileStore после перестановки. */
     fun orderIds(): List<String> = items.map { it.id }
 
-    /** Перестановка карточки с учётом связи: связанный профиль всегда под ведущим и перетаскивается
-     * вместе с ним. Возвращает true, если что-то сдвинулось. */
+    /** Перестановка карточки с учётом связи: связанный профиль всегда под ведущим и перетаскивается вместе с ним. */
     fun move(from: Int, to: Int): Boolean {
         val moved = ProfileOrder.move(items, from, to) ?: return false
         val shifts = ProfileOrder.shifts(items, moved)

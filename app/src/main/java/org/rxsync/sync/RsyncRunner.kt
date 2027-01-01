@@ -14,7 +14,6 @@ object RsyncRunner {
         fun onProgress(percent: Int, speed: String, eta: String, bytes: Long)
     }
 
-    /** Один запуск rsync: папка источника → своя подпапка в назначении. */
     class Job(val sourceArg: String, val targetArg: String) {
         val label: String get() = "$sourceArg → $targetArg"
     }
@@ -29,10 +28,8 @@ object RsyncRunner {
 
     fun isRunning(profileId: String): Boolean = busy.contains(profileId) || running.containsKey(profileId)
 
-    /** Профиль занят запуском (в том числе до появления процесса rsync). */
     fun isBusy(profileId: String): Boolean = busy.contains(profileId)
 
-    /** Занимает профиль перед запуском. false — профиль уже занят другим запуском. */
     fun claim(profileId: String): Boolean = busy.add(profileId)
 
     fun release(profileId: String) {
@@ -58,7 +55,6 @@ object RsyncRunner {
         }
     }
 
-    /** Собирает команду rsync для одного источника (расчёт — в [RsyncArgs]). */
     fun buildArgs(
         rsyncPath: String,
         profile: Profile,

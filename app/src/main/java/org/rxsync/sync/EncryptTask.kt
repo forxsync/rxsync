@@ -190,8 +190,6 @@ internal class EncryptTask(
         }
     }
 
-    /** Запуск rsync с чтением вывода; возвращает код. onLine — для разбора прогресса. silent = true
-     * — вывод не пишется в журнал (например, пробное чтение индекса). */
     fun execRsync(args: List<String>, silent: Boolean = false, onLine: ((String) -> Unit)? = null): Int {
         val full = ArrayList<String>()
         full.add(rsync.absolutePath)

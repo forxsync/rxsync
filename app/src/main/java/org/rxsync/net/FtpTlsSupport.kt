@@ -8,7 +8,6 @@ import org.bouncycastle.tls.AlertDescription
 import org.bouncycastle.tls.TlsFatalAlert
 import org.bouncycastle.tls.TlsFatalAlertReceived
 
-/** Разбор ошибок рукопожатия TLS и отпечаток сертификата FTPS-сервера. */
 internal object FtpTlsSupport {
 
     /** Рукопожатие не состоялось из-за версии TLS или шифров: alert или ошибка JSSE. */
@@ -35,8 +34,7 @@ internal object FtpTlsSupport {
         return if (s.length > 140) s.take(140) + "…" else s
     }
 
-    /** Сервер ответил TLS-alert'ом о неподходящей версии или не выбрал параметры: имеет смысл
-     * повторить с TLS 1.1/1.0. Обрыв связи и прочие ошибки — не повод. */
+    /** Сервер ответил TLS-alert'ом о неподходящей версии или не выбрал параметры: имеет смысл повторить с TLS 1.1/1.0. */
     fun needsLegacy(e: Throwable): Boolean {
         var t: Throwable? = e
         var alert = false

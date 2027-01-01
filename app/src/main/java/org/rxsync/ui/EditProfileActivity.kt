@@ -52,7 +52,6 @@ class EditProfileActivity : ThemedActivity(), BrowserHost {
     internal lateinit var accessFtpNote: View
 
     // Синхронизация по расписанию: участие вообще, общее расписание или своё.
-    /** Секция «Расписание»: участие, общее время или своё, строки расписания. */
     internal lateinit var schedule: ScheduleSection
     internal lateinit var linkNamePrefix: TextView
     internal lateinit var createLinked: View
@@ -62,20 +61,16 @@ class EditProfileActivity : ThemedActivity(), BrowserHost {
     internal lateinit var labelEncPass: View
     internal lateinit var deletePlain: CheckBox
     internal lateinit var transitLeaderNote: View
-    /** Секция «Ключ SSH»: список, импорт, создание, удаление. */
     internal lateinit var keySection: SshKeySection
-    /** Выбор папки для источника и назначения, запрос доступа к памяти. */
     internal lateinit var browser: ProfileBrowser
     /** Доверие серверу: ключи серверов, сертификат FTPS, версия TLS, обмен ключами. */
     internal lateinit var trust: ProfileTrustUi
-    /** Меню «⋮» редактора и действия из него. */
     internal lateinit var menu: ProfileMenuUi
 
     internal lateinit var searchNet: View
 
     /** Блоки формы, раздуваемые по требованию: входы FTP, SSH, rsync и «Дополнительно». */
     internal lateinit var blocks: EditProfileBlocks
-    /** Верхние поля формы, слоты и сохранение профиля. */
     internal lateinit var form: ProfileFormUi
 
     internal var selAccess = 0
@@ -83,7 +78,6 @@ class EditProfileActivity : ThemedActivity(), BrowserHost {
 
     internal var initialized = false
 
-    /** Состояние экрана, переживающее пересоздание (смена темы, языка). */
     internal lateinit var state: EditProfileState
 
     internal var loading = false
@@ -252,7 +246,6 @@ class EditProfileActivity : ThemedActivity(), BrowserHost {
 
     companion object {
         const val EXTRA_ID = "profile_id"
-        /** Звёздочки-метка в поле пароля: пароль сохранён, поле не менять. */
         internal const val PASS_MASK = SecretFieldUi.MASK
 
         internal const val CONFIRM_CHANGES = "edit:changes"

@@ -83,7 +83,6 @@ class EditProfileBlocks(
             bindAdvanced(it)
         }
 
-    /** Показывает или прячет блоки формы по плану видимости текущих значений. */
     fun applyPlan(plan: ProfileVisibility.Plan) {
         arrangeRsync(plan.rsyncFirst)
         showBlock(binding.stubFtpAuth, vFtpAuth, plan.ftpAuth) { ftpAuthBlock }
@@ -122,8 +121,6 @@ class EditProfileBlocks(
         root.findViewById<View>(idNote).visibility = v
     }
 
-    /** Показывает или прячет блок формы. Нераздутый блок — это его ViewStub: прячем сам ViewStub, а
-     * видимый блок раздувается (ensure). */
     internal inline fun showBlock(stub: ViewStub, inflated: View?, visible: Boolean, ensure: () -> View) {
         if (visible) {
             ensure().visibility = View.VISIBLE
@@ -139,7 +136,6 @@ class EditProfileBlocks(
     fun rsshAuthPos(): Int = if (vRssh != null) rsshAuth.selectedItemPosition.coerceAtLeast(0)
         else if (slot.rsyncSshAuth == SshAuth.PASSWORD) 1 else 0
 
-    /** Положение спиннера входа rsync-демона (0 — логин, 1 — анонимно). */
     fun rsyncAuthPos(): Int = if (vRsyncAuth != null) rsyncAuth.selectedItemPosition.coerceAtLeast(0)
         else if (slot.rsyncAuth == RsyncAuth.ANONYMOUS) 1 else 0
 
@@ -173,7 +169,6 @@ class EditProfileBlocks(
     /** Введённый порт обзора из поля; поле раздувается, если блока ещё нет на экране. */
     fun ftpPortTyped(): Int = ftpPort.text.toString().trim().toIntOrNull() ?: defaultPort()
 
-    /** Показать порт FTP в поле; поле раздувается, если блока ещё нет на экране. */
     fun showFtpPort(port: Int) {
         ftpPort.setText(num(port))
     }

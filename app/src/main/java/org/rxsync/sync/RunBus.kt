@@ -38,7 +38,6 @@ object RunBus {
         for (listener in listeners) listener.onRunProgress(profileId, line)
     }
 
-    /** Запуск профиля закончился (в том числе с ошибкой или остановкой). */
     fun clear(profileId: String) {
         val had = lines.remove(profileId) != null
         lastNotify.remove(profileId)

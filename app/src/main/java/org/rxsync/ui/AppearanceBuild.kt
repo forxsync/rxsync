@@ -34,7 +34,6 @@ internal class AppearanceBuild(
 
     fun dp(v: Int): Int = (v * density).toInt().coerceAtLeast(1)
 
-    /** Сохраняет поправку к теме; rebuild = true — перестроить блок целиком. */
     fun save(o: ThemeOverride, rebuild: Boolean) {
         ovr = o
         AppTheme.setOverride(ctx, kind, o)
@@ -90,7 +89,6 @@ internal class AppearanceBuild(
         }
     }
 
-    /** Строка «подпись + ползунок». При перетаскивании вид не пересоздаётся. */
     fun slider(
         title: Int, min: Int, max: Int, value: Int, unit: String = "",
         onValue: (Int) -> Unit

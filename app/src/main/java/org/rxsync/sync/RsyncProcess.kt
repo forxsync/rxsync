@@ -5,7 +5,6 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStreamReader
 
-/** Запуск внешнего исполняемого файла rsync с общими настройками окружения. */
 object RsyncProcess {
 
     fun start(args: List<String>, home: File, password: String? = null): Process {
@@ -23,7 +22,6 @@ object RsyncProcess {
         return process
     }
 
-    /** Читает строки вывода процесса до его конца и отдаёт их [onLine]. */
     fun readLines(process: Process, isStopped: () -> Boolean, onLine: (String) -> Unit) {
         BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
             while (true) {

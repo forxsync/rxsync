@@ -10,8 +10,6 @@ import android.widget.TextView
 import androidx.fragment.app.DialogFragment
 import org.rxsync.app.databinding.DialogOpsAskBinding
 
-/** Вопрос о существующем объекте назначения (см. [OpsDialogs]): сообщение с именем объекта и
- * варианты ответа — заменить, слить, пропустить, «для всех». Закрытие окна — пропустить объект. */
 class OpsAskDialog : DialogFragment() {
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {

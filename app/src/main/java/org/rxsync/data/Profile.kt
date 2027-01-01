@@ -3,14 +3,12 @@ package org.rxsync.data
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Направление синхронизации. */
 object Direction {
     const val TO_SERVER = "to_server"
     const val FROM_SERVER = "from_server"
     const val LOCAL = "local"
 }
 
-/** Тип доступа для обзора папок на сервере. */
 object Access {
     const val FTP = "ftp"
     const val FTPS = "ftps"
@@ -18,7 +16,6 @@ object Access {
 
     const val RSYNC = "rsync"
 
-    /** SMB/CIFS (SMB2/3): общие папки Windows и Samba, только локальная сеть. */
     const val SMB = "smb"
 }
 
@@ -34,13 +31,11 @@ object Protocol {
     const val SSH = "ssh"
 }
 
-/** Как входить по SSH: по ключу или по паролю. */
 object SshAuth {
     const val KEY = "key"
     const val PASSWORD = "password"
 }
 
-/** Сеть: локальная или интернет. */
 object Network {
     const val LAN = "lan"
     const val INTERNET = "internet"
@@ -111,7 +106,6 @@ data class Profile(
 
         const val SLOT_LOCAL = "local"
 
-        /** Ключ слота настроек: направление/сеть, для локального — просто local. */
         fun slotKey(direction: String, network: String): String =
             if (direction == Direction.LOCAL) SLOT_LOCAL else direction + "/" + network
 

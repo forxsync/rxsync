@@ -31,7 +31,6 @@ internal class FtpWire {
 
     fun socket(): Socket? = socket
 
-    /** Заменяет соединение канала управления его TLS-обёрткой и её потоками. */
     fun promote(ssl: Socket) {
         socket = ssl
         input = BufferedInputStream(ssl.getInputStream())

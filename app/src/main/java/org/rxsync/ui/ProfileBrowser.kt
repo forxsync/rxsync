@@ -12,8 +12,7 @@ import org.rxsync.data.Profile
 import org.rxsync.data.SshPaths
 import org.rxsync.util.Storage
 
-/** Выбор папки для профиля: обзор локальных папок и папок на FTP/FTPS/SFTP и запрос доступа к общей
- * памяти. Выбранный путь пишется в поле «Источник» или «Назначение». */
+/** Выбор папки для профиля: обзор локальных папок и папок на FTP/FTPS/SFTP и запрос доступа к общей памяти. */
 class ProfileBrowser(
     private val activity: Activity,
     private val profile: () -> Profile,
@@ -27,7 +26,6 @@ class ProfileBrowser(
 
     private var pendingSource: Boolean? = null
 
-    /** Кнопка-папка: диалог выбора локальной папки или папки на FTP/FTPS. */
     fun open(isSource: Boolean) {
         beforeOpen()
         val local = sideLocal(isSource)
@@ -45,7 +43,6 @@ class ProfileBrowser(
         show(isSource, start)
     }
 
-    /** Возврат на экран: доступ к памяти появился — открываем отложенный обзор. */
     fun resume() {
         val want = pendingSource ?: return
         if (!hasStorage()) return
@@ -156,7 +153,6 @@ class ProfileBrowser(
         }
     }
 
-    /** Отказ от перехода в системные настройки: отложенный обзор сбрасывается. */
     fun onStorageCancelled() {
         pendingSource = null
         Toast.makeText(activity, activity.getString(R.string.edit_need_storage), Toast.LENGTH_LONG).show()

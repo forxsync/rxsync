@@ -13,8 +13,7 @@ import org.rxsync.data.BackupFiles
 import org.rxsync.data.BackupFormatException
 import org.rxsync.util.appScope
 
-/** Импорт настроек и профилей из файла копии: открытие файла, пароль шифрованной копии, окно
- * подтверждения и применение. Файлы и разбор идут в фоновом потоке. */
+/** Импорт настроек и профилей из файла копии: открытие файла, пароль шифрованной копии, окно подтверждения и применение. */
 class ImportSection(
     private val activity: SettingsActivity,
     private val state: SettingsState,
@@ -22,7 +21,6 @@ class ImportSection(
     private val onApplied: () -> Unit
 ) {
 
-    /** Разобранный файл копии: открыть окно импорта или спросить пароль. */
     fun handleFile(uri: Uri) {
         appScope.launch {
             val opened = try {
@@ -105,7 +103,6 @@ class ImportSection(
         apply(data, parts.getOrNull(0) == "1", parts.getOrNull(1) == "1")
     }
 
-    /** Применение копии: профили и настройки, затем обновление экрана. */
     fun apply(data: Backup.Data, replaceProfiles: Boolean, replaceSettings: Boolean) {
         appScope.launch {
             try {

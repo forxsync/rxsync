@@ -10,8 +10,7 @@ import org.rxsync.data.Protocol
 import org.rxsync.data.Secrets
 import org.rxsync.net.Ssh
 
-/** Один запуск синхронизации по профилю: проверка, журнал, запуск rsync по источникам и итог
- * [SyncOutcome]. */
+/** Один запуск синхронизации по профилю: проверка, журнал, запуск rsync по источникам и итог [SyncOutcome]. */
 internal object RsyncRun {
 
     fun run(

@@ -18,7 +18,6 @@ import org.rxsync.data.AppSettings
 import org.rxsync.data.Profile
 import org.rxsync.sync.SyncOutcome
 
-/** Уведомления о синхронизации: ход работы и итог (успех, ошибка, остановка). */
 object Notifier {
 
     private const val CHANNEL_ID = "rxsync_sync"
@@ -45,7 +44,6 @@ object Notifier {
 
     private val activeOngoing = java.util.Collections.synchronizedSet(HashSet<Int>())
 
-    /** Гасит все идущие уведомления (уведомления выключили в настройках). */
     fun cancelAll(ctx: Context) {
         val nm = NotificationManagerCompat.from(ctx)
         synchronized(activeOngoing) {
@@ -106,8 +104,7 @@ object Notifier {
         )
     }
 
-    /** Уведомление фоновой службы синхронизации по расписанию: висит, пока идёт работа. Android
-     * требует его для любой фоновой службы, даже если уведомления Rxsync выключены. */
+    /** Уведомление фоновой службы синхронизации по расписанию: висит, пока идёт работа. */
     fun foreground(ctx: Context, text: String): Notification {
         ensureChannels(ctx)
         val intent = Intent(ctx, MainActivity::class.java)
@@ -160,13 +157,11 @@ object Notifier {
         }
     }
 
-    /** Итог: канал зависит от «Без звука»; тап открывает журнал профиля. */
     fun result(ctx: Context, profile: Profile, outcome: SyncOutcome, title: String = profile.name) {
         showResult(ctx, profile, title, outcomeText(ctx, outcome))
     }
 
-    /** Итог пары одним уведомлением: заголовок «ведущий → ведомый», текст — общий итог. Уведомление
-     * занимает место хода ведущего, поэтому у пары в шторке всегда одна строка. */
+    /** Итог пары одним уведомлением: заголовок «ведущий → ведомый», текст — общий итог. */
     fun pairResult(
         ctx: Context,
         leader: Profile,
@@ -177,7 +172,6 @@ object Notifier {
         showResult(ctx, leader, pairTitle(ctx, leader, follower), pairText(ctx, leaderOutcome, followerOutcome))
     }
 
-    /** Уведомление о том, что запуск по расписанию не состоялся (с причиной). */
     fun blocked(ctx: Context, profile: Profile, text: String) {
         showResult(ctx, profile, profile.name, text)
     }

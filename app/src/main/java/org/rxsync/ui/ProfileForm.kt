@@ -17,7 +17,6 @@ object ProfileForm {
         else -> 0
     }
 
-    /** Направление по позиции спиннера (у связанного пунктов меньше). */
     fun dirAt(follower: Boolean, pos: Int): String = if (follower) {
         if (pos == 1) Direction.LOCAL else Direction.TO_SERVER
     } else when (pos) {
@@ -48,7 +47,6 @@ object ProfileForm {
         return browsePass || rsyncPass
     }
 
-    /** Опции rsync из строки поля ввода: слова через пробел, пустые пропускаются. */
     fun options(text: String): List<String> = text.split(" ").filter { it.isNotBlank() }
 
     /** Пути-источники из многострочного поля: по строке, с обрезкой пробелов, пустые пропускаются. */

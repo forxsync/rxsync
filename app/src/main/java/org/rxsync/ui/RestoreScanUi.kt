@@ -20,7 +20,6 @@ import java.io.File
 
 private val RestoreActivity.act: RestoreActivity get() = this
 
-/** Восстановление: шаг 1 — поиск архивов профиля и выбор архива. */
 
     internal fun RestoreActivity.startScan() {
         val cands = RestoreRunner.candidates(profile)
@@ -70,8 +69,6 @@ private val RestoreActivity.act: RestoreActivity get() = this
         }
     }
 
-    /** Архивы в выбранной вручную папке (на устройстве или на сервере). Найденное автопоиском не
-     * теряется: если в этой папке архивов нет — возвращается прежний список. */
     internal fun RestoreActivity.scanFolder(local: Boolean, folder: String) {
         if (state.scanning || state.running) return
         val f = folder.trim()
@@ -178,7 +175,6 @@ private val RestoreActivity.act: RestoreActivity get() = this
         }
     }
 
-    /** С какой папки начинать ручной обзор: всегда с назначения профиля. */
     internal fun RestoreActivity.sourceStartLocal(): String =
         RestoreRules.sourceStartLocal(archiveSideLocal(), profile.destination, Storage.startDir(this))
 
@@ -227,7 +223,6 @@ private val RestoreActivity.act: RestoreActivity get() = this
         updateStart()
     }
 
-    /** Снимает выбор (ключи найденных архивов остаются, пока список не заменён). */
     internal fun RestoreActivity.resetSelection() {
         state.selected = null
         showKeyBlock(false)

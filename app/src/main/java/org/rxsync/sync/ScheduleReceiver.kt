@@ -10,8 +10,7 @@ import org.rxsync.data.ProfileStore
 import org.rxsync.ui.Notifier
 import org.rxsync.app.R
 
-/** Приём будильника расписания: находит профили, у которых наступило время, и запускает их
- * синхронизацию. */
+/** Приём будильника расписания: находит профили, у которых наступило время, и запускает их синхронизацию. */
 class ScheduleReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {

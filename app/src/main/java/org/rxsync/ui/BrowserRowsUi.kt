@@ -5,10 +5,8 @@ import org.rxsync.data.Access
 import org.rxsync.net.SmbPaths
 import org.rxsync.sync.RsyncList
 
-/** Строки списка окна обзора: что показано по галкам фильтра и какие объекты отмечены. Отделено от
- * [BrowserFragment], чтобы окно не росло. */
+/** Строки списка окна обзора: что показано по галкам фильтра и какие объекты отмечены. */
 
-/** Пересобирает строки списка по состоянию окна и галкам фильтра. */
 internal fun BrowserFragment.renderRows() {
     val b = binding ?: return
     val w = win ?: return

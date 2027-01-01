@@ -40,15 +40,11 @@ class RestoreActivity : ThemedActivity(), BrowserHost {
 
     internal lateinit var binding: ActivityRestoreBinding
 
-    /** Состояние экрана: найденное, выбор, папка назначения, ход работы, журнал. */
     internal lateinit var state: RestoreState
 
-    /** Сессии доступа к архиву и серверу профиля (закрываются вместе с экраном). */
     internal lateinit var sessions: RestoreSessions
 
-    /** Ход восстановления: строка состояния и полоски этапов текущего файла. */
     internal lateinit var progress: RestoreProgressUi
-    /** Запуск и ход восстановления. */
     internal lateinit var run: RestoreRunUi
 
     override fun imeInsetEnabled(): Boolean = true
@@ -179,7 +175,6 @@ class RestoreActivity : ThemedActivity(), BrowserHost {
         state.sessions = null
     }
 
-    /** Архив профиля по умолчанию: на устройстве, если назначение не на сервере. */
     internal fun archiveSideLocal(): Boolean = RestoreRules.archiveSideLocal(profile.direction)
 
     override fun onBrowserPick(id: String, path: String) {

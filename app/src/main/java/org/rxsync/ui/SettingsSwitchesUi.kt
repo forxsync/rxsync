@@ -95,8 +95,7 @@ internal fun SettingsActivity.setupSwitches() {
         }
 }
 
-/** Поле срока хранения корзины: значение в пределах 1–30 сохраняется, иначе в поле
- *  возвращается сохранённое раньше. */
+/** Поле срока хранения корзины: значение в пределах 1–30 сохраняется, иначе в поле возвращается сохранённое раньше. */
 internal fun SettingsActivity.normalizeTrashDaysField() {
     val n = binding.setTrashDays.text?.toString()?.trim()?.toIntOrNull()
     if (n != null && n in TrashRules.DAYS_MIN..TrashRules.DAYS_MAX) {

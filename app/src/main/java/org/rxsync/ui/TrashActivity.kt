@@ -331,7 +331,6 @@ class TrashActivity : ThemedActivity() {
     }
 }
 
-/** Строки корзины: исходный путь и «размер · дата удаления». */
 internal class TrashAdapter(
     private val items: List<TrashEntry>,
     private val onClick: (Int) -> Unit

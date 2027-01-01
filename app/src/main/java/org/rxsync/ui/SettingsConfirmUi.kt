@@ -7,7 +7,6 @@ import org.rxsync.data.ProfileStore
 import org.rxsync.data.Schedule
 import org.rxsync.sync.ScheduleAlarm
 
-/** Настройки: ответы окон сообщений и подтверждений. */
 
     internal fun SettingsActivity.onConfirm(id: String, action: String, extra: String?) {
         val positive = action == ConfirmDialog.ACTION_POSITIVE
@@ -73,7 +72,6 @@ import org.rxsync.sync.ScheduleAlarm
         }
     }
 
-    /** Выбор дня недели или времени в строке общего расписания (строка она одна). */
     internal fun SettingsActivity.onSchedulePicked(id: String, action: String, extra: String?) {
         val row = state.schedRow
         if (id.startsWith(ScheduleEditorUi.DAY_PREFIX)) {

@@ -61,7 +61,6 @@ class ProfileTrustUi(
         summary.text = stateView.text
     }
 
-    /** Спойлер «Ключ сервера (rsync через SSH)»: состояние доверия и сброс. */
     fun updateRsshHostKeyUi() {
         val root = vRssh() ?: return
         val stateView = root.findViewById<TextView>(R.id.rssh_hostkey_state)
@@ -86,7 +85,6 @@ class ProfileTrustUi(
         summary.text = stateView.text
     }
 
-    /** Спойлер «Сертификат сервера (FTPS)»: состояние доверия и сброс. */
     fun updateFtpCertUi() {
         val root = vFtpAuth() ?: return
         val stateView = root.findViewById<TextView>(R.id.ftp_cert_state)

@@ -20,7 +20,6 @@ class OpsEngine(
 
     private val swept = HashSet<String>()
 
-    /** Копирует объекты [items] в папку [destDir]; папки — целиком, с содержимым. */
     fun copy(items: List<OpsItem>, destDir: String): OpsSummary {
         begin(items, true)
         for (it in items) {
@@ -47,7 +46,6 @@ class OpsEngine(
 
     private fun linkText(path: String): String = Str.get(R.string.ops_err_link, OpsPath.name(path))
 
-    /** Удаляет объекты [items] на стороне [src]; папки — целиком, с содержимым. */
     fun delete(items: List<OpsItem>): OpsSummary {
         begin(items, false)
         for (it in items) {
@@ -273,8 +271,6 @@ class OpsEngine(
         return OpsRemove.tree(src, it.path, it.dir, cancelled, rep::fail) && rep.failures.size == before
     }
 
-    /** Переименовывает [item] в его же папке в [newName]. Имя проверяется ([OpsNames.valid]);
-     * существующий объект назначения спрашивается без слияния папок. */
     fun rename(item: OpsItem, newName: String): OpsSummary {
         begin(listOf(item), false)
         rep.note(item.name)

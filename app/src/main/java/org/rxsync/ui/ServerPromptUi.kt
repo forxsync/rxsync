@@ -5,7 +5,6 @@ import org.rxsync.net.Ssh
 
 /** Окна подтверждения нового сервера: сертификат FTPS и ключ SSH; поток ждёт ответа. */
 
-/** Сертификат нового FTPS-сервера. */
 object FtpPromptUi {
 
     fun create(): FtpClient.FingerprintPrompt = object : FtpClient.FingerprintPrompt {
@@ -14,7 +13,6 @@ object FtpPromptUi {
     }
 }
 
-/** Ключ нового SSH-сервера. */
 object HostKeyPromptUi {
 
     fun create(): Ssh.HostKeyPrompt = object : Ssh.HostKeyPrompt {

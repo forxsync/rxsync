@@ -12,8 +12,7 @@ import org.rxsync.app.databinding.DialogNetSearchBinding
 import org.rxsync.net.NetDevices
 import org.rxsync.net.NetDiscovery
 
-/** Окно «Поиск в сети»: устройства из mDNS и SSDP; выбор подставляет адрес в поле. Ответ приходит в
- * [ConfirmDialog.listen] с адресом в строке extra. */
+/** Окно «Поиск в сети»: устройства из mDNS и SSDP; выбор подставляет адрес в поле. */
 object NetSearchDialog {
 
     internal const val ARG_LABELS = "arg_labels"

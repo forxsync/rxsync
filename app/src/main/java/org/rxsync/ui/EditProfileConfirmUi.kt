@@ -115,5 +115,4 @@ import org.rxsync.data.SshKnownHosts
         return text.substring(0, i) to port
     }
 
-    /** Число для поля ввода: только цифры, без разделителей группы и местных цифр. */
     internal fun EditProfileActivity.num(v: Int): String = String.format(java.util.Locale.ROOT, "%d", v)

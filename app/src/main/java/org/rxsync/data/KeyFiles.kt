@@ -4,8 +4,6 @@ import android.content.Context
 import android.net.Uri
 import java.io.InputStream
 
-/** Импорт ключа SSH из файла, выбранного системным окном. Экран только показывает итог: ключ,
- * запрос парольной фразы или сообщение об ошибке. */
 object KeyFiles {
 
     const val MAX_SIZE = 64 * 1024
@@ -13,14 +11,11 @@ object KeyFiles {
     sealed class Result {
         class Imported(val key: SshKey) : Result()
 
-        /** Ключ зашифрован: нужно спросить парольную фразу и вызвать снова. */
         object NeedPassphrase : Result()
 
         class Failed(val message: String) : Result()
     }
 
-    /** Читает файл по [uri] (не больше [MAX_SIZE]) и сохраняет ключ в хранилище. Работа с файлом и
-     * криптография — вызывать в фоновом потоке. */
     fun importFromUri(context: Context, uri: Uri, passphrase: CharArray?): Result {
         return try {
             val bytes = context.contentResolver.openInputStream(uri)?.use { readLimited(it) }

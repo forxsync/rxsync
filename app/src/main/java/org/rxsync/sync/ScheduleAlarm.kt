@@ -21,7 +21,6 @@ object ScheduleAlarm {
     private const val REQUEST_CODE = 4242
     private const val REQUEST_CODE_RETRY = 4243
 
-    /** Общее время из настроек приложения (одно); пустое — ежедневно в 08:00. */
     fun generalRow(context: Context): Schedule.Row =
         Schedule.parse(AppSettings.scheduleRows(context)).first()
 
@@ -39,7 +38,6 @@ object ScheduleAlarm {
         runAfterLeader = profile.runAfterLeader
     )
 
-    /** Ближайший запуск по расписанию (мс); 0 — запускать по расписанию нечего. */
     fun nextTrigger(context: Context): Long {
         ProfileStore.init(context)
         val profiles = scheduledProfiles(context).map {
@@ -64,8 +62,7 @@ object ScheduleAlarm {
         }
     }
 
-    /** Открывает системный экран, где Rxsync разрешают точные будильники (Android 12+). false —
-     * экран на устройстве недоступен. */
+    /** Открывает системный экран, где Rxsync разрешают точные будильники (Android 12+). */
     fun openExactSettings(activity: Activity): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
         val candidates = arrayOf(
@@ -86,7 +83,6 @@ object ScheduleAlarm {
         return false
     }
 
-    /** Пересчитывает и ставит будильник на ближайший запуск (или снимает его). */
     fun reload(context: Context) {
         try {
             val app = context.applicationContext
@@ -139,8 +135,7 @@ object ScheduleAlarm {
         }
     }
 
-    /** Какие профили пора запускать: сработавшие строки расписания в интервале (from, to]. Берутся
-     * только активные и настроенные профили. */
+    /** Какие профили пора запускать: сработавшие строки расписания в интервале (from, to]. */
     fun dueProfiles(context: Context, from: Long, to: Long): List<Profile> {
         ProfileStore.init(context)
         val globalOn = AppSettings.scheduleEnabled(context)

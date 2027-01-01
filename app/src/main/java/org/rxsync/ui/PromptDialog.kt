@@ -13,14 +13,12 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
-/** Ожидающие ответа запросы подтверждения: ключ нового SSH-сервера и сертификат FTPS. Запрос
- * хранится здесь, а не в окне, поэтому поворот экрана окна не теряет. */
+/** Ожидающие ответа запросы подтверждения: ключ нового SSH-сервера и сертификат FTPS. */
 object PendingPrompts {
 
     const val KIND_SSH = 0
     const val KIND_FTP = 1
 
-    /** Один запрос: данные для окна, защёлка и ответ. */
     class Request(
         val id: String,
         val kind: Int,
@@ -88,7 +86,6 @@ object PendingPrompts {
         }
     }
 
-    /** Экран ушёл с переднего плана: в нём окно больше не показываем. */
     fun onPaused(activity: FragmentActivity) {
         if (foreground === activity) foreground = null
     }
@@ -110,7 +107,6 @@ object PendingPrompts {
     }
 }
 
-/** Окно подтверждения ключа SSH-сервера или сертификата FTPS. */
 class PromptDialog : DialogFragment() {
 
     private var viewGone = false

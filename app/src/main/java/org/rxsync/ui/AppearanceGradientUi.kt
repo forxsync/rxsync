@@ -3,7 +3,6 @@ package org.rxsync.ui
 import android.widget.CheckBox
 import org.rxsync.app.R
 
-/** Градиент: галки «Градиент», «Карточка», «Фон» и ползунки силы и угла. */
 internal object AppearanceGradientUi {
 
     private val TIP_GRADIENT = R.string.appearance_tip_gradient

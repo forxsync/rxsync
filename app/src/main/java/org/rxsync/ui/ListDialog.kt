@@ -14,8 +14,7 @@ object ListDialog {
     internal const val ARG_SELECTED = "arg_selected"
     internal const val ARG_CANCEL = "arg_cancel"
 
-    /** [selected] — номер отмеченного пункта (или -1 — просто меню); [cancel] — подпись кнопки
-     * отмены, обычно не нужна. */
+    /** [selected] — номер отмеченного пункта (или -1 — просто меню); [cancel] — подпись кнопки отмены, обычно не нужна. */
     fun show(
         activity: FragmentActivity,
         id: String,
@@ -43,8 +42,6 @@ object ListDialog {
     internal fun tagOf(id: String): String = "rx_list_$id"
 }
 
-/** Окно со списком пунктов (см. [ListDialog]). Пункты берутся из аргументов, поэтому после поворота
- * окно показывает тот же список. */
 class ListFragment : DialogFragment() {
 
     private var answered = false

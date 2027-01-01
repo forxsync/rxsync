@@ -3,7 +3,6 @@ package org.rxsync.data
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Профиль синхронизации в JSON: запись в profiles.json и разбор из него. */
 internal object ProfileJson {
 
     fun toJson(p: Profile): JSONObject {

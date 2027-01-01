@@ -8,7 +8,6 @@ import org.rxsync.data.Profile
 /** Выборка по списку файлов на сервере (`rsync --list-only`) для связанного профиля. */
 internal object RsyncCachePlan {
 
-    /** План выборки: какие задания и с какими списками файлов выполнять. */
     class Plan(initialJobs: List<RsyncRunner.Job>) {
         var active: Boolean = false
         var planned: Boolean = false
@@ -19,7 +18,6 @@ internal object RsyncCachePlan {
         var deleted: Int = 0
     }
 
-    /** Строит план по списку файлов на сервере; при сбое оставляет обычный запуск. */
     fun fill(
         plan: Plan,
         context: Context,

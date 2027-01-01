@@ -5,8 +5,7 @@ import androidx.lifecycle.ViewModel
 import org.rxsync.data.ProfileSlot
 import org.rxsync.data.Schedule
 
-/** Состояние экрана профиля, которое живёт дольше самого экрана: сессия правки и черновик верхних
- * полей формы. Пароли в черновик не попадают. */
+/** Состояние экрана профиля, которое живёт дольше самого экрана: сессия правки и черновик верхних полей формы. */
 class EditProfileState : ViewModel() {
 
     var curKey: String = ""

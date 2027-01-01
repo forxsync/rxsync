@@ -39,7 +39,6 @@ class ProfileFormUi(
     internal val onSlotSwitched: () -> Unit
 ) {
 
-    /** Поля верхней части формы: то, что есть на экране всегда. */
     class Fields(
         val name: EditText,
         val direction: Spinner,
@@ -56,8 +55,6 @@ class ProfileFormUi(
         val deletePlain: CheckBox,
         val encPass: EditText
     ) {
-        /** Поля, которые есть на экране всегда: изменение — правка. Поля блоков (ViewStub)
-         * подключаются при раздувании блока. */
         fun textFields(): List<EditText> = listOf(name, host, source, destination, optionsView, encPass)
     }
 
@@ -92,7 +89,6 @@ class ProfileFormUi(
         f.encPass.setText(if (Secrets.hasEncPassword(activity, p.id)) SecretFieldUi.MASK else "")
     }
 
-    /** Поля формы из черновика (экран пересоздан, правки не сохранены). */
     fun applyDraft() {
         val f = fields
         f.name.setText(state.name)
@@ -179,7 +175,6 @@ class ProfileFormUi(
         rsyncAuthPassword = blocks.rsshAuthPos() == 1
     )
 
-    /** Поля формы → текущий слот + сохранение всех затронутых слотов в профиль. */
     fun persist() {
         val p = profile()
         val f = fields

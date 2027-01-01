@@ -5,7 +5,6 @@ import android.util.Base64
 import org.rxsync.crypto.KeystoreSecret
 import androidx.core.content.edit
 
-/** Пароли rsync и FTP по профилям. */
 object Secrets {
     private const val PREFS = "rxsync_secrets"
     private const val RSYNC = "pass_"
@@ -107,7 +106,6 @@ object Secrets {
         prefs(context).edit { putBoolean(ENCPWD_CHANGED + profileId, true) }
     }
 
-    /** Менялся ли пароль шифрования с прошлой доставки индекса архива. */
     fun encPasswordChanged(context: Context, profileId: String): Boolean =
         prefs(context).getBoolean(ENCPWD_CHANGED + profileId, false)
 
@@ -128,7 +126,6 @@ object Secrets {
         }
     }
 
-    /** Перешифровывает значения, оставшиеся открытым текстом от версий до 0.3.0. */
     fun migrateLegacy(context: Context) {
         val p = prefs(context)
         for (key in p.all.keys) {

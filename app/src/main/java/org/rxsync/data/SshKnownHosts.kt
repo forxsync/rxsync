@@ -97,7 +97,6 @@ object SshKnownHosts {
         }
     }
 
-    /** Сбрасывает доверие: при следующем подключении отпечаток спросят заново. */
     fun forget(context: Context, host: String, port: Int) {
         synchronized(lock) {
             ensureFile(context)
