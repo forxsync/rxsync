@@ -19,9 +19,9 @@ def hasReleaseSigning = keystorePropsFile != null
 // Внутренние (dev) сборки: buildType debug, свой пакет org.rxsync.app.debug и своя
 // (debug) подпись, versionName вида «<devBase>-dev.N», versionCode из отдельного диапазона
 // 1 000 000 + N. Публичную нумерацию они не занимают: её меняет только релиз
-// (0.9.1-beta — versionCode 198, 0.9.2-beta — 199 и так далее).
+// (0.9.1-beta — versionCode 198, 0.9.2-beta — 199, 0.9.3-beta — 200 и так далее).
 // Номер внутренней сборки — rxsync.devBuild в gradle.properties (или RXSYNC_DEV_BUILD).
-def devBase = '0.9.2'
+def devBase = '0.9.3'
 def devBuild = 1
 def devRaw = System.getenv('RXSYNC_DEV_BUILD') ?: project.findProperty('rxsync.devBuild')
 if (devRaw != null && devRaw.toString().trim().isInteger()) {
@@ -36,8 +36,8 @@ android {
         applicationId "org.rxsync.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 199
-        versionName = "0.9.2-beta"
+        versionCode = 200
+        versionName = "0.9.3-beta"
         vectorDrawables.useSupportLibrary = true
         // Инструментальные тесты (app/src/androidTest) — запускаются на устройстве.
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
