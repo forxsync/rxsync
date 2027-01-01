@@ -85,7 +85,7 @@ class TrashActivity : ThemedActivity() {
         val sides = sides()
         uiScope.launch {
             val res = withContext(Dispatchers.IO) {
-                var error = false
+                val failed = ArrayList<Boolean>()
                 val out = ArrayList<Pair<TrashEntry, Boolean>>()
                 for (local in sides) {
                     var ops: FileOps? = null
@@ -98,7 +98,7 @@ class TrashActivity : ThemedActivity() {
                         }
                         if (expired > 0) TrashCleanup.log(app, profile.id, Str.get(R.string.trash_log_expire, expired))
                     } catch (e: Exception) {
-                        error = true
+                        failed.add(local)
                     } finally {
                         try {
                             ops?.close()
@@ -107,29 +107,34 @@ class TrashActivity : ThemedActivity() {
                     }
                 }
                 out.sortByDescending { TrashRules.dateMillis(it.first.date) ?: 0L }
-                if (error && out.isEmpty()) null else out
+                out to failed
             }
             if (isFinishing || isDestroyed) return@launch
             entries.clear()
             sideOf.clear()
-            if (res != null) {
-                for ((e, local) in res) {
-                    entries.add(e)
-                    sideOf[e] = local
-                }
+            for ((e, local) in res.first) {
+                entries.add(e)
+                sideOf[e] = local
             }
             adapter.notifyDataSetChanged()
-            if (res == null) {
+            val failedSides = res.second
+            if (failedSides.isNotEmpty() && entries.isEmpty()) {
                 binding.trashStatus.text = getString(R.string.browser_error, getString(R.string.browser_ftp_error))
                 binding.trashClear.isEnabled = false
             } else if (entries.isEmpty()) {
                 binding.trashStatus.text = getString(R.string.trash_empty)
                 binding.trashClear.isEnabled = false
             } else {
-                binding.trashStatus.text = getString(
+                val size = getString(
                     R.string.trash_size, entries.size,
                     BrowserFragment.formatSize(this@TrashActivity, TrashOps.totalSize(entries))
                 )
+                binding.trashStatus.text = if (failedSides.isEmpty()) size else {
+                    val names = failedSides.joinToString(", ") {
+                        getString(if (it) R.string.main_switch_device else R.string.main_switch_server)
+                    }
+                    getString(R.string.trash_partial, size, names)
+                }
                 binding.trashClear.isEnabled = true
             }
             if (clearOnOpen) {
@@ -204,7 +209,7 @@ class TrashActivity : ThemedActivity() {
                     positive = getString(R.string.ops_replace),
                     negative = getString(R.string.common_cancel)
                 )
-                else -> toast(getString(R.string.trash_restore_fail, e.name))
+                else -> toast(getString(R.string.trash_restore_fail, restoreError.ifEmpty { e.name }))
             }
         }
     }
@@ -216,7 +221,7 @@ class TrashActivity : ThemedActivity() {
                 toast(getString(R.string.trash_restored, e.original))
                 load()
             } else {
-                toast(getString(R.string.trash_restore_fail, e.name))
+                toast(getString(R.string.trash_restore_fail, restoreError.ifEmpty { e.name }))
             }
         }
     }
@@ -259,6 +264,8 @@ class TrashActivity : ThemedActivity() {
         }
     }
 
+    private var restoreError: String = ""
+
     private suspend fun restore(e: TrashEntry, replace: Boolean): Int = withContext(Dispatchers.IO) {
         var ops: FileOps? = null
         try {
@@ -267,6 +274,7 @@ class TrashActivity : ThemedActivity() {
             TrashCleanup.log(applicationContext, profile.id, Str.get(R.string.trash_log_restore, e.original))
             RESTORED
         } catch (ex: Exception) {
+            restoreError = (ex.message ?: "").trim().ifEmpty { ex.javaClass.simpleName }
             FAILED
         } finally {
             try {

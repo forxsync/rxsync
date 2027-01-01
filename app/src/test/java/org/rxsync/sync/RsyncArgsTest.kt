@@ -63,6 +63,18 @@ class RsyncArgsTest {
     }
 
     @Test
+    fun buildArgsBackupDirFromTrashRoot() {
+        val p = profile()
+        p.direction = Direction.TO_SERVER
+        p.options = listOf("-v", "-r", "--backup")
+        p.optionsSet = true
+        val now = 1_800_000_000_000L
+        val dir = "/.rxsync-trash/" + org.rxsync.ops.TrashRules.dateName(now) + "/backup/Docs"
+        val args = RsyncArgs.buildArgs("rsync", p, "/a", "/b", now = now, backupDir = dir)
+        assertTrue(args.contains("--backup-dir=$dir"))
+    }
+
+    @Test
     fun buildArgsPutsExtraBeforeSourceAndTarget() {
         val p = profile()
         p.direction = Direction.LOCAL

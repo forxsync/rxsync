@@ -1,13 +1,7 @@
 package org.rxsync.ops
 
-import android.content.Context
 import org.rxsync.app.R
-import org.rxsync.data.Access
-import org.rxsync.data.Profile
-import org.rxsync.data.SshPaths
-import org.rxsync.net.SmbPaths
 import org.rxsync.ui.Str
-import org.rxsync.util.Storage
 
 /** Объект в корзине: корень стороны, папка даты, исходный путь и путь в папке даты. */
 class TrashEntry(
@@ -16,7 +10,9 @@ class TrashEntry(
     val orig: String,
     val stored: String,
     val dir: Boolean,
-    val size: Long
+    val size: Long,
+    /** Объект из ведомости приложения; false — найден в папке даты без неё (резерв rsync и т. п.). */
+    val listed: Boolean = true
 ) {
     val path: String get() = TrashRules.inTrash(root, date, stored)
 
@@ -75,16 +71,15 @@ object TrashOps {
 
     fun list(ops: FileOps, root: String, cancelled: () -> Boolean = { false }, cap: Long = CAP): List<TrashEntry> {
         val trashDir = OpsPath.join(root, TrashRules.FOLDER)
-        val dates = try {
-            ops.list(trashDir)
-        } catch (e: Exception) {
-            return emptyList()
-        }
+        val st = ops.stat(trashDir)
+        if (st == null || !st.dir) return emptyList()
+        val dates = ops.list(trashDir)
         val out = ArrayList<TrashEntry>()
         for (d in dates) {
             if (!d.dir || TrashRules.dateMillis(d.name) == null) continue
             val dateDir = OpsPath.join(trashDir, d.name)
-            val pairs = readList(ops, dateDir) ?: try {
+            val list = readList(ops, dateDir)
+            val pairs = list ?: try {
                 ops.list(dateDir).filter { it.name != TrashRules.LIST }.map { it.name to it.name }
             } catch (e: Exception) {
                 emptyList()
@@ -92,6 +87,7 @@ object TrashOps {
             val seen = HashSet<String>()
             for ((orig, stored) in pairs) {
                 if (cancelled()) return out
+                if (!TrashRules.safe(orig) || !TrashRules.safe(stored)) continue
                 val p = OpsPath.join(dateDir, stored)
                 val st = try {
                     ops.stat(p)
@@ -105,7 +101,7 @@ object TrashOps {
                     seg = if (cut < 0) "" else seg.substring(0, cut)
                 }
                 val size = if (st.dir) sizeOf(ops, p, cap) else st.size
-                out.add(TrashEntry(root, d.name, orig, stored, st.dir, size))
+                out.add(TrashEntry(root, d.name, orig, stored, st.dir, size, listed = list != null))
             }
             // Объекты, которых нет в ведомости (её не удалось записать), показываются под своим
             // именем: иначе они лежали бы в корзине невидимыми.
@@ -116,9 +112,10 @@ object TrashOps {
             }
             for (e in extra) {
                 if (cancelled()) return out
+                if (!TrashRules.safe(e.name)) continue
                 val p = OpsPath.join(dateDir, e.name)
                 val size = if (e.dir && !e.link) sizeOf(ops, p, cap) else e.size
-                out.add(TrashEntry(root, d.name, e.name, e.name, e.dir && !e.link, size))
+                out.add(TrashEntry(root, d.name, e.name, e.name, e.dir && !e.link, size, listed = false))
             }
         }
         out.sortByDescending { TrashRules.dateMillis(it.date) ?: 0L }
@@ -133,6 +130,32 @@ object TrashOps {
         mkdirs(ops, parent)
         val have = ops.stat(dest)
         if (have != null && !replace) return false
+        if (have != null && have.dir && entry.dir && !entry.listed) {
+            mergeDir(ops, entry.path, dest)
+            if (!OpsRemove.tree(ops, entry.path, true, { false }) { _, _ -> }) {
+                throw OpsException(Str.get(R.string.ops_err_delete, entry.name))
+            }
+        } else {
+            moveTo(ops, entry.path, dest)
+        }
+        forget(ops, entry)
+        tidy(ops, entry)
+        return true
+    }
+
+    private fun mergeDir(ops: FileOps, src: String, dest: String) {
+        mkdirs(ops, dest)
+        for (e in ops.list(src)) {
+            val from = OpsPath.join(src, e.name)
+            val to = OpsPath.join(dest, e.name)
+            val have = ops.stat(to)
+            if (e.dir && !e.link && have?.dir == true) mergeDir(ops, from, to) else moveTo(ops, from, to)
+        }
+    }
+
+    private fun moveTo(ops: FileOps, from: String, dest: String) {
+        val parent = OpsPath.parent(dest)
+        val have = ops.stat(dest)
         var old: String? = null
         if (have != null) {
             OpsReplace.sweep(ops, parent)
@@ -141,21 +164,19 @@ object TrashOps {
             old = oldPath
         }
         try {
-            ops.rename(entry.path, dest)
+            ops.rename(from, dest)
         } catch (e: Exception) {
-            // Возврат не вышел — старый объект остаётся на месте.
             if (old != null) {
                 try {
                     ops.rename(old, dest)
-                } catch (ignored: Exception) {
+                } catch (e2: Exception) {
+                    val text = (e.message ?: "").trim().ifEmpty { e.javaClass.simpleName }
+                    throw OpsException(Str.get(R.string.ops_err_kept, text, OpsPath.name(old)))
                 }
             }
             throw e
         }
         if (old != null) OpsRemove.tree(ops, old, have?.dir == true, { false }) { _, _ -> }
-        forget(ops, entry)
-        tidy(ops, entry)
-        return true
     }
 
     fun remove(ops: FileOps, entry: TrashEntry) {
@@ -169,17 +190,17 @@ object TrashOps {
     /** Очищает корзину стороны [root]: все папки дат и их содержимое. Возвращает число объектов. */
     fun clear(ops: FileOps, root: String, cancelled: () -> Boolean = { false }): Int {
         val trashDir = OpsPath.join(root, TrashRules.FOLDER)
-        val entries = try {
-            ops.list(trashDir)
-        } catch (e: Exception) {
-            return 0
-        }
+        val st = ops.stat(trashDir)
+        if (st == null || !st.dir) return 0
+        val entries = ops.list(trashDir)
         var n = 0
         for (e in entries) {
             if (cancelled()) return n
-            if (OpsRemove.tree(ops, OpsPath.join(trashDir, e.name), e.dir && !e.link, cancelled) { _, _ -> }) n++
+            val p = OpsPath.join(trashDir, e.name)
+            val isDate = e.dir && TrashRules.dateMillis(e.name) != null
+            val count = if (isDate) objectsIn(ops, p) else 1
+            if (OpsRemove.tree(ops, p, e.dir && !e.link, cancelled) { _, _ -> }) n += count
         }
-        // Пустая папка корзины больше не нужна.
         try {
             if (ops.list(trashDir).isEmpty()) ops.delete(trashDir, true)
         } catch (ignored: Exception) {
@@ -187,24 +208,32 @@ object TrashOps {
         return n
     }
 
-    /** Удаляет папки дат старше срока хранения [days] суток. Возвращает число удалённых объектов. */
+    /** Удаляет папки дат старше срока хранения [days] суток. Возвращает число удалённых объектов.
+     * Срок считается от конца суток удаления: объект хранится не меньше [days] полных суток. */
     fun expire(ops: FileOps, root: String, days: Int, now: Long, cancelled: () -> Boolean = { false }): Int {
         val trashDir = OpsPath.join(root, TrashRules.FOLDER)
-        val dates = try {
-            ops.list(trashDir)
-        } catch (e: Exception) {
-            return 0
-        }
+        val st = ops.stat(trashDir)
+        if (st == null || !st.dir) return 0
+        val dates = ops.list(trashDir)
         val limit = days.toLong() * DAY_MS
         var n = 0
         for (d in dates) {
             if (cancelled()) return n
             if (!d.dir) continue
             val t = TrashRules.dateMillis(d.name) ?: continue
-            if (now - t < limit) continue
-            if (OpsRemove.tree(ops, OpsPath.join(trashDir, d.name), true, cancelled) { _, _ -> }) n++
+            if (now - (t + DAY_MS) < limit) continue
+            val p = OpsPath.join(trashDir, d.name)
+            val count = objectsIn(ops, p)
+            if (OpsRemove.tree(ops, p, true, cancelled) { _, _ -> }) n += count
         }
         return n
+    }
+
+    /** Объекты в папке даты: её верхние элементы без ведомости. */
+    private fun objectsIn(ops: FileOps, dateDir: String): Int = try {
+        ops.list(dateDir).count { it.name != TrashRules.LIST }
+    } catch (e: Exception) {
+        1
     }
 
     fun exists(ops: FileOps, root: String): Boolean = try {
@@ -340,28 +369,4 @@ object TrashOps {
     private const val CAP = 4L * 1024 * 1024 * 1024
     private const val MAX_COPIES = 999
     private const val MAX_WALK = 20000
-}
-
-/** Где лежит корзина стороны профиля: на устройстве — в верхней папке общей памяти, на сервере — в
- * корне модуля или корня профиля, у SMB — в корне общей папки (шары). */
-object TrashSite {
-
-    /** Верхняя папка стороны для объекта с путём [serverPath] (путь на сервере, у SFTP — с корнем). */
-    fun rootOf(app: Context, profile: Profile, local: Boolean, serverPath: String): String = when {
-        local -> Storage.topDir(app)
-        profile.access == Access.SFTP -> SshPaths.normalize(profile.sshRoot)
-        profile.access == Access.SMB -> SmbPaths.ROOT + SmbPaths.shareOf(serverPath)
-        else -> "/"
-    }
-
-    fun rootsOf(app: Context, profile: Profile, local: Boolean, ops: FileOps): List<String> = when {
-        local -> listOf(Storage.topDir(app))
-        profile.access == Access.SFTP -> listOf(SshPaths.normalize(profile.sshRoot))
-        profile.access == Access.SMB -> try {
-            ops.list(SmbPaths.ROOT).filter { it.dir }.map { SmbPaths.ROOT + it.name }
-        } catch (e: Exception) {
-            emptyList()
-        }
-        else -> listOf("/")
-    }
 }

@@ -16,7 +16,8 @@ internal object RsyncArgs {
         source: String,
         target: String,
         extra: List<String> = emptyList(),
-        now: Long = System.currentTimeMillis()
+        now: Long = System.currentTimeMillis(),
+        backupDir: String? = null
     ): List<String> {
         val args = ArrayList<String>()
         args.add(rsyncPath)
@@ -33,12 +34,14 @@ internal object RsyncArgs {
             val t = opt.trim()
             if (t.isNotEmpty() && t != "-8") args.add(t)
         }
-        // «Резервная папка»: заменяемые и удаляемые файлы rsync сам уводит в корзину профиля
-        // рядом с папкой назначения.
+        // «Резервная папка»: заменяемые и удаляемые файлы rsync уводит в корзину профиля.
+        // Путь с «/» (корень корзины) rsync считает от корня модуля или подключения; без него —
+        // от папки назначения.
         if (opts.any { it.trim() == "--backup" || it.trim() == "-b" } &&
             opts.none { it.trim().startsWith("--backup-dir") }
         ) {
-            args.add("--backup-dir=${TrashRules.FOLDER}/${TrashRules.dateName(now)}")
+            val dir = backupDir ?: "${TrashRules.FOLDER}/${TrashRules.dateName(now)}"
+            args.add("--backup-dir=$dir")
         }
         if (profile.direction != Direction.LOCAL && profile.protocol != Protocol.SSH) {
             args.add("--port=${profile.port}")

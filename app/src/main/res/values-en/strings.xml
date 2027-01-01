@@ -979,15 +979,16 @@
     <string name="trash_log_warn">Trash is larger than 1 GB: %1$s</string>
     <string name="trash_log_clear_fail">Trash not emptied: the server is unavailable</string>
     <string name="trash_profile_cleared">Profile trash emptied (objects: %1$d, %2$s)</string>
+    <string name="trash_partial">%1$s · unavailable: %2$s</string>
     <string name="trash_profile_clear_fail">The server is unavailable — automatic trash cleanup was not done, delete unneeded files manually</string>
     <string name="trash_warn_title">Profile trash is larger than 1 GB</string>
     <string name="trash_warn_text" tools:ignore="PluralsCandidate">The trash holds %1$s. Unneeded objects can be deleted now or later: “Empty trash” in the “⋮” menu of the profile card. Objects older than %2$d days are deleted automatically.</string>
     <string name="trash_warn_later">Not now</string>
     <string name="settings_trash_days">Trash retention, days</string>
     <string name="settings_trash_days_note">From 1 to 30 days, 30 by default. Expired objects are deleted when the browsing window opens, when the “Trash” window opens and before a new deletion.</string>
-    <string name="tip_set_trash_days_text">How many days to keep objects deleted to the profile trash. 30 days by default, 1 to 30 can be set. No background service is needed: expired objects are deleted when the browsing window of this side opens, when the “Trash” window opens and before a new deletion. The trash size is not limited; above 1 GB a warning with the “Empty trash” button is shown once.</string>
+    <string name="tip_set_trash_days_text">How many days to keep objects deleted to the profile trash. 30 days by default, 1 to 30 can be set. An object is kept at least the given number of full days. No background service is needed: expired objects are deleted when the browsing window of this side opens, when the “Trash” window opens and before a new deletion. The trash size is not limited; above 1 GB a warning with the “Empty trash” button is shown once.</string>
     <string name="browser_menu_trash">Trash</string>
     <string name="rsopt_backup">backup folder: replaced and deleted files</string>
-    <string name="rsopt_backup_desc">rsync itself moves replaced and deleted files to the hidden folder .rxsync-trash; the folder is excluded from syncing; an rsync daemon module or rrsync may forbid the option.</string>
+    <string name="rsopt_backup_desc">rsync itself moves replaced and deleted files to the hidden folder .rxsync-trash in the root of the side — the same place as the profile trash, so the reserve is visible in the "Trash" window; the folder is excluded from syncing; an rsync daemon module or rrsync may forbid the option.</string>
     <string name="trash_move_fail_reason">Reason: %1$s</string>
 </resources>
