@@ -591,9 +591,9 @@ screen first makes a trial run. If more files would be deleted than set in the s
 (50 by default), the app stops and asks for confirmation ("Many files to delete", the number
 of files and the threshold); "Continue" starts the sync. Confirmation is asked on runs
 started from the main screen and from a shortcut. In a batch, from the tile and on a
-scheduled run the guard does not apply. On an external Intent launch above the threshold
-the run is cancelled and the profile log gets "External launch cancelled: mass deletion
-guard — files to delete: N (threshold M).".
+scheduled run the guard does not apply. On an external Intent launch the guard does not ask:
+if more than the threshold would be deleted, or if the trial pass failed, the run is
+cancelled and the profile log gets "External launch cancelled: …".
 
 6. Running, stopping and batch
 ------------------------------
@@ -649,7 +649,9 @@ guard — files to delete: N (threshold M).".
   the schedule; it can be granted in the app's system settings. Without it the profile log
   gets "External launch: the system did not allow
   starting the background service…". Then send the same Intent as an Activity start or open
-  Rxsync yourself: the app opens and runs the profile.
+  Rxsync yourself: the app opens and runs the profile (app shortcuts always work, while an
+  external Intent as an Activity start is accepted only when the «Allow external launch»
+  checkbox is on).
 
 7. Profile card: tags and badges
 --------------------------------
@@ -991,8 +993,8 @@ update, a time or time zone change the schedule is recalculated.
 --delete (not encrypted) the app makes a trial run and asks for confirmation if more files
 would be deleted than set in "Delete no more than this many files per run" (50 by default;
 0 — do not check the threshold). A batch, the tile and a scheduled run go without a
-question; on an external Intent launch above the threshold the run is cancelled and
-recorded in the log.
+question; on an external Intent launch the run is cancelled and recorded in the log if more
+than the threshold would be deleted or the check failed.
 
 "Trash retention, days" (1) — how many days to keep objects deleted to the
 trash: 1 to 30. Expired objects (and the leftovers of the old trash in the root) are deleted

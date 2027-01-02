@@ -63,7 +63,7 @@ internal object Shortcuts {
     }
 
     private fun build(context: Context, id: String, label: String, batch: Boolean, profileId: String?): ShortcutInfo {
-        val i = Intent(context, MainActivity::class.java).setAction(ExternalRun.ACTION)
+        val i = Intent(context, MainActivity::class.java).setAction(ExternalRun.SHORTCUT_ACTION)
         if (batch) i.putExtra(ExternalRun.EXTRA_BATCH, true) else i.putExtra(ExternalRun.EXTRA_PROFILE, profileId)
         val short = if (label.length > MAX_LABEL) label.substring(0, MAX_LABEL - 1) + "…" else label
         return ShortcutInfo.Builder(context, id)

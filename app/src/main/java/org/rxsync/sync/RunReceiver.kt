@@ -19,10 +19,10 @@ class RunReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val app = context.applicationContext
         try {
-            if (!AppSettings.externalRun(app)) return
             when (intent?.action) {
-                ExternalRun.ACTION -> startRequest(app, intent)
-                RunAlarm.ACTION -> startIds(app, intent)
+                ExternalRun.ACTION -> if (AppSettings.externalRun(app)) startRequest(app, intent)
+                RunAlarm.ACTION ->
+                    if (AppSettings.externalRun(app)) startIds(app, intent) else onDenied(app, intent)
             }
         } catch (e: Exception) {
             Diag.warn("RunReceiver", e)
@@ -36,6 +36,14 @@ class RunReceiver : BroadcastReceiver() {
         val key = extras?.getString(ExternalRun.EXTRA_PROFILE)
         val picked = ExternalRun.pick(ProfileStore.all(), key, batch)
         start(context, picked.map { it.id }, retry = true)
+    }
+
+    /** Повтор по будильнику после выключения галки: запрос не теряется молча — причина идёт в журнал. */
+    private fun onDenied(context: Context, intent: Intent) {
+        val ids = intent.getStringArrayListExtra(RunAlarm.EXTRA_IDS).orEmpty()
+        ProfileStore.init(context)
+        val text = context.getString(R.string.ext_off_note)
+        for (id in ids) RsyncRunner.appendNote(context, id, text)
     }
 
     private fun startIds(context: Context, intent: Intent) {
