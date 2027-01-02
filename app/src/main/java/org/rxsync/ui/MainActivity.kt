@@ -199,11 +199,18 @@ class MainActivity : ThemedActivity(), BrowserHost {
         )
     }
 
-    /** Запуск извне: экран открыт по Intent действия [ExternalRun.ACTION] — ярлык, Tasker и
-     * подобные. Запрос выполняется один раз, затем Intent очищается. */
+    /** Запуск извне: экран открыт по Intent действия [ExternalRun.ACTION] (Tasker и подобные)
+     * или [ExternalRun.SHORTCUT_ACTION] (ярлыки). Запрос выполняется один раз, затем Intent
+     * очищается. Внешний запуск принимается только при галке «Разрешить внешний запуск». */
     internal fun handleExternalRun() {
         val i = intent ?: return
-        if (i.action != ExternalRun.ACTION) return
+        val shortcut = i.action == ExternalRun.SHORTCUT_ACTION
+        if (!shortcut && i.action != ExternalRun.ACTION) return
+        if (!shortcut && !AppSettings.externalRun(this)) {
+            setIntent(Intent(this, MainActivity::class.java))
+            Toast.makeText(this, R.string.ext_off, Toast.LENGTH_LONG).show()
+            return
+        }
         val extras = i.extras
         val batch = when (val v = extras?.get(ExternalRun.EXTRA_BATCH)) {
             null -> false

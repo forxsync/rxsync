@@ -192,7 +192,11 @@ class SyncService : Service() {
                 null
             }
             val limit = AppSettings.deleteGuardCount(this)
-            if (check != null && check.ok && DeleteGuard.over(check.deleted, limit)) {
+            if (check == null || !check.ok) {
+                RsyncRunner.appendNote(this, profile.id, getString(R.string.ext_guard_failed_note))
+                return
+            }
+            if (DeleteGuard.over(check.deleted, limit)) {
                 RsyncRunner.appendNote(this, profile.id, getString(R.string.ext_guard_note, check.deleted, limit))
                 return
             }

@@ -7,6 +7,9 @@ object ExternalRun {
 
     const val ACTION = "org.rxsync.app.action.RUN"
 
+    /** Ярлыки приложения: своё действие, чтобы не смешивать их с внешним запуском. */
+    const val SHORTCUT_ACTION = "org.rxsync.app.action.SHORTCUT"
+
     /** Код или имя профиля. */
     const val EXTRA_PROFILE = "profile"
 

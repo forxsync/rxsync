@@ -84,9 +84,13 @@ internal object TrashWork {
             }
         }
 
-    /** Очистка корзин сторон [sides]: сколько объектов убрано. */
-    suspend fun clear(app: Context, profile: Profile, sides: List<Boolean>): Int = withContext(Dispatchers.IO) {
+    /** Итог очистки корзин: сколько объектов убрано и какие стороны не удалось очистить. */
+    class Cleared(val count: Int, val failed: List<Boolean>)
+
+    /** Очистка корзин сторон [sides]; сбой стороны пишется в журнал профиля, а не теряется. */
+    suspend fun clear(app: Context, profile: Profile, sides: List<Boolean>): Cleared = withContext(Dispatchers.IO) {
         var count = 0
+        val failed = ArrayList<Boolean>()
         for (local in sides) {
             var ops: FileOps? = null
             try {
@@ -95,11 +99,14 @@ internal object TrashWork {
                     count += TrashOps.clear(ops, root)
                 }
             } catch (e: Exception) {
+                failed.add(local)
+                val reason = (e.message ?: "").trim().ifEmpty { e.javaClass.simpleName }
+                TrashCleanup.log(app, profile.id, Str.get(R.string.trash_log_clear_error, reason))
             } finally {
                 close(ops)
             }
         }
-        count
+        Cleared(count, failed)
     }
 
     private fun close(ops: FileOps?) {
