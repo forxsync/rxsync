@@ -192,13 +192,17 @@ class SyncService : Service() {
                 null
             }
             val limit = AppSettings.deleteGuardCount(this)
-            if (check == null || !check.ok) {
-                RsyncRunner.appendNote(this, profile.id, getString(R.string.ext_guard_failed_note))
-                return
-            }
-            if (DeleteGuard.over(check.deleted, limit)) {
-                RsyncRunner.appendNote(this, profile.id, getString(R.string.ext_guard_note, check.deleted, limit))
-                return
+            val deleted = if (check != null && check.ok) check.deleted else 0
+            when (ExternalRun.guard(check != null && check.ok, deleted, limit)) {
+                ExternalRun.Guard.FAILED -> {
+                    RsyncRunner.appendNote(this, profile.id, getString(R.string.ext_guard_failed_note))
+                    return
+                }
+                ExternalRun.Guard.OVER -> {
+                    RsyncRunner.appendNote(this, profile.id, getString(R.string.ext_guard_note, deleted, limit))
+                    return
+                }
+                ExternalRun.Guard.RUN -> {}
             }
         }
         // Ведомый пары продолжает уведомление ведущего: одно уведомление на всю пару.

@@ -9,6 +9,7 @@ import android.graphics.drawable.Icon
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.createBitmap
 import org.rxsync.app.R
+import org.rxsync.data.AppSettings
 import org.rxsync.data.Diag
 import org.rxsync.data.ProfileStore
 import org.rxsync.sync.ExternalRun
@@ -65,6 +66,7 @@ internal object Shortcuts {
     private fun build(context: Context, id: String, label: String, batch: Boolean, profileId: String?): ShortcutInfo {
         val i = Intent(context, MainActivity::class.java).setAction(ExternalRun.SHORTCUT_ACTION)
         if (batch) i.putExtra(ExternalRun.EXTRA_BATCH, true) else i.putExtra(ExternalRun.EXTRA_PROFILE, profileId)
+        i.putExtra(ExternalRun.EXTRA_SHORTCUT_TOKEN, AppSettings.shortcutToken(context))
         val short = if (label.length > MAX_LABEL) label.substring(0, MAX_LABEL - 1) + "…" else label
         return ShortcutInfo.Builder(context, id)
             .setShortLabel(short)

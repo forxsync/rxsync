@@ -16,6 +16,26 @@ object ExternalRun {
     /** Запуск всех профилей, как по кнопке «▶» в шапке: "true", "1" или "yes". */
     const val EXTRA_BATCH = "batch"
 
+    /** Признак ярлыков: случайное значение из настроек, чужое приложение его не знает. */
+    const val EXTRA_SHORTCUT_TOKEN = "shortcutToken"
+
+    /** Итог предохранителя при внешнем запуске. */
+    enum class Guard { RUN, OVER, FAILED }
+
+    /** Принимается ли запуск: внешний — по галке «Разрешить внешний запуск», ярлык — по признаку. */
+    fun accept(action: String?, enabled: Boolean, tokenOk: Boolean): Boolean = when (action) {
+        ACTION -> enabled
+        SHORTCUT_ACTION -> tokenOk
+        else -> false
+    }
+
+    /** Итог пробного прохода предохранителя: не удался — отмена, больше порога — отмена, иначе запуск. */
+    fun guard(ok: Boolean, deleted: Int, limit: Int): Guard = when {
+        !ok -> Guard.FAILED
+        limit > 0 && deleted > limit -> Guard.OVER
+        else -> Guard.RUN
+    }
+
     fun wantBatch(value: String?): Boolean =
         value?.trim()?.lowercase() in setOf("true", "1", "yes")
 

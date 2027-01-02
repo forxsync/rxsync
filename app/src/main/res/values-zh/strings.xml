@@ -500,7 +500,7 @@
     <string name="tip_set_delete_guard_text">每次带删除多余文件的运行之前，应用先试运行：rsync 只报告它会删除目标中的多少个文件。如果该数量超过阈值，运行会停止并请求确认。保护不适用于加密配置文件或没有删除多余文件的配置文件。确认只会在从主屏幕或快捷方式启动时询问；通过 Intent 的外部启动超过阈值时，运行会被取消，原因记入配置文件日志；定时运行、磁贴和批量运行不使用保护。</string>
     <string name="ext_guard_note">外部启动已取消：大量删除保护 —— 要删除的文件：%1$d（阈值 %2$d）。</string>
     <string name="ext_guard_failed_note">外部启动已取消：无法检查要删除的文件数（大量删除保护）。</string>
-    <string name="tip_set_external_text" tools:ignore="TypographyDashes">开启后，其他应用可以通过携带动作 org.rxsync.app.action.RUN 的广播请求启动同步（Tasker 等）。关闭时（默认），此类请求会被忽略。\n\n风险：请求可来自设备上的任何应用 —— 它可以启动任意活动的配置文件或一次启动全部配置文件。启动在后台进行，不会打开 Rxsync 窗口。\n\n运行条件（充电、电量、流量节省、Wi-Fi）同样适用于外部启动。\n\n外部启动时大批删除保护不会请求确认：启动前应用会先试运行，如果要删除的文件超过阈值，启动会被取消，并在配置文件日志中添加带原因的「已跳过」一行。\n\n长按应用图标的快捷方式和快捷设置磁贴不受此复选框影响。发送广播请求时务必指定包名 org.rxsync.app —— 否则 Android 8 及更新版本不会在后台把它送达应用。</string>
+    <string name="tip_set_external_text" tools:ignore="TypographyDashes">开启后，其他应用可以通过携带动作 org.rxsync.app.action.RUN 的广播请求启动同步（Tasker 等）。关闭时（默认），此类请求会被忽略。\n\n风险：请求可来自设备上的任何应用 —— 它可以启动任意活动的配置文件或一次启动全部配置文件。启动在后台进行，不会打开 Rxsync 窗口。\n\n运行条件（充电、电量、流量节省、Wi-Fi）同样适用于外部启动。\n\n外部启动时大批删除保护不会请求确认：启动前应用会先试运行，如果要删除的文件超过阈值或检查失败，启动会被取消，并在配置文件日志中添加带原因的「已跳过」一行。\n\n长按应用图标的快捷方式和快捷设置磁贴不受此复选框影响。快捷方式请求仅在带有存储在应用设置中的随机标记时才会被接受，因此其他应用无法以这种方式启动快捷方式。发送广播请求时务必指定包名 org.rxsync.app —— 否则 Android 8 及更新版本不会在后台把它送达应用。</string>
     <string name="menu_clone">克隆配置文件</string>
     <string name="menu_deactivate">停用配置文件</string>
     <string name="menu_delete">删除配置文件</string>

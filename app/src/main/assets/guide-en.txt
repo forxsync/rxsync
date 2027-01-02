@@ -625,7 +625,9 @@ cancelled and the profile log gets "External launch cancelled: …".
 
 ### External launch: shortcuts, tile and Intent
 
-• Shortcuts — a long press on the Rxsync icon in the app list (Android 8 and later):
+• Shortcuts — a long press on the Rxsync icon in the app list (Android 8 and later; a shortcut
+  request is accepted only with a random token from the app settings, so another app cannot
+  launch a shortcut this way):
   "Run all profiles" and one shortcut per active configured profile (as many as the system
   allows — usually 4–5 items). A shortcut opens the main screen and runs the profile under
   the same rules as the "▶" button.
@@ -1054,9 +1056,10 @@ icon, the tile in Quick Settings and a broadcast Intent from other apps — see 
 and networks, charging, Data Saver) apply here as well.
 
 "Allow external launch" (off) — accept a broadcast Intent from other apps (Tasker and
-similar). Shortcuts and the tile work regardless of this checkbox. Risk: any app on the
-device can start synchronization; such a launch does not ask for the mass deletion guard
-confirmation — above the threshold it is cancelled and recorded in the log.
+similar). Shortcuts (with the random token) and the tile work regardless of this checkbox.
+Risk: any app on the device can start synchronization; such a launch does not ask for the
+mass deletion guard confirmation — above the threshold or on a failed check it is cancelled
+and recorded in the log.
 
 "Quick Settings tile: what to run" — a list: "All profiles" or one of the active
 configured profiles. The chosen action is run by the "Rxsync" tile in the Quick Settings
