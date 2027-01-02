@@ -168,6 +168,16 @@ object AppSettings {
         prefs(context).edit { putBoolean("externalRun", value) }
     }
 
+    /** Признак ярлыков: случайное значение, создаётся один раз и хранится в настройках. */
+    fun shortcutToken(context: Context): String {
+        val p = prefs(context)
+        val cur = p.getString("shortcutToken", "") ?: ""
+        if (cur.isNotEmpty()) return cur
+        val token = java.util.UUID.randomUUID().toString().replace("-", "")
+        p.edit { putString("shortcutToken", token) }
+        return token
+    }
+
     /** Предохранитель массового удаления: включён и порог числа удаляемых файлов. */
     fun deleteGuard(context: Context): Boolean = prefs(context).getBoolean("deleteGuard", true)
 

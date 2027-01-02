@@ -32,6 +32,28 @@ class ExternalRunTest {
     }
 
     @Test
+    fun accept_checks_action_and_gate() {
+        // Внешний запуск — только по галке; ярлык — только по признаку, галка не нужна.
+        assertTrue(ExternalRun.accept(ExternalRun.ACTION, enabled = true, tokenOk = false))
+        assertFalse(ExternalRun.accept(ExternalRun.ACTION, enabled = false, tokenOk = true))
+        assertTrue(ExternalRun.accept(ExternalRun.SHORTCUT_ACTION, enabled = false, tokenOk = true))
+        assertFalse(ExternalRun.accept(ExternalRun.SHORTCUT_ACTION, enabled = true, tokenOk = false))
+        assertFalse(ExternalRun.accept(null, enabled = true, tokenOk = true))
+        assertFalse(ExternalRun.accept("org.rxsync.app.action.OTHER", enabled = true, tokenOk = true))
+    }
+
+    @Test
+    fun guard_cancels_on_failed_check_and_over_threshold() {
+        assertEquals(ExternalRun.Guard.FAILED, ExternalRun.guard(ok = false, deleted = 0, limit = 50))
+        assertEquals(ExternalRun.Guard.FAILED, ExternalRun.guard(ok = false, deleted = 999, limit = 50))
+        assertEquals(ExternalRun.Guard.OVER, ExternalRun.guard(ok = true, deleted = 51, limit = 50))
+        assertEquals(ExternalRun.Guard.RUN, ExternalRun.guard(ok = true, deleted = 50, limit = 50))
+        assertEquals(ExternalRun.Guard.RUN, ExternalRun.guard(ok = true, deleted = 0, limit = 50))
+        // Порог 0 — не проверяется.
+        assertEquals(ExternalRun.Guard.RUN, ExternalRun.guard(ok = true, deleted = 1000, limit = 0))
+    }
+
+    @Test
     fun want_batch_reads_text_values() {
         assertTrue(ExternalRun.wantBatch("true"))
         assertTrue(ExternalRun.wantBatch("1"))

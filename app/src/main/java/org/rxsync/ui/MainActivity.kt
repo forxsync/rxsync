@@ -204,11 +204,13 @@ class MainActivity : ThemedActivity(), BrowserHost {
      * очищается. Внешний запуск принимается только при галке «Разрешить внешний запуск». */
     internal fun handleExternalRun() {
         val i = intent ?: return
-        val shortcut = i.action == ExternalRun.SHORTCUT_ACTION
-        if (!shortcut && i.action != ExternalRun.ACTION) return
-        if (!shortcut && !AppSettings.externalRun(this)) {
+        val action = i.action
+        val shortcut = action == ExternalRun.SHORTCUT_ACTION
+        if (!shortcut && action != ExternalRun.ACTION) return
+        val tokenOk = shortcut && i.getStringExtra(ExternalRun.EXTRA_SHORTCUT_TOKEN) == AppSettings.shortcutToken(this)
+        if (!ExternalRun.accept(action, AppSettings.externalRun(this), tokenOk)) {
             setIntent(Intent(this, MainActivity::class.java))
-            Toast.makeText(this, R.string.ext_off, Toast.LENGTH_LONG).show()
+            if (!shortcut) Toast.makeText(this, R.string.ext_off, Toast.LENGTH_LONG).show()
             return
         }
         val extras = i.extras
