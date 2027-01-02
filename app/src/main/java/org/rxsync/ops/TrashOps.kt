@@ -31,6 +31,7 @@ object TrashOps {
         now: Long,
         cancelled: () -> Boolean,
         onFail: (String, Exception) -> Unit,
+        onItem: (OpsItem) -> Unit = {},
         onMoved: (OpsItem) -> Unit
     ): Int {
         if (items.isEmpty()) return 0
@@ -49,15 +50,18 @@ object TrashOps {
         var done = 0
         for (it in items) {
             if (cancelled()) break
+            onItem(it)
             val rel = TrashRules.relative(root, it.path)
             if (rel == null) {
                 onFail(it.path, OpsException(Str.get(R.string.trash_fail_outside)))
                 continue
             }
             try {
+                // Папки пути объекта в корзине создаются до проверки свободного имени: проверять
+                // объект в ещё не существующей папке нельзя (FTP-сервер отвечает ошибкой листинга).
+                mkdirs(ops, OpsPath.parent(OpsPath.join(dateDir, rel)))
                 val stored = freeStored(ops, dateDir, rel)
                 val dest = TrashRules.inTrash(root, date, stored)
-                mkdirs(ops, OpsPath.parent(dest))
                 ops.rename(it.path, dest)
                 record(ops, dateDir, rel, stored)
                 onMoved(it)
@@ -100,7 +104,7 @@ object TrashOps {
                     val cut = seg.lastIndexOf('/')
                     seg = if (cut < 0) "" else seg.substring(0, cut)
                 }
-                val size = if (st.dir) sizeOf(ops, p, cap) else st.size
+                val size = if (st.dir) sizeOf(ops, p, cap, cancelled) else st.size
                 out.add(TrashEntry(root, d.name, orig, stored, st.dir, size, listed = list != null))
             }
             // Объекты, которых нет в ведомости (её не удалось записать), показываются под своим
@@ -114,7 +118,7 @@ object TrashOps {
                 if (cancelled()) return out
                 if (!TrashRules.safe(e.name)) continue
                 val p = OpsPath.join(dateDir, e.name)
-                val size = if (e.dir && !e.link) sizeOf(ops, p, cap) else e.size
+                val size = if (e.dir && !e.link) sizeOf(ops, p, cap, cancelled) else e.size
                 out.add(TrashEntry(root, d.name, e.name, e.name, e.dir && !e.link, size, listed = false))
             }
         }
@@ -158,7 +162,6 @@ object TrashOps {
         val have = ops.stat(dest)
         var old: String? = null
         if (have != null) {
-            OpsReplace.sweep(ops, parent)
             val oldPath = OpsPath.join(parent, OpsReplace.oldName(ops, parent))
             ops.rename(dest, oldPath)
             old = oldPath
@@ -245,12 +248,8 @@ object TrashOps {
     private fun freeStored(ops: FileOps, dateDir: String, rel: String): String {
         for (n in 1..MAX_COPIES) {
             val stored = TrashRules.copyPath(rel, n)
-            val busy = try {
-                ops.stat(OpsPath.join(dateDir, stored)) != null
-            } catch (e: Exception) {
-                true
-            }
-            if (!busy) return stored
+            // Сбой связи — ошибка переноса: иначе каждая из 999 проверок заново ждала бы сервер.
+            if (ops.stat(OpsPath.join(dateDir, stored)) == null) return stored
         }
         throw OpsException(Str.get(R.string.trash_fail_busy))
     }
@@ -343,12 +342,13 @@ object TrashOps {
         }
     }
 
-    private fun sizeOf(ops: FileOps, path: String, cap: Long): Long {
+    private fun sizeOf(ops: FileOps, path: String, cap: Long, cancelled: () -> Boolean): Long {
         var sum = 0L
         val stack = ArrayList<String>()
         stack.add(path)
         var guard = 0
         while (stack.isNotEmpty()) {
+            if (cancelled()) return sum
             if (sum >= cap || guard++ > MAX_WALK) return cap
             val p = stack.removeAt(stack.size - 1)
             val entries = try {
@@ -357,6 +357,7 @@ object TrashOps {
                 continue
             }
             for (e in entries) {
+                if (cancelled()) return sum
                 val child = OpsPath.join(p, e.name)
                 if (e.dir && !e.link) stack.add(child) else sum += e.size
                 if (sum >= cap) return cap

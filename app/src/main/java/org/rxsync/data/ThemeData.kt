@@ -170,7 +170,7 @@ data class ThemeData(
                 if (dark) {
                     bg = 0xFF000000.toInt(); card = 0xFF000000.toInt(); accent = 0xFF33FF33.toInt()
                 } else {
-                    bg = 0xFFFFFFFF.toInt(); card = 0xFFFFFFFF.toInt(); accent = 0xFF007A00.toInt()
+                    bg = 0xFFFFFFFF.toInt(); card = 0xFFFFFFFF.toInt(); accent = 0xFF00A000.toInt()
                 }
             } else {
                 // Утилитарное: чёрный, белый и оттенки серого.

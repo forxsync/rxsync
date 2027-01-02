@@ -18,7 +18,8 @@ class OpsEngine(
 
     private val oneSpace = sameSpace || src === dst
 
-    private val swept = HashSet<String>()
+    /** Скрытые имена, созданные этим заданием: путь → сторона. Убираются в конце задания. */
+    private val own = LinkedHashMap<String, FileOps>()
 
     fun copy(items: List<OpsItem>, destDir: String): OpsSummary {
         begin(items, true)
@@ -104,8 +105,9 @@ class OpsEngine(
         // Замена: новая копия пишется под скрытым временным именем, старый объект не тронут.
         val target = try {
             if (replace) {
-                sweepOnce(dst, destParent)
-                OpsPath.join(destParent, OpsReplace.partName(dst, destParent, name))
+                val part = OpsPath.join(destParent, OpsReplace.partName(dst, destParent, name))
+                own[part] = dst
+                part
             } else dest
         } catch (e: Exception) {
             rep.fail(srcPath, e)
@@ -129,9 +131,12 @@ class OpsEngine(
             // Замена неполной копией не делается: старая остаётся, временная убирается.
             if (cancelled() || rep.failures.size != before || rep.skipped != skipBefore) {
                 cleanup(target, dir)
+                own.remove(target)
                 return false
             }
-            if (!putInPlace(target, dest, dir, have != null && have.dir, srcPath)) return false
+            val placed = putInPlace(target, dest, dir, have != null && have.dir, srcPath)
+            own.remove(target)
+            if (!placed) return false
             return rep.failures.size == before && rep.skipped == skipBefore
         }
         if (dir && cancelled()) {
@@ -167,7 +172,6 @@ class OpsEngine(
      * null — замена удалась, иначе — ошибка (старый объект возвращается на место). */
     private fun renameOver(ops: FileOps, from: String, dest: String, oldDir: Boolean): Exception? {
         val parent = OpsPath.parent(dest)
-        sweepOnce(ops, parent)
         val oldPath = try {
             OpsPath.join(parent, OpsReplace.oldName(ops, parent))
         } catch (e: Exception) {
@@ -175,24 +179,23 @@ class OpsEngine(
         }
         val e0 = tryRename(ops, dest, oldPath)
         if (e0 != null) return e0
+        own[oldPath] = ops
         val e = tryRename(ops, from, dest)
         if (e != null) {
             // Старый объект возвращается на место; если и это не вышло — сообщаем, под каким
-            // скрытым именем он остался.
+            // скрытым именем он остался, и не убираем его в конце задания.
+            own.remove(oldPath)
             if (tryRename(ops, oldPath, dest) == null) return e
             val text = (e.message ?: "").trim().ifEmpty { e.javaClass.simpleName }
             return OpsException(Str.get(R.string.ops_err_kept, text, OpsPath.name(oldPath)))
         }
         OpsRemove.tree(ops, oldPath, oldDir, { false }) { _, _ -> }
+        own.remove(oldPath)
         return null
     }
 
     private fun cleanup(path: String, dir: Boolean) {
         OpsRemove.tree(dst, path, dir, { false }) { _, _ -> }
-    }
-
-    private fun sweepOnce(ops: FileOps, dir: String) {
-        if (swept.add(ops.hashCode().toString() + "|" + dir)) OpsReplace.sweep(ops, dir)
     }
 
     private fun copyChildren(srcDir: String, destDir: String, depth: Int) {
@@ -312,7 +315,23 @@ class OpsEngine(
 
     private fun end(): OpsSummary {
         if (cancelled()) rep.stopped = true
+        sweepOwn()
         return rep.summary()
+    }
+
+    /** Убирает скрытые имена, созданные этим заданием и оставшиеся в папках. Чужие имена
+     * и остатки прошлых заданий не трогаются. */
+    private fun sweepOwn() {
+        if (own.isEmpty()) return
+        for ((path, ops) in own) {
+            val st = try {
+                ops.stat(path)
+            } catch (e: Exception) {
+                null
+            } ?: continue
+            OpsRemove.tree(ops, path, st.dir && !st.link, { false }) { _, _ -> }
+        }
+        own.clear()
     }
 
     private fun begin(items: List<OpsItem>, estimate: Boolean) {

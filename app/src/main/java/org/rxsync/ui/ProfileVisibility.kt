@@ -27,6 +27,7 @@ object ProfileVisibility {
         val rsshAuth: Boolean,
         val rsshHostKey: Boolean,
         val advanced: Boolean,
+        val trashDir: Boolean,
         val sshRoot: Boolean,
         val rsshRoot: Boolean,
         val remoteRsync: Boolean,
@@ -64,7 +65,9 @@ object ProfileVisibility {
             rsshLogin = !useBrowseLogin,
             rsshAuth = !useBrowseAuth,
             rsshHostKey = !useBrowseLogin,
-            advanced = serverVisible && (sftp || sshRsync),
+            // Спойлер опытных настроек нужен у любого серверного профиля: папка корзины есть у всех.
+            advanced = serverVisible,
+            trashDir = serverVisible,
             sshRoot = serverVisible && sftp,
             rsshRoot = serverVisible && sshRsync && !sameConn,
             remoteRsync = serverVisible && sshRsync,

@@ -55,7 +55,8 @@ class ProfileCommitTest {
         cur: ProfileSlot = slot(),
         follower: Boolean = false,
         encrypt: Boolean = true,
-        options: List<String> = listOf("--delete")
+        options: List<String> = listOf("--delete"),
+        filters: List<String> = listOf("cache/", "+ keep.tmp")
     ) = ProfileCommit.Form(
         slots = linkedMapOf("cur" to cur),
         cur = cur,
@@ -64,6 +65,7 @@ class ProfileCommitTest {
         network = Network.INTERNET,
         follower = follower,
         options = options,
+        filters = filters,
         encrypt = encrypt,
         deletePlain = encrypt,
         schedEnabled = true,
@@ -93,6 +95,7 @@ class ProfileCommitTest {
         assertEquals("rsync", p.sshRsyncPath)
         assertEquals(listOf("--delete"), p.options)
         assertTrue(p.optionsSet)
+        assertEquals(listOf("cache/", "+ keep.tmp"), p.filters)
         assertTrue(p.encrypt)
         assertTrue(p.deletePlain)
         assertTrue(p.schedEnabled)

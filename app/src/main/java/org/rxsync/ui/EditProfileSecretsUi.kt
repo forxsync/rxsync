@@ -40,6 +40,7 @@ internal fun EditProfileBlocks.capture() {
         slot.rsyncSshKeyId = state.selectedRsshKeyId
     }
     if (vAdvanced != null) {
+        state.trashDir = trashDirEdit.text.toString().trim()
         slot.sshRoot = SshPaths.normalize(sshRootEdit.text.toString())
         slot.rsyncSshRoot = SshPaths.normalize(rsshRootEdit.text.toString())
         slot.sshRsyncPath = ProfileForm.sshRsyncPath(rsyncRemotePath.text.toString().trim())

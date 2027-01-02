@@ -292,19 +292,19 @@ class OpsEngineTest {
     }
 
     @Test
-    fun copyReplaceSweepsLeftoverPart() {
+    fun copyReplaceKeepsForeignHiddenNames() {
         val ops = MemOps()
         ops.file("/a/f.txt", "новое")
         ops.file("/b/f.txt", "старое")
-        ops.file("/b/.f.txt.rxsync-part-0a1b2c", "обрывок")
-        ops.file("/b/.rxsync-old-0a1b2c", "обрывок")
+        // Имена по шаблону приложения, но не созданные этим заданием: их не трогаем.
+        ops.file("/b/.f.txt.rxsync-part-0a1b2c", "чужой")
+        ops.file("/b/.rxsync-old-0a1b2c", "чужой")
         val res = OpsEngine(ops, ops, TestEvents { OpsChoice.REPLACE })
             .copy(listOf(item("/a/f.txt")), "/b")
         assertEquals(1, res.done)
         assertEquals("новое", ops.text("/b/f.txt"))
-        assertNull(ops.text("/b/.f.txt.rxsync-part-0a1b2c"))
-        assertNull(ops.text("/b/.rxsync-old-0a1b2c"))
-        assertFalse(hasTemp(ops))
+        assertEquals("чужой", ops.text("/b/.f.txt.rxsync-part-0a1b2c"))
+        assertEquals("чужой", ops.text("/b/.rxsync-old-0a1b2c"))
     }
 
     @Test

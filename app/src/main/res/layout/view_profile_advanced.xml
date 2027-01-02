@@ -39,6 +39,24 @@
             android:visibility="gone">
 
             <TextView
+                android:id="@+id/label_trash_dir"
+                style="@style/FieldLabel"
+                android:text="@string/profile_trash_dir_label" />
+
+            <EditText
+                android:id="@+id/edit_trash_dir"
+                style="@style/FieldInput"
+                android:inputType="textUri"
+                android:hint="@string/profile_trash_dir_hint"
+                android:importantForAutofill="no" />
+
+            <TextView
+                android:id="@+id/trash_dir_note"
+                style="@style/SettingNote"
+                android:layout_marginLeft="0dp"
+                android:text="@string/profile_trash_dir_note" />
+
+            <TextView
                 android:id="@+id/label_ssh_root"
                 style="@style/FieldLabel"
                 android:text="@string/profile_root_sftp_label" />

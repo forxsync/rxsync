@@ -162,7 +162,7 @@ internal fun EditProfileActivity.initSections() {
             profile = { profile },
             fields = ProfileFormUi.Fields(
                 name, direction, netLan, netInternet, host, access, source, destination,
-                optionsView, protocol, ftpCompat, encryptCheck, deletePlain, encPass
+                optionsView, filtersView, protocol, ftpCompat, encryptCheck, deletePlain, encPass
             ),
             isFollower = { isFollower() },
             selectedDir = { selectedDir() },

@@ -133,6 +133,47 @@ object AppSettings {
         prefs(context).edit { putBoolean(K_NOTIF_PROMPT_SHOWN, value) }
     }
 
+    /** Условие запуска «только при зарядке». */
+    fun chargeOnly(context: Context): Boolean = prefs(context).getBoolean("condChargeOnly", false)
+
+    fun setChargeOnly(context: Context, value: Boolean) {
+        prefs(context).edit { putBoolean("condChargeOnly", value) }
+    }
+
+    /** Условие запуска «заряд не ниже, %»: 0 — не проверять. */
+    fun batteryMin(context: Context): Int = prefs(context).getInt("condBatteryMin", 0).coerceIn(0, 100)
+
+    fun setBatteryMin(context: Context, value: Int) {
+        prefs(context).edit { putInt("condBatteryMin", value.coerceIn(0, 100)) }
+    }
+
+    /** Условие запуска «не запускать при экономии трафика». */
+    fun dataSaverRule(context: Context): Boolean = prefs(context).getBoolean("condDataSaver", false)
+
+    fun setDataSaverRule(context: Context, value: Boolean) {
+        prefs(context).edit { putBoolean("condDataSaver", value) }
+    }
+
+    /** Что запускает плитка быстрых настроек: код профиля; пусто — все профили. */
+    fun tileProfile(context: Context): String = prefs(context).getString("tileProfile", "") ?: ""
+
+    fun setTileProfile(context: Context, id: String) {
+        prefs(context).edit { putString("tileProfile", id) }
+    }
+
+    /** Предохранитель массового удаления: включён и порог числа удаляемых файлов. */
+    fun deleteGuard(context: Context): Boolean = prefs(context).getBoolean("deleteGuard", true)
+
+    fun setDeleteGuard(context: Context, value: Boolean) {
+        prefs(context).edit { putBoolean("deleteGuard", value) }
+    }
+
+    fun deleteGuardCount(context: Context): Int = prefs(context).getInt("deleteGuardCount", 50)
+
+    fun setDeleteGuardCount(context: Context, count: Int) {
+        prefs(context).edit { putInt("deleteGuardCount", count) }
+    }
+
     fun trashDays(context: Context): Int =
         org.rxsync.ops.TrashRules.clampDays(prefs(context).getInt(K_TRASH_DAYS, org.rxsync.ops.TrashRules.DAYS_DEFAULT))
 

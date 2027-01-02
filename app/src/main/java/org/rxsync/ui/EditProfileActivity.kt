@@ -37,6 +37,7 @@ class EditProfileActivity : ThemedActivity(), BrowserHost {
     internal lateinit var source: EditText
     internal lateinit var destination: EditText
     internal lateinit var optionsView: EditText
+    internal lateinit var filtersView: EditText
     internal lateinit var labelSource: TextView
     internal lateinit var labelDest: TextView
 
@@ -133,6 +134,7 @@ class EditProfileActivity : ThemedActivity(), BrowserHost {
         source = binding.editSource
         destination = binding.editDestination
         optionsView = binding.editOptions
+        filtersView = binding.editFilters
         labelSource = binding.labelSource
         labelDest = binding.labelDest
 
@@ -249,6 +251,7 @@ class EditProfileActivity : ThemedActivity(), BrowserHost {
         internal const val PASS_MASK = SecretFieldUi.MASK
 
         internal const val CONFIRM_CHANGES = "edit:changes"
+        internal const val CONFIRM_TRASH = "edit:trash"
         internal const val CONFIRM_DELETE_WARN = "edit:delete_warn"
         internal const val CONFIRM_GONE = "edit:gone"
         internal const val CONFIRM_OPTIONS = "edit:options"

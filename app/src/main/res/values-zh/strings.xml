@@ -47,6 +47,9 @@
     <string name="net_search_progress">正在搜索局域网中的设备…</string>
     <string name="profile_access_label">访问类型</string>
     <string name="profile_advanced_title">高级设置</string>
+    <string name="profile_trash_dir_label">回收站文件夹</string>
+    <string name="profile_trash_dir_hint">留空 — 配置文件夹</string>
+    <string name="profile_trash_dir_note">留空 — 使用配置文件夹：目标文件夹（“从设备到服务器”）或源的最上层文件夹（“从服务器到设备”）。路径写法与目标路径相同：FTP/FTPS 从登录文件夹起，SFTP 从配置的路径根目录起，SMB 为“/共享/文件夹”。填写“/”时回收站位于根目录。</string>
     <string name="profile_close_discard">不保存并关闭</string>
     <string name="profile_delete_plain">删除设备上的未加密中转数据</string>
     <string name="profile_dest_label">目标</string>
@@ -76,6 +79,12 @@
     <string name="profile_net_search">搜索网络</string>
     <string name="profile_options_pick">rsync 选项</string>
     <string name="profile_options_title">附加 rsync 选项</string>
+    <string name="profile_filters_title">文件过滤器</string>
+    <string name="profile_filters_hint">每行一个掩码，«+ 掩码» 表示包含</string>
+    <string name="edit_filter_bad">第 %1$d 行：请检查过滤规则</string>
+    <string name="edit_trash_moved_title">回收站将被清空并移动</string>
+    <string name="edit_trash_moved_msg">原文件夹中的回收站将被自动清空，之后删除的对象会放入新的文件夹。继续？</string>
+    <string name="edit_trash_moved_yes">继续</string>
     <string name="profile_protocol_label">同步协议</string>
     <string name="profile_root_rsync_label">路径根目录（rsync）</string>
     <string name="profile_root_rsync_note">rsync 用户被限制的服务器文件夹（例如 rrsync -ro /var/backups/rxsync）。通常为「/」。</string>
@@ -98,6 +107,7 @@
     <string name="profile_sched_note">定时任务只运行已启用且配置好的配置文件。已停用的配置文件会被跳过。</string>
     <string name="profile_sched_own">自定义计划</string>
     <string name="profile_schedule_title">定时同步</string>
+    <string name="service_run_title">同步</string>
     <string name="profile_source_label">源</string>
     <string name="profile_source_pick">选择源</string>
     <string name="profile_ssh_auth_label">登录方式（SSH）</string>
@@ -168,6 +178,29 @@
     <string name="settings_wifi_ssid_hint">Wi-Fi 网络名称：每行一个或用逗号分隔。\n例如：HomeWiFi, Office_5G</string>
     <string name="settings_wifi_ssid_note">多个网络 — 用逗号分隔或每行一个。大小写敏感。此功能需要定位权限。</string>
     <string name="settings_wifi_ssid_only">仅指定 SSID</string>
+    <string name="settings_charge_only">仅充电时运行</string>
+    <string name="settings_charge_only_note">仅在手机充电时运行同步（手动、批量、定时及外部启动）。</string>
+    <string name="settings_battery_min">电量不低于以下百分比时运行，%</string>
+    <string name="settings_battery_min_hint">0 —— 不检查</string>
+    <string name="settings_data_saver">流量节省模式下不运行</string>
+    <string name="settings_data_saver_note">当系统开启流量节省模式或当前网络为按流量计费时（移动网络或在系统中标记为计费的网络）不运行同步。</string>
+    <string name="cond_err_charge">同步仅允许在充电时运行，而手机当前未在充电。</string>
+    <string name="cond_err_battery">电量低于允许值：仅在电量不低于 %1$d %% 时才运行同步。</string>
+    <string name="cond_err_data_saver">已开启流量节省模式：「流量节省模式下不运行」设置已禁用同步。</string>
+    <string name="cond_err_metered">当前网络按流量计费：「流量节省模式下不运行」设置已禁用同步。</string>
+    <string name="settings_external_title">外部启动</string>
+    <string name="settings_external_note">从其他应用和系统工具启动配置文件：快捷方式 —— 长按应用图标；磁贴 —— 在快捷设置中；Intent（Tasker 等）—— 动作 org.rxsync.app.action.RUN，附带 profile 字段（配置文件名或代码）或 batch=true（全部配置文件）。</string>
+    <string name="settings_tile_action">快捷设置磁贴：运行什么</string>
+    <string name="settings_tile_note">需要手动把「Rxsync」磁贴添加到快捷设置面板：它会出现在磁贴列表中。</string>
+    <string name="tile_all">全部配置文件</string>
+    <string name="tile_nothing">没有配置文件</string>
+    <string name="ext_blocked_note">外部启动：系统不允许启动后台服务。请打开 Rxsync 并手动运行配置文件</string>
+    <string name="ext_failed_note">外部启动：无法启动后台服务</string>
+    <string name="ext_not_found">未找到配置文件或已停用。</string>
+    <string name="tip_set_charge_only_text" tools:ignore="TypographyDashes">如果开启，仅在手机充电时（连接充电器或无线充电器）才启动同步。\n\n该限制适用于所有配置文件和所有启动方式：手动、批量、定时、快捷方式、磁贴及外部 Intent。手动或批量运行时，Rxsync 会显示原因消息并且不启动任何任务；定时运行时该配置文件会被跳过，并在其日志中添加一行「已跳过。…」。\n\n如果关闭（默认），不检查充电。\n\n旁边还可以设置最低电量——「电量不低于以下百分比时运行」。</string>
+    <string name="tip_set_battery_min_text" tools:ignore="TypographyDashes">最低电量百分比：只有当电量不低于所设值时才会启动同步。0（默认）—— 不检查。\n\n该限制适用于所有启动方式：手动、批量、定时、快捷方式、磁贴及外部 Intent。\n\n电量在启动时从系统电池信息读取。如果系统未提供电量，则跳过检查，不阻止运行。\n\n取值为 0 到 100；空白或无效的值会恢复为已保存的值。</string>
+    <string name="tip_set_data_saver_text" tools:ignore="TypographyDashes">如果开启，当系统开启流量节省模式或手机处于按流量计费的网络（移动网络或在系统中标记为计费的 Wi-Fi 网络）时不启动同步。\n\n该限制适用于所有启动方式：手动、批量、定时、快捷方式、磁贴及外部 Intent。\n\n如果关闭（默认），不检查流量节省。</string>
+    <string name="tip_set_tile_text" tools:ignore="TypographyDashes">快捷设置中的 Rxsync 磁贴运行什么：全部配置文件（与顶部「▶」按钮相同）或一个选定的配置文件。\n\n磁贴需要手动添加：打开快捷设置面板，然后「编辑」（铅笔图标），把「Rxsync」磁贴拖入面板。具体菜单名称可能因机型而异。\n\n磁贴上显示所选配置文件的名字或「全部配置文件」（Android 10 及更高版本）。\n\n从磁贴启动同样遵守通用设置：配置文件是否启用，以及网络、充电和流量节省的限制。\n\n也可以通过其他应用（Tasker 等）以广播 Intent 启动 Rxsync：动作为 org.rxsync.app.action.RUN，附带 profile 字段（配置文件名或代码）或 batch=true（全部配置文件）；还可以通过长按应用图标出现的快捷方式启动。\n\n发送广播 Intent 时请务必指定包名 org.rxsync.app——否则 Android 8 及更高版本不会把它送达后台运行的应用。</string>
     <string name="tip_edit_direction_text">文件夹从何处复制到何处。\n\n• 「从设备到服务器」——源在手机上，目标在服务器上。\n• 「从服务器到设备」——源在服务器上，目标在手机上。\n• 「仅在设备上」——两端都在手机上，不需要服务器。\n\n每个方向和网络各自保存设置：可以为局域网和互联网分别配置配置文件，并在两者之间切换。\n\n关联（中转）配置文件只有「从设备到服务器」和「仅在设备上」两个方向：它的源始终是主配置文件的目标。</string>
     <string name="tip_edit_direction_title">同步方向</string>
     <string name="tip_label_access_text">Rxsync 如何浏览服务器上的文件夹以选择源和目标。\n\n• 「FTP」——不加密的普通 FTP。只适合家庭或可信的局域网。\n• 「FTPS」——加密的 FTP（AUTH TLS）。首次连接时 Rxsync 会显示服务器证书指纹并询问是否信任；指纹在配置文件的「服务器证书（FTPS）」区块中显示并可重置；访问类型选择框下方显示上次连接的 TLS 版本：TLS 1.2/1.3 为绿色，TLS 1.0/1.1 会以警告标出。对于使用 TLS 1.0/1.1 的旧服务器有「兼容模式（仅使用过时的 TLS 1.1/1.0）」复选框：不勾选时只提供 TLS 1.3/1.2。\n• 「SFTP」——通过 SSH 浏览。以上方式中最安全，推荐用于互联网上的服务器。浏览窗口打开期间，SSH 连接和 SFTP 通道保持打开：切换文件夹不会重新连接。\n• 「Rsync（守护进程）」——通过 rsync 守护进程浏览：顶部是模块列表，模块内是文件夹和文件。浏览仅供查看：没有标记、文件操作和回收站；「新建文件夹」在模块允许写入（read only = no）时创建文件夹，否则守护进程会拒绝。要让同步时的误删除可以撤销，请在 rsync 附加选项中启用「备份文件夹」选项。没有持续连接：每次切换都是一次独立的列表请求，无需握手。此时同步协议就是 rsync 守护进程，守护进程设置和 rsync 附加选项紧接在访问类型下方——位于选择来源与目标之前。\n• 「SMB」——Windows 和 Samba 共享（SMB2/3），仅限本地网络：文件夹浏览和文件操作。仅支持 SMB1 的旧 NAS 无法使用。服务器支持时自动启用加密；来宾登录（登录名留空）不加密。访问类型下方会显示 SMB 版本和加密算法：加密时为绿色，未加密时为橙色。同步本身不走 SMB——仍使用下方设置中的协议。\n\n浏览仅用于选择文件夹和路径。同步本身使用下面设置中的协议；访问类型为「Rsync（守护进程）」时不选择协议。</string>
@@ -199,6 +232,7 @@
     <string name="tip_label_schedule_text">「按计划运行配置文件」（默认关闭）——配置文件是否参与定时运行。不勾选时，配置文件只能手动或批量运行。\n\n关联（中转）配置文件在其上方有「关联任务成功完成后」勾选框（默认启用）：主配置文件成功完成后立即运行关联配置文件。\n\n此配置文件如何参与定时同步。\n\n• 「与通用设置相同」——按应用「设置」中的通用时间运行（只有一个时间）。\n• 「自定义计划」——配置文件有自己的运行时间，通用计划不适用；即使通用计划关闭，自定义计划也会生效。可以有多个时间行。\n\n如果修改或关闭通用计划，选择「与通用设置相同」的配置文件的时会保留为「自定义计划」，不再依赖通用设置。\n\n定时任务只运行已启用且配置好的配置文件。已停用的配置文件会被跳过。\n\n卡片上的「自动」标签：普通配置文件在启用「按计划运行配置文件」时显示；关联（中转）配置文件在启用「关联任务成功完成后」或有自定义计划时显示：这类配置文件会自行启动，无需手动开始。</string>
     <string name="tip_label_set_bg_text">默认情况下 Android 不允许应用在后台运行：为节省电量会停止它们（称为「省电」或「电池优化」）。因此定时同步可能无法运行。\n\n点按「允许」会打开系统「电池优化」界面和应用列表。在其中找到 Rxsync（如果没有列表，请切换「已允许」/「所有应用」——可能不同）并选择「不优化」/「无限制」。按钮右侧显示状态：「已允许」——限制已解除，「未允许」——尚未解除。\n\n如果打开的不是该界面或其中没有 Rxsync，请打开手机设置 →「电池」→「省电」（可能不同），找到 Rxsync 并选择「不优化」/「无限制」。有些手机还有单独的「自启动」设置——也建议开启，否则重启后定时任务可能不生效。\n\n首次安装时 Rxsync 会主动建议这样做；之后可以在这里打开该界面。</string>
     <string name="tip_label_set_sched_rows_text">通用运行时间：「每天」或「每周」、时间，每周时还包括星期几。\n\n点按时间可修改，点按星期几可选择其他。\n\n通用时间只有一个。各配置文件的间隔在其自身设置中指定：配置文件界面中的「自定义计划」。</string>
+    <string name="tip_label_filters_text" tools:ignore="TypographyDashes">rsync 的文件选择规则，每行一条。每行是一个路径掩码：匹配的文件和文件夹不会被复制，也不会在目标中被删除（排除）。以 «+» 开头的行则包含匹配的文件：它覆盖位于其后的排除规则。第一条匹配的规则生效，因此把通用的排除放在具体的包含之后。\n\n示例：cache/ —— 任意层级的 cache 文件夹；*.tmp —— 所有 .tmp 文件；/temp/ —— 仅来源根目录下的 temp 文件夹；+ important.tmp —— 包含 important.tmp 文件。\n\n应用的服务对象（回收站文件夹 .rxsync-trash 以及替换时的隐藏名称 .rxsync-part-…、.rxsync-old-…）始终被排除。大小限制由 --max-size 和 --min-size 选项设置。</string>
     <string name="tip_label_source_text">复制到目标的一个或多个文件夹。每个文件夹占一行；圆形文件夹按钮会打开浏览并把所选文件夹加入列表。\n\n每个源都复制到目标中同名的子文件夹：文件夹 files 会进入「目标/files」。因此目标中删除多余文件（如果 rsync 设置中启用了删除多余文件）只影响该子文件夹，而从源列表中移除的文件夹仍保留在目标中。\n\n如果来源是服务器根目录（/），子文件夹和加密档案都名为 root。</string>
     <string name="tip_label_ssh_auth_text">Rxsync 如何通过 SSH 连接服务器。\n\n• 「密钥」——用密钥登录，不需要服务器密码。密钥在 Rxsync 中创建或导入，其公钥部分只需添加到服务器一次。更安全方便，尤其适合互联网。\n• 「密码」——服务器上的普通用户密码。服务器必须允许密码登录。\n\n密钥交换为混合方式 — mlkem768x25519-sha256（ML-KEM-768 + X25519）或 sntrup761x25519-sha512（NTRU Prime + X25519），前提是服务器支持；否则使用 X25519。</string>
     <string name="tip_label_ssh_key_text">Rxsync 用于登录服务器浏览文件夹的密钥。圆形钥匙按钮会打开列表：选择已保存的密钥、从文件导入密钥或新建密钥。\n\n密钥的公钥部分必须添加到服务器一次（例如 ~/.ssh/authorized_keys）。私钥部分在设备上加密保存。</string>
@@ -266,7 +300,7 @@
     <string name="appearance_tip_mono_status">卡片上最下面一排标签（「无错误」、「错误」…）保持彩色。取消勾选后也会变灰。</string>
     <string name="appearance_tip_simple">无装饰的实用外观</string>
     <string name="appearance_tip_stripes">窗口背景上的竖条纹。「条纹间距」——条纹之间的距离，「条纹亮度」——条纹的明显程度。</string>
-    <string name="appearance_tip_term">「终端」主题——黑色屏幕和亮绿色文字。浅色侧——白色屏幕和深绿色文字。</string>
+    <string name="appearance_tip_term">「终端」主题——黑色屏幕和亮绿色文字。浅色侧——白色屏幕和绿色文字。</string>
     <string name="appearance_tip_theme">「跟随系统」——浅色或深色，与手机一致。列表显示该侧的强调色：「默认」、「蓝色」、「青色」、「绿色」、「黄色」。浅色和深色各有自己的选择。</string>
     <string name="rsopt_8_bit_names">8 位文件名</string>
     <string name="rsopt_archive_mode">归档模式</string>
@@ -279,6 +313,14 @@
     <string name="rsopt_do_not_touch_newer">不动较新的文件</string>
     <string name="rsopt_dry_run">试运行</string>
     <string name="rsopt_dry_run_without_changes">试运行，不做更改</string>
+    <string name="rsopt_max_size">文件最大大小</string>
+    <string name="rsopt_max_size_desc">大于指定大小的文件不传输，例如 100M 或 1.5G。被排除的文件既不会复制，也不会在目标中删除。</string>
+    <string name="rsopt_min_size">文件最小大小</string>
+    <string name="rsopt_min_size_desc">小于指定大小的文件不传输，例如 1K 或 10M。被排除的文件既不会复制，也不会在目标中删除。</string>
+    <string name="rsopt_value_hint">值，例如 100M</string>
+    <string name="rsopt_value_hint_min">值，例如 1K</string>
+    <string name="rsopt_value_empty">请输入选项的值</string>
+    <string name="rsopt_value_bad">选项值无效</string>
     <string name="rsopt_human_readable_sizes">尺寸易读</string>
     <string name="rsopt_human_readable_sizes_2">尺寸以易读形式显示</string>
     <string name="rsopt_keep_partial_file_on_interruption">中断时保留部分文件</string>
@@ -437,6 +479,22 @@
     <string name="main_syncing">同步中… %1$s</string>
     <string name="main_transit_base">中转</string>
     <string name="menu_activate">启用配置文件</string>
+    <string name="menu_preview">预览</string>
+    <string name="preview_title">预览</string>
+    <string name="preview_done">预览完成</string>
+    <string name="preview_enc_unavailable">加密运行不支持预览</string>
+    <string name="preview_no_changes">数据未更改。</string>
+    <string name="preview_bytes">大小：%1$s</string>
+    <string name="preview_run">运行</string>
+    <string name="preview_failed">预览失败：%1$s</string>
+    <string name="delete_guard_title">需要删除很多文件</string>
+    <string name="delete_guard_message">带删除多余文件的运行将在目标中删除文件：%1$d（阈值 %2$d）。继续吗？</string>
+    <string name="delete_guard_yes">继续</string>
+    <string name="main_checking_delete">正在检查删除…</string>
+    <string name="settings_delete_guard">大量删除保护</string>
+    <string name="settings_delete_guard_count">每次运行最多删除的文件数</string>
+    <string name="settings_delete_guard_note">带删除多余文件的运行之前，应用会先试运行；如果要删除的文件数超过指定值，应用会请求确认。0 —— 不检查阈值。</string>
+    <string name="tip_set_delete_guard_text">每次带删除多余文件的运行之前，应用先试运行：rsync 只报告它会删除目标中的多少个文件。如果该数量超过阈值，运行会停止并请求确认。保护不适用于加密配置文件或没有删除多余文件的配置文件。它只针对从主屏幕启动的运行；定时运行和批量运行不会询问。</string>
     <string name="menu_clone">克隆配置文件</string>
     <string name="menu_deactivate">停用配置文件</string>
     <string name="menu_delete">删除配置文件</string>
@@ -952,6 +1010,17 @@
     <string name="trash_empty">回收站为空</string>
     <string name="trash_menu_clear">清空回收站</string>
     <string name="trash_restore">恢复</string>
+    <string name="trash_restoring">正在恢复：%1$s</string>
+    <string name="trash_removing">正在从回收站删除：%1$s</string>
+    <string name="trash_clearing">正在清空回收站…</string>
+    <string name="trash_restore_picked">恢复（%1$d）</string>
+    <string name="trash_remove_picked">删除（%1$d）</string>
+    <string name="trash_restore_many_done">已恢复对象：%1$d</string>
+    <string name="trash_restore_many_fail">已恢复：%1$d，失败：%2$d</string>
+    <string name="trash_restore_many_conflict">位置已存在：%1$d 个。要替换吗？</string>
+    <string name="trash_remove_many_confirm">从回收站删除所选对象（%1$d）？删除后无法恢复。</string>
+    <string name="trash_remove_many_done">已从回收站删除：%1$d</string>
+    <string name="trash_remove_many_fail">已从回收站删除：%1$d，失败：%2$d</string>
     <string name="trash_size">对象：%1$d，大小：%2$s</string>
     <string name="trash_row">%1$s · %2$s</string>
     <string name="trash_warn_message">删除后无法恢复。要删除吗？</string>
@@ -959,12 +1028,13 @@
     <string name="trash_move_fail_title">无法移到回收站</string>
     <string name="trash_move_fail_msg">无法移到回收站。对象仍在原处。要永久删除吗？</string>
     <string name="trash_fail_busy">回收站位置被其他对象占用</string>
-    <string name="trash_fail_outside">对象不在浏览的最上层文件夹内</string>
+    <string name="trash_fail_outside">对象不在回收站文件夹内</string>
     <string name="trash_summary">已移到回收站：%1$d</string>
     <string name="trash_summary_fail">已移到回收站：%1$d，失败：%2$d</string>
     <string name="trash_summary_stop">已停止：移到回收站 %1$d</string>
     <string name="trash_summary_stop_fail">已停止：移到回收站 %1$d，失败：%2$d</string>
     <string name="trash_run_title">移到回收站</string>
+    <string name="trash_progress_check">正在检查回收站</string>
     <string name="trash_clear_confirm">清空回收站（对象：%1$d）？删除后无法恢复。</string>
     <string name="trash_clear_done">回收站已清空（对象：%1$d，%2$s）</string>
     <string name="trash_clear_nothing">回收站已经为空</string>
@@ -976,6 +1046,7 @@
     <string name="trash_log_move">移到回收站：%1$s</string>
     <string name="trash_log_restore">从回收站恢复：%1$s</string>
     <string name="trash_log_expire">回收站：已删除过期对象：%1$d</string>
+    <string name="trash_log_old_cleared">原文件夹中的回收站已清空：对象数 %1$d</string>
     <string name="trash_log_warn">回收站超过 1 GB：%1$s</string>
     <string name="trash_log_clear_fail">回收站未清空：服务器不可用</string>
     <string name="trash_profile_cleared">回收站已清空（对象：%1$d，%2$s）</string>
@@ -986,10 +1057,10 @@
     <string name="trash_warn_text">回收站中有 %1$s。不需要的内容可以现在或以后清理：在配置文件卡片的“⋮”菜单中选择“清空回收站”。超过 %2$d 天的对象会自动删除。</string>
     <string name="trash_warn_later">现在不</string>
     <string name="settings_trash_days">回收站保留天数</string>
-    <string name="settings_trash_days_note">1 到 30 天，默认 30 天。过期对象在打开浏览窗口、打开“回收站”窗口以及新的删除之前删除。</string>
-    <string name="tip_set_trash_days_text">移到回收站的对象保留多少天。默认 30 天，可设置 1 到 30 天。对象至少保留指定的完整天数。回收站按侧共用：设备上与所有本地配置共用，服务器上位于模块或共享的根。不需要后台服务：过期对象在打开该侧的文件夹浏览、打开“回收站”窗口以及新的删除之前删除。回收站容量不限；超过 1 GB 时显示一次提示，并有“清空回收站”按钮。</string>
+    <string name="settings_trash_days_note">1 到 30 天，默认 1 天。过期对象在打开浏览窗口、打开“回收站”窗口以及新的删除之前删除。</string>
+    <string name="tip_set_trash_days_text">移到回收站的对象保留多少天。默认 1 天，可设置 1 到 30 天。对象至少保留指定的完整天数。设备上的回收站供所有本地配置共用（共享存储的最上层文件夹）；服务器上每个配置各有一个：在目标文件夹（“从设备到服务器”）或源的最上层文件夹（“从服务器到设备”）中；回收站文件夹可在“高级设置”中指定。不需要后台服务：过期对象在打开该侧的文件夹浏览、打开“回收站”窗口以及新的删除之前删除。回收站容量不限；容量在“回收站”窗口中计算，超过 1 GB 时显示一次提示，并有“清空回收站”按钮。</string>
     <string name="browser_menu_trash">回收站</string>
     <string name="rsopt_backup">备份文件夹：被替换和删除的文件</string>
-    <string name="rsopt_backup_desc">rsync 自己把被替换和删除的文件移到该侧根目录中的隐藏文件夹 .rxsync-trash——与该侧回收站同一位置，因此备份在「回收站」窗口中可见；该文件夹不参与同步；rsync 守护进程的模块或 rrsync 可能禁止此选项。</string>
+    <string name="rsopt_backup_desc">rsync 自己把被替换和删除的文件移到配置的回收站文件夹（目标文件夹）中的隐藏文件夹 .rxsync-trash——因此备份在「回收站」窗口中可见；该文件夹不参与同步；rsync 守护进程的模块或 rrsync 可能禁止此选项。</string>
     <string name="trash_move_fail_reason">原因：%1$s</string>
 </resources>

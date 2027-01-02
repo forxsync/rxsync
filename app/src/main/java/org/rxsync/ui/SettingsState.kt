@@ -14,6 +14,9 @@ class SettingsState : ViewModel() {
 
     var pickerActive: Boolean = false
 
+    /** Коды пунктов списка «Плитка в шторке»: первым пустой — все профили. */
+    var tileIds: List<String> = emptyList()
+
     var pendingImportBytes: ByteArray? = null
 
     var pendingImport: Backup.Data? = null

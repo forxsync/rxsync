@@ -31,6 +31,7 @@ class ProfileVisibilityTest {
         assertFalse(p.rsyncAuthBlock)
         assertFalse(p.rsshBlock)
         assertFalse(p.advanced)
+        assertFalse(p.trashDir)
         assertFalse(p.sshRoot)
         assertFalse(p.rsshRoot)
         assertFalse(p.remoteRsync)
@@ -52,14 +53,17 @@ class ProfileVisibilityTest {
         assertTrue(ftp.protocolBlock)
         assertTrue(ftp.rsyncAuthBlock)
         assertFalse(ftp.rsshBlock)
-        assertFalse(ftp.advanced)
+        // Спойлер опытных настроек виден и в LAN, и у FTP/FTPS: в нём папка корзины.
+        assertTrue(ftp.advanced)
+        assertTrue(ftp.trashDir)
 
         val ftps = ProfileVisibility.plan(true, ACCESS_FTPS, PROTO_DAEMON, false, false)
         assertTrue(ftps.ftpAuth)
         assertTrue(ftps.ftpCert)
         assertTrue(ftps.ftpCompatTip)
         assertFalse(ftps.ftpPlainNote)
-        assertFalse(ftps.advanced)
+        assertTrue(ftps.advanced)
+        assertTrue(ftps.trashDir)
     }
 
     @Test
@@ -130,7 +134,7 @@ class ProfileVisibilityTest {
 
     @Test
     fun plan_rsync_daemon_shows_only_daemon_fields() {
-        // Тип доступа «Rsync (демон)»: FTP- и SSH-поля, протокол и «Дополнительно» скрыты.
+        // Тип доступа «Rsync (демон)»: FTP- и SSH-поля, протокол скрыты; в «Дополнительно» — папка корзины.
         val p = ProfileVisibility.plan(true, ACCESS_RSYNC, PROTO_SSH, true, true)
         assertFalse(p.ftpAuth)
         assertFalse(p.ftpCert)
@@ -141,7 +145,8 @@ class ProfileVisibilityTest {
         assertTrue(p.rsyncAuthBlock)
         assertFalse(p.rsshBlock)
         assertFalse(p.browseChecks)
-        assertFalse(p.advanced)
+        assertTrue(p.advanced)
+        assertTrue(p.trashDir)
         assertFalse(p.sshRoot)
         assertFalse(p.rsshRoot)
         assertFalse(p.remoteRsync)

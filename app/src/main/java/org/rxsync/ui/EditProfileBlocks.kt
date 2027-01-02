@@ -105,9 +105,10 @@ class EditProfileBlocks(
             v.findViewById<View>(R.id.rssh_hostkey_spoiler).visibility =
                 if (plan.rsshHostKey) View.VISIBLE else View.GONE
         }
-        // Спойлер опытных настроек: корни путей и путь к rsync.
+        // Спойлер опытных настроек: папка корзины, корни путей и путь к rsync.
         showBlock(binding.stubAdvanced, vAdvanced, plan.advanced) { advancedBlock }
         vAdvanced?.let { v ->
+            setVisible3(v, R.id.label_trash_dir, R.id.edit_trash_dir, R.id.trash_dir_note, plan.trashDir)
             setVisible3(v, R.id.label_ssh_root, R.id.edit_ssh_root, R.id.ssh_root_note, plan.sshRoot)
             setVisible3(v, R.id.label_rssh_root, R.id.edit_rssh_root, R.id.rssh_root_note, plan.rsshRoot)
             setVisible3(v, R.id.label_remote_rsync, R.id.edit_rsync_remote_path, R.id.rsync_path_preview, plan.remoteRsync)
@@ -238,6 +239,7 @@ class EditProfileBlocks(
 
     internal fun fillAdvanced() {
         if (vAdvanced == null) return
+        trashDirEdit.setText(state.trashDir)
         sshRootEdit.setText(slot.sshRoot.ifEmpty { "/" })
         rsshRootEdit.setText(slot.rsyncSshRoot.ifEmpty { "/" })
         rsyncRemotePath.setText(ProfileForm.sshRsyncPath(slot.sshRsyncPath))

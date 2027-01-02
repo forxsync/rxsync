@@ -381,6 +381,20 @@
                     android:src="@drawable/ic_tune"
                     app:tint="@color/lab_text_secondary" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/label_filters"
+                style="@style/FieldLabel"
+                android:text="@string/profile_filters_title" />
+
+            <EditText
+                android:id="@+id/edit_filters"
+                style="@style/FieldInput"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="@string/profile_filters_hint"
+                android:inputType="textMultiLine"
+                android:importantForAutofill="no" />
         </LinearLayout>
 
         <!-- Спойлер: корни путей и путь к rsync на сервере: раздувается по требованию (ViewStub) -->

@@ -172,6 +172,33 @@
             android:layout_marginLeft="0dp"
             android:text="@string/settings_trash_days_note" />
 
+        <!-- Предохранитель массового удаления -->
+        <CheckBox
+            android:id="@+id/set_delete_guard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="@string/settings_delete_guard"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/label_set_delete_guard_count"
+            style="@style/FieldLabel"
+            android:labelFor="@+id/set_delete_guard_count"
+            android:text="@string/settings_delete_guard_count" />
+
+        <EditText
+            android:id="@+id/set_delete_guard_count"
+            style="@style/FieldInput"
+            android:inputType="number"
+            android:maxLength="6"
+            android:importantForAutofill="no" />
+
+        <TextView
+            style="@style/SettingNote"
+            android:layout_marginLeft="0dp"
+            android:text="@string/settings_delete_guard_note" />
+
         <!-- Точные будильники: показывается на Android 12+, если расписание используется,
              а разрешения «Будильники и напоминания» нет. -->
         <LinearLayout
@@ -268,6 +295,46 @@
 
         </LinearLayout>
 
+        <!-- Условия запуска: зарядка, уровень заряда, экономия трафика -->
+        <CheckBox
+            android:id="@+id/set_charge_only"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/settings_charge_only"
+            android:textSize="15sp" />
+
+        <TextView
+            style="@style/SettingNote"
+            android:text="@string/settings_charge_only_note" />
+
+        <TextView
+            android:id="@+id/label_set_battery_min"
+            style="@style/FieldLabel"
+            android:labelFor="@+id/set_battery_min"
+            android:text="@string/settings_battery_min" />
+
+        <EditText
+            android:id="@+id/set_battery_min"
+            style="@style/FieldInput"
+            android:hint="@string/settings_battery_min_hint"
+            android:inputType="number"
+            android:maxLength="3"
+            android:textColorHint="@color/tag_text"
+            android:importantForAutofill="no" />
+
+        <CheckBox
+            android:id="@+id/set_data_saver"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="@string/settings_data_saver"
+            android:textSize="15sp" />
+
+        <TextView
+            style="@style/SettingNote"
+            android:text="@string/settings_data_saver_note" />
+
         <!-- ================= Работа в фоне ================= -->
         <TextView
             android:id="@+id/label_set_bg"
@@ -306,6 +373,13 @@
             android:text="@string/settings_bg_note"
             android:textColor="@color/lab_text_secondary"
             android:textSize="12sp" />
+
+        <!-- Внешний запуск: раздувается в onCreate (ViewStub), разметка настроек слишком большая -->
+        <ViewStub
+            android:id="@+id/set_external_stub"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout="@layout/view_settings_external" />
 
         <!-- ================= Экспорт и импорт ================= -->
         <TextView

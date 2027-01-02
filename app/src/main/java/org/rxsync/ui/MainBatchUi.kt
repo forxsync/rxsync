@@ -9,7 +9,7 @@ import org.rxsync.data.Links
 import org.rxsync.data.Profile
 import org.rxsync.data.ProfileStore
 import org.rxsync.sync.LinkedRun
-import org.rxsync.sync.NetRule
+import org.rxsync.sync.RunRule
 import org.rxsync.sync.RsyncRunner
 import org.rxsync.sync.SyncOutcome
 import org.rxsync.util.appScope
@@ -27,7 +27,7 @@ internal object MainBatchUi {
             toast(a, R.string.main_running, android.widget.Toast.LENGTH_SHORT)
             return
         }
-        NetRule.denyReason(a)?.let { reason ->
+        RunRule.denyReason(a)?.let { reason ->
             toast(a, reason, android.widget.Toast.LENGTH_LONG)
             return
         }

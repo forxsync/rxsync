@@ -47,6 +47,9 @@ class SettingsActivity : ThemedActivity(), BrowserHost {
 
     internal var loading = false
 
+    /** Список «Плитка в шторке: что запускать» из раздутого блока «Внешний запуск». */
+    internal lateinit var tileSpinner: ThemedSpinner
+
     internal lateinit var state: SettingsState
 
     override fun imeInsetEnabled(): Boolean = true
@@ -86,7 +89,11 @@ class SettingsActivity : ThemedActivity(), BrowserHost {
         export.disablePasswordSave()
 
         binding.settingsClose.setOnClickListener { finish() }
+        // Блок «Внешний запуск» раздувается сразу: подсказка «i» ставится на его подпись.
+        binding.setExternalStub.inflate()
+        tileSpinner = findViewById(R.id.set_tile_spinner)
         setupLanguage()
+        setupTile()
 
         InfoTipUi.attach(this, SettingsTips.ALL)
 
@@ -158,6 +165,8 @@ class SettingsActivity : ThemedActivity(), BrowserHost {
         super.onStop()
         if (!state.pickerActive) export.clearPassword()
         normalizeTrashDaysField()
+        normalizeDeleteGuardField()
+        normalizeBatteryMinField()
     }
 
     override fun onDestroy() {

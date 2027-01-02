@@ -5,6 +5,7 @@ import java.io.FileOutputStream
 import org.rxsync.app.R
 import org.rxsync.crypto.TransitCrypto
 import org.rxsync.data.Diag
+import org.rxsync.data.Profile
 import org.rxsync.ui.Fmt
 import org.rxsync.ui.Lang
 
@@ -85,8 +86,18 @@ internal object EncryptSourcePass {
         val oldMap = old.byPath()
 
         // 2. Обход источника: что изменилось относительно манифеста (размер и время).
-        val plan = ArrayList<ArchiveFs.PlanItem>()
-        ArchiveFs.walkFiles(src, srcName, plan, oldMap)
+        // Отбор: правила фильтров профиля и ограничения размера из его опций.
+        val all = ArrayList<ArchiveFs.PlanItem>()
+        ArchiveFs.walkFiles(src, srcName, all, oldMap)
+        val rules = profile.filters
+        val opts = if (profile.optionsSet) profile.options else Profile.DEFAULT_OPTIONS
+        val plan = ArrayList<ArchiveFs.PlanItem>(all.size)
+        val excluded = HashSet<String>()
+        for (item in all) {
+            val rel = item.path.removePrefix("$srcName/")
+            if (RsyncFilters.pick(rel, item.size, rules, opts)) plan.add(item)
+            else excluded.add(item.path)
+        }
         val changed = plan.filter { it.needsWork }
         val newPaths = plan.map { it.path }.toHashSet()
         // При «Удалять незашифрованные данные» источник после успешного запуска пуст:
@@ -104,7 +115,7 @@ internal object EncryptSourcePass {
         // Ключ записи архива так, как его считает кэш ведущего: без имени папки-источника
         // (источник связанного — это назначение ведущего, «папка на сервере/путь»).
         val entryPrefix = srcName + "/"
-        val goneOldAll = old.entries.filter { !newPaths.contains(it.path) }
+        val goneOldAll = old.entries.filter { !newPaths.contains(it.path) && !excluded.contains(it.path) }
         val goneByUser = if (keepMissing) goneOldAll.filter { ArchiveArgs.cacheKey(it.path, entryPrefix) in t.goneFromServer } else emptyList()
         val goneKept = if (keepMissing) goneOldAll.filter { ArchiveArgs.cacheKey(it.path, entryPrefix) !in t.goneFromServer } else goneOldAll
         // Записи, которые должны остаться в архиве, но их объекта нет ни на устройстве,
@@ -194,6 +205,11 @@ internal object EncryptSourcePass {
             for (e in goneOld) {
                 newEntries.add(ArchiveManifest.Entry(e.path, e.size, e.mtime, e.sha256, e.obj))
             }
+        }
+        // Исключённые фильтром файлы остаются в архиве: исключение их не удаляет.
+        for (e in old.entries) {
+            if (!excluded.contains(e.path) || !objExists(e.obj)) continue
+            newEntries.add(ArchiveManifest.Entry(e.path, e.size, e.mtime, e.sha256, e.obj))
         }
         val newManifest = ArchiveManifest(newEntries.sortedBy { it.path })
         // Уборка на назначении (--delete) — только если в рабочей папке лежат все

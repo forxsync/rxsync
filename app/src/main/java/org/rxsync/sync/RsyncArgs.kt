@@ -27,13 +27,16 @@ internal object RsyncArgs {
         // (rsync 3.0.x, протокол < 31) не знают --info=del и отвечают «unknown option».
         args.add("--info=progress2")
         args.add("-8")
-        // Папка корзины профиля не участвует в синхронизации (и защищена от --delete).
-        args.add("--exclude=${TrashRules.FOLDER}")
+        // Служебные объекты приложения (корзина, скрытые имена замены) не участвуют
+        // в синхронизации и защищены от --delete.
+        for (mask in RsyncFilters.AUTO) args.add("--exclude=$mask")
         val opts = if (profile.optionsSet) profile.options else Profile.DEFAULT_OPTIONS
         for (opt in opts) {
             val t = opt.trim()
             if (t.isNotEmpty() && t != "-8") args.add(t)
         }
+        // Правила отбора из профиля: порядок — как в списке, первое совпавшее правило главнее.
+        args.addAll(RsyncFilters.args(profile.filters))
         // «Резервная папка»: заменяемые и удаляемые файлы rsync уводит в корзину профиля.
         // Путь с «/» (корень корзины) rsync считает от корня модуля или подключения; без него —
         // от папки назначения.

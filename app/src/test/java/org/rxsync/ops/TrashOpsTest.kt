@@ -54,7 +54,7 @@ class TrashOpsTest {
         val moved = ArrayList<String>()
         val n = TrashOps.put(
             ops, root, listOf(item("/storage/Док/a.txt"), item("/storage/Док/вложенный", true)),
-            now, { false }, { p, _ -> fails.add(p) }, { moved.add(it.path) }
+            now, { false }, { p, _ -> fails.add(p) }, onMoved = { moved.add(it.path) }
         )
         assertEquals(2, n)
         assertTrue(fails.isEmpty())
@@ -172,6 +172,21 @@ class TrashOpsTest {
     }
 
     @Test
+    fun restore_keeps_foreign_hidden_name() {
+        val ops = MemOps()
+        val noFail: (String, Exception) -> Unit = { _, _ -> }
+        ops.file("/storage/a.txt", "старый")
+        TrashOps.put(ops, root, listOf(item("/storage/a.txt")), now, { false }, noFail) {}
+        ops.file("/storage/a.txt", "новый")
+        ops.file("/storage/.rxsync-old-0a1b2c", "чужой")
+        val e = TrashOps.list(ops, root).single()
+        assertTrue(TrashOps.restore(ops, e, replace = true))
+        assertEquals("старый", ops.text("/storage/a.txt"))
+        // Имя по шаблону приложения, но не созданное этой операцией, не удаляется.
+        assertEquals("чужой", ops.text("/storage/.rxsync-old-0a1b2c"))
+    }
+
+    @Test
     fun list_skips_manifest_paths_outside_date_folder() {
         val ops = MemOps()
         ops.file("/storage/${TrashRules.FOLDER}/$date/хороший.txt", "1")
@@ -262,6 +277,40 @@ class TrashOpsTest {
         assertEquals(1, TrashOps.clear(ops, root))
         assertTrue(TrashOps.list(ops, root).isEmpty())
         assertFalse(ops.dirs.contains("$root/${TrashRules.FOLDER}"))
+    }
+
+    @Test
+    fun put_nested_object_without_trash_folder_yet() {
+        val ops = MemOps()
+        ops.strictStatParent = true
+        ops.file("/storage/Док/вложенная/a.txt", "текст")
+        val fails = ArrayList<String>()
+        val n = TrashOps.put(
+            ops, root, listOf(item("/storage/Док/вложенная/a.txt")), now, { false },
+            { p, e -> fails.add("$p: ${e.message}") }, onMoved = {}
+        )
+        assertEquals(emptyList<String>(), fails)
+        assertEquals(1, n)
+        assertEquals("текст", ops.text(trash("Док/вложенная/a.txt")))
+        val e = TrashOps.list(ops, root).single()
+        assertEquals("Док/вложенная/a.txt", e.orig)
+        // Повторный перенос в ту же папку: имя занято, кладётся копия «(2)».
+        ops.file("/storage/Док/вложенная/a.txt", "второй")
+        TrashOps.put(ops, root, listOf(item("/storage/Док/вложенная/a.txt")), now, { false }, { _, _ -> }, onMoved = {})
+        assertEquals("второй", ops.text(trash("Док/вложенная/a (2).txt")))
+    }
+
+    @Test
+    fun list_stops_folder_walk_on_cancel() {
+        val ops = MemOps()
+        ops.file("/storage/Док/вложенная/b.txt", "12345")
+        val noFail: (String, Exception) -> Unit = { _, _ -> }
+        TrashOps.put(ops, root, listOf(item("/storage/Док", true)), now, { false }, noFail) {}
+        ops.listed.clear()
+        var left = 1
+        TrashOps.list(ops, root, cancelled = { left-- <= 0 })
+        assertTrue(ops.listed.isNotEmpty())
+        assertFalse(ops.listed.any { it.endsWith("/вложенная") })
     }
 
     @Test

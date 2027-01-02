@@ -70,6 +70,16 @@ internal fun MainActivity.onConfirm(id: String, action: String, extra: String?) 
         MainActivity.CONFIRM_BACKGROUND -> {
             if (action == ConfirmDialog.ACTION_POSITIVE) BackgroundWork.openAllowScreen(this)
         }
+        MainProfileMenu.CONFIRM_PREVIEW -> {
+            if (action != ConfirmDialog.ACTION_POSITIVE) return
+            val p = ProfileStore.get(extra.orEmpty()) ?: return
+            MainRunUi.startSync(this, p)
+        }
+        MainActivity.CONFIRM_DELETE_GUARD -> {
+            if (action != ConfirmDialog.ACTION_POSITIVE) return
+            val p = ProfileStore.get(extra.orEmpty()) ?: return
+            MainRunUi.startSync(this, p, guard = false)
+        }
         MainProfileMenu.CONFIRM_DELETE_LINKED -> {
             val p = ProfileStore.get(extra.orEmpty()) ?: return
             val follower = Links.followerOf(p.id)

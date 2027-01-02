@@ -2,7 +2,7 @@
 
 Rxsync syncs folders on your phone with each other and with a server: over an rsync daemon
 (port 873) or rsync over SSH, with folder browsing on the server over FTP/FTPS, SFTP (SSH), SMB or an rsync daemon.
-Version at the time of writing: 0.9.3-beta (versionCode 200).
+Version at the time of writing: 0.9.4-beta (versionCode 201).
 
 Contents
 
@@ -24,6 +24,7 @@ Contents
     - [Notifications](#notifications)
     - [Sync settings](#sync-settings)
     - [Background work](#background-work)
+    - [External launch](#external-launch)
     - [Export and import of app settings](#export-and-import-of-app-settings)
     - [Restoring encrypted data](#restoring-encrypted-data)
 
@@ -194,7 +195,7 @@ task succeeds" (on).
 | Key passphrase | only with key login: "not set" or "saved", and an input field |
 | Server key (host key) | fingerprint "trusted: SHA256:… (type)" or "not checked yet — the fingerprint will be asked on first connection", "Reset trust" |
 | Extra rsync options | the chosen options; the round sliders button opens the list (section 5) |
-| Advanced settings | "Path root (SFTP browser)", "Path root (rsync)", "Path to rsync on the server" |
+| Advanced settings | "Trash folder" (any server profile), "Path root (SFTP browser)", "Path root (rsync)", "Path to rsync on the server" |
 
 **Details:**
 
@@ -377,9 +378,13 @@ profile. On a run the path is recalculated from the rsync connection's root; if 
 outside the root, the run does not start and the log says "Path outside the rsync user's
 root: …".
 
-The "Advanced settings" spoiler holds "Path root (SFTP browser)", "Path root (rsync)" and
-"Path to rsync on the server" (default `rsync`; set `/usr/bin/rsync` if rsync is not in PATH on a
-non-interactive login).
+The "Advanced settings" spoiler holds the fields for the access type and protocol: "Trash
+folder" (in any server profile, including LAN), "Path root (SFTP browser)" (SFTP), "Path root
+(rsync)" and "Path to rsync on the server" (rsync over SSH; default `rsync`; set
+`/usr/bin/rsync` if rsync is not in PATH on a non-interactive login). The spoiler is shown in
+any server profile; "Device only" has none. "Trash folder": empty — the profile folder; the
+path is given the same way as the destination path (over FTP/FTPS from the login folder, over
+SFTP from the path root of the profile, over SMB "/share/folder"), section 4.
 
 How rsync over SSH works: the app starts its rsync 3.5.2 and passes it the helper `rxssh`
 (via `-e`). The helper connects to a Unix socket inside the app (random name and token, no
@@ -463,21 +468,38 @@ its own settings, including `--delete`.
   **Renaming** is a name field without confirmation. A name cannot be empty, ".", "..", or
   contain a slash or control characters; the same rule applies to "New folder".
 - **Trash.** "Move to trash" moves marked objects by renaming into the hidden folder
-  `.rxsync-trash` in the top folder of this side's browsing; inside it there is a date
-  folder like "31-12-2026" with the object's previous path. The folder `.rxsync-trash` is
-  not shown in browsing and is excluded from syncing. If the move cannot be done (the trash
-  location is occupied by another object or the object is outside the top browsing folder),
-  the window "Cannot move to trash" offers to delete the objects permanently; the reason is
-  shown under the message. "Delete permanently" asks a second confirmation "The objects cannot
-  be restored later. Delete?"
+  `.rxsync-trash` in the trash folder of the profile; inside it there is a date folder like
+  "31-12-2026" with the object's previous path. The folder `.rxsync-trash` is not shown in
+  browsing and is excluded from syncing. On the device the trash is common to all local
+  profiles — in the top folder of shared storage. On the server every profile has its own
+  trash: by default in the profile folder — in the destination folder for "Device to server"
+  and in the top folder of the sources for "Server to device" (with several sources it is
+  their common folder, with one source — the source itself). Another folder can be set
+  explicitly in "Advanced settings" (the "Trash folder" field): an empty field means the
+  profile folder, "/" means the root. If the trash folder has changed (for example, the
+  destination was changed), after saving a window "The trash will be cleared and moved" with
+  the buttons "Continue" and "Cancel" is shown: the trash in the old folder will be cleared
+  automatically, and new deletions will go to the new folder.
+  If the move cannot be done (the trash location is occupied by another object or the object
+  is outside the trash folder), the window "Cannot move to trash" offers to delete the objects
+  permanently; the reason is shown under the message. "Delete permanently" asks a second
+  confirmation "The objects cannot be restored later. Delete?"
   with the checkbox "Do not show this warning again".
 - **The "Trash" window** opens from the "Trash" item in the browsing window's "⋮" menu —
-  separately for the device and for the server. A list row is the deletion date and the
-  object's previous path; tapping a row offers "Restore" or "Delete" ("Replace?" if the name
-  is already taken). At the top there are the number of objects and the size, and the
-  "Empty trash" button. The trash is shared per side: on the device it is common to all local
-  profiles, on the server it is in the root of the module or share, so the window shows
-  objects of all profiles of this side. An rsync reserve has no list: such objects are shown
+  separately for the device and for the server. A list row is the object's previous path and
+  the line "size · deletion date"; tapping a row offers "Restore" or "Delete" ("Replace?"
+  if the name is already taken). At the top there are the number of objects and the size, on
+  the right a "⋮" button with the items "Refresh" and "Empty trash", at the bottom the
+  "Close" button. A long press turns on selection: checkboxes appear on the right of the
+  rows, to the left of "⋮" the "Select all" and "Clear selection" buttons, above "Close"
+  "Restore (N)" and "Delete (N)" for the marked objects; a short tap marks or unmarks an
+  object. If the name is already taken when restoring marked objects, all occupied places are
+  offered to be replaced in one window. While restoring, deleting or emptying is in progress,
+  the status line at the top shows the progress and the object's name, and the buttons are
+  disabled. On the device the trash is common to all local profiles, on the
+  server it is the trash of the profile, so the window shows the objects of this profile and
+  the leftovers of the old trash in the root if any remain from previous versions: they are
+  deleted by the retention and when the trash is emptied. An rsync reserve has no list: such objects are shown
   under their own name, and a folder restored from the reserve with replacement is not replaced
   as a whole — its files are merged into the existing folder and extra files are kept; if the
   restore is interrupted, the remaining files stay in the trash — restore again, already
@@ -485,16 +507,19 @@ its own settings, including `--delete`.
   deleted when browsing this side opens, when the
   "Trash" window opens and before a new deletion; the retention is 1 to 30 days, an object is
   kept at least the given number of full days (section
-  12). The trash size is not limited: when it becomes larger than 1 GB, a warning "Trash
-  is larger than 1 GB" is shown once with the buttons "Empty trash" and "Not now".
+  12). The trash size is not limited; it is measured in the "Trash" window, and if it is
+  larger than 1 GB, a warning "Trash is larger than 1 GB" is shown there once with the buttons
+  "Empty trash" and "Not now" (moving to trash does not measure the size — on a slow server
+  that would delay the deletion).
   Moving to trash, restoring and deleting expired objects are recorded in the profile log. A
   profile with an rsync daemon has no trash: it has no file actions and no "Trash" item.
 - **Task progress** — a window with a status line (file name, size and speed) and a
   "Stop" button; a partly written destination file is removed, a partly copied new
   folder is removed entirely, the old object being replaced stays in place until the copy
   is ready, what was done before stays. On replacement the new copy is written under a
-  hidden name and the old object is moved aside under a hidden name like `.rxsync-old-…`;
-  such leftovers after a failure are removed at the next replacement in that folder.
+  hidden name and the old object is moved aside under a hidden name like `.rxsync-old-…`.
+  Hidden names created by the task are removed by the task itself; leftovers of interrupted
+  tasks and other files with similar names are not removed.
 - **If the old object could not be put back** (the server refused to rename twice in a
   row), the result adds the hidden name under which it was left in the folder.
 - **Result** — an "Operation complete" window ("Operation finished with failures" when
@@ -512,21 +537,52 @@ modification time, `-h` human-readable sizes, `-z` compression, `-a` archive mod
 `-r`, `-t`, `--no-perms`), `--no-perms` do not change permissions, `--delete` delete extra
 files on the receiver (only in this source's subfolder; a warning on first enabling),
 `--backup` backup folder: replaced and deleted files are moved to the hidden folder
-`.rxsync-trash/<date>` in the root of the side (top folder of shared storage, root of the rsync
-connection or daemon module, share root) keeping the path from that root, so replacement and
-`--delete` become reversible and the reserve is visible in the "Trash" window (a run always adds
-`--exclude=.rxsync-trash`, and for `--backup` without its own `--backup-dir` — `--backup-dir`
-with that path; if the destination folder is outside the trash root (for example, the SFTP
-browsing root is wider than the rsync connection root), `--backup-dir` stays relative: the
-reserve is placed in the destination folder and is not visible in the "Trash" window; an
-rsync daemon module or rrsync may forbid these
+`.rxsync-trash/<date>` in the trash folder of the profile (on the device — the top folder of
+shared storage, on the server — the destination folder or the folder from "Advanced
+settings") keeping the path from that folder, so replacement and `--delete` become reversible
+and the reserve is visible in the "Trash" window (a profile with an rsync daemon has no
+"Trash" window); a run always adds `--exclude=.rxsync-trash`, and for `--backup` without its
+own `--backup-dir` — `--backup-dir` with that path; if the destination folder is outside the
+trash folder (for example, "Trash folder" points to another folder), `--backup-dir` stays
+relative: the reserve is placed in the destination folder and is not visible in the "Trash"
+window; an rsync daemon module or rrsync may forbid these
 options — then the run ends with an rsync error), `--partial` keep partial files, `-u` skip
-files newer on the receiver, `-n` dry run.
+files newer on the receiver, `-n` dry run, `--max-size` do not transfer files larger than
+the given size (e.g. `100M`), `--min-size` do not transfer files smaller than the given size
+(e.g. `1K`). Both options have a value field next to the check box; an option without a value
+is not added, a wrong value is not accepted. rsync has no file age options.
+
+**File filters** — a field under the rsync options: selection rules, one per line. A line is
+a path mask (exclusion): matching files and folders are not copied and are not deleted at
+the destination. A line starting with «+» includes matching files instead and overrides the
+exclusions below it; the first matching rule wins. A rule cannot start with «-»; a line with
+an error prevents saving the profile (a message with the line number). Examples: `cache/` —
+a cache folder at any level, `*.tmp` — all .tmp files, `/temp/` — only the temp folder in
+the source root, `+ important.tmp` — include important.tmp files. The app's service objects —
+the `.rxsync-trash` folder and hidden replacement names (`*.rxsync-part-*`,
+`*.rxsync-old-*`) — are always excluded, including under `--delete`. In an encrypted run the
+filters and the size limits from the options apply when the source files are
+collected: an excluded file does not get into the archive, and a file already in the
+archive stays there.
 
 Service options (grey, always on, not stored in the profile): `--stats`,
 `--info=progress2`, `-8`. A new profile defaults to `-v -r -t --no-perms`. In an encrypted
 run `--delete` removes outdated objects in the archive `data/` folder and `-n` does not
 apply.
+
+**Preview** — an item of the profile menu (long press on a card): a trial run without
+changes. For a non-encrypted profile rsync reports how many files it would transfer, how
+many it would delete and the size; the window shows the plan — the lines "To transfer: N
+files", "To delete: N files" and "Size: …" (if there is nothing to transfer or delete,
+"No data was changed.") — with the buttons "Run" and "Close". The preview writes its own
+log and does not overwrite the log of the last run. For
+an encrypted profile the preview is not available (a message is shown).
+
+**Mass deletion guard** — for a profile with `--delete` (not encrypted) a run from the main
+screen first makes a trial run. If more files would be deleted than set in the settings
+(50 by default), the app stops and asks for confirmation ("Many files to delete", the number
+of files and the threshold); "Continue" starts the sync. The guard does not apply in a batch
+or to a scheduled run.
 
 ## 6. Running, stopping and batch
 
@@ -542,9 +598,11 @@ apply.
   when both tasks finish.
 - An incomplete profile (no source, destination or server) does not start: badge "Error", the
   log says "Sync is not possible — configure the profile first: <reason>".
-- If "Sync over Wi-Fi only" (or "Only listed SSIDs") is on and the conditions are not met,
-  nothing starts: a manual run or batch shows a message with the reason, a scheduled run adds
-  "Skipped. …" to the log.
+- Launch limits from the general settings — "Sync over Wi-Fi only" and "Only listed SSIDs",
+  "Only while charging", "Run when battery is at least, %", "Do not run with Data Saver" —
+  apply to every profile and every way of launching: manually, in a batch, on schedule, from
+  a shortcut, a tile and from other apps. If a condition is not met, nothing starts: a manual
+  run or a batch shows a message with the reason, the rest add "Skipped. …" to the log.
 - Scheduled sync runs in the background (section 12), the app may be closed. All profiles
   work, including rsync over SSH with key or password. Profiles run one by one like a batch;
   while running, the shade
@@ -552,6 +610,30 @@ apply.
   notifications are off.
 - Each source folder is synced by a separate rsync run into its own destination subfolder —
   `destination/<source folder name>/`.
+
+### External launch: shortcuts, tile and Intent
+
+- **Shortcuts** — a long press on the Rxsync icon in the app list (Android 8 and later):
+  "Run all profiles" and one shortcut per active configured profile (as many as the system
+  allows — usually 4–5 items). A shortcut opens the main screen and runs the profile under
+  the same rules as the "▶" button.
+- **Tile** — the "Rxsync" tile in the Quick Settings panel. What it runs — all profiles or one
+  selected profile — is set in Settings, section "External launch". The tile is added to the
+  panel by hand: open the Quick Settings panel, tap "Edit" (the pencil icon) and drag the
+  "Rxsync" tile into the panel; the item name depends on the phone. On the tile (Android 10
+  and later) the name of the selected profile or "All profiles" is shown.
+- **Intent (Tasker and similar)** — a broadcast Intent with action `org.rxsync.app.action.RUN`;
+  the package `org.rxsync.app` (or the class `org.rxsync.app.sync.RunReceiver`) must be set,
+  otherwise Android 8 and later does not deliver the broadcast to a background app. Extra
+  fields: `profile` — profile code or name (a string), or `batch` — `true` (all active
+  profiles, like the "▶" button in the header). The run goes in the background, the app need
+  not open; the result comes as a notification. If Android does not allow the receiver to
+  start the service (Android 12 and later, the app is closed), the run is retried a second
+  later by an alarm — this needs the "Alarms & reminders" (exact alarms) permission, as for
+  the schedule; it can be granted in the app's system settings. Without it the profile log
+  gets "External launch: the system did not allow
+  starting the background service…". Then send the same Intent as an Activity start or open
+  Rxsync yourself: the app opens and runs the profile.
 
 ## 7. Profile card: tags and badges
 
@@ -605,11 +687,11 @@ The long-press menu on a card (also in the profile editor's **⋮**):
 - **Deactivate / Activate profile**;
 - **Clone profile** — a copy "<name> - copy N" with the same passwords; for a pair's leader
   you are asked "Clone both profiles" or "Main profile only";
-- **Empty trash** — empties the trash of the device and of the server of this profile (the
-  trash is shared per side — objects of all profiles of this side, section 4); the
-  item is missing for a profile with an rsync daemon;
+- **Empty trash** — empties the trash of the device (common to all local profiles) and the
+  trash of this profile on the server, and the leftovers of the old trash in the root if any
+  (section 4); the item is missing for a profile with an rsync daemon;
 - **Delete profile** — with confirmation, passwords are deleted too; for a pair's leader —
-  "Unlink the follower" or "Delete both". Before deletion the trash is emptied (for a pair — of both profiles; the trash is shared per side, section 4): after
+  "Unlink the follower" or "Delete both". Before deletion the trash is emptied (for a pair — of both profiles; on the device the trash is common to all local profiles, section 4): after
   the cleanup a message "Trash emptied (objects: N, size)" is shown, and if the
   server is unavailable — "The server is unavailable — automatic trash cleanup was not done,
   delete unneeded files manually", if the device storage fails — "The device trash was not
@@ -734,9 +816,11 @@ network named next to the address.
 - In an encrypted run `-n` does not apply: comparison uses size and time from the index
   and SHA-256 for changed files.
 - The trash works for the device, FTP/FTPS, SFTP and SMB; a profile with an rsync
-  daemon has none. The trash is shared per side: on the device it is common to all local
-  profiles, on the server it is in the root of the module or share, so emptying the trash on
-  profile deletion affects objects of all profiles of this side. An rsync daemon module or a
+  daemon has none. On the device the trash is common to all local profiles, on the server
+  every profile has its own (in the profile folder or in the "Trash folder"); emptying the
+  trash on profile deletion affects the objects of this profile and the leftovers of the old
+  trash in the root. On the server only objects inside the trash folder of the profile are
+  moved to the trash, the rest is offered to be deleted permanently. An rsync daemon module or a
   restricted SSH login (rrsync) may forbid
   `--backup` and `--backup-dir` — then a run with the "backup folder" option ends with an
   rsync error.
@@ -834,7 +918,7 @@ sharp corners and a 1 dp border, folder icons and tags without a backing, button
 underlined accent links, fields and checkboxes in theme colours. A **"Terminal"** checkbox
 appears next to it (off): off — the "Utilitarian" theme (black, white, grey), on —
 "Terminal": on the dark side a black background and green text #33FF33, on the light side a
-white background and dark green #007A00, coloured status badges. The light or dark side comes
+white background and green #00A000, coloured status badges. The light or dark side comes
 from the "Theme" row.
 
 **"Extra theme settings"** — a spoiler (collapsed by default):
@@ -882,10 +966,15 @@ off.
 before the change or turning off: their time is kept as "Own schedule". After a reboot, an app
 update, a time or time zone change the schedule is recalculated.
 
-**"Trash retention, days"** (30) — how many days to keep objects deleted to the
-trash: 1 to 30. Expired objects are deleted when the browsing window of this side opens, when
-the "Trash" window opens and before a new deletion; no background service is needed. Details
-are behind the "i" icon next to the title.
+**"Mass deletion guard"** (on) — before a run from the main screen for a profile with
+`--delete` (not encrypted) the app makes a trial run and asks for confirmation if more files
+would be deleted than set in "Delete no more than this many files per run" (50 by default;
+0 — do not check the threshold). A batch and a scheduled run go without a question.
+
+**"Trash retention, days"** (1) — how many days to keep objects deleted to the
+trash: 1 to 30. Expired objects (and the leftovers of the old trash in the root) are deleted
+when the browsing window of this side opens, when the "Trash" window opens and before a new
+deletion; no background service is needed. Details are behind the "i" icon next to the title.
 
 **"Exact alarms"** (Android 12 and later; appears when the schedule is used) — the system
 "Alarms & reminders" permission. With it the schedule runs at the exact time. The "Allow"
@@ -909,6 +998,19 @@ with "Could not determine the Wi-Fi network name". "Sync over Wi-Fi only" itself
 the permission. If the network is not listed — "Wi-Fi network "…" is not in the allowed
 list".
 
+**"Only while charging"** (off) — run sync (manual, batch, scheduled and external) only
+while the phone is charging. If the condition is not met — a message with the reason or
+"Skipped. …" in the log.
+
+**"Run when battery is at least, %"** (0) — the minimum battery level: 0 — do not check,
+otherwise the run goes only when the battery is at or above the set value (0 to 100). The
+level is read from the system battery data at the moment of start; if the system does not
+report it, the check is skipped.
+
+**"Do not run with Data Saver"** (off) — do not run sync when the system Data Saver is on or
+the phone is on a metered network (mobile data or a Wi-Fi network marked as metered in the
+system).
+
 ### Background work
 
 Android limits background work (battery saving), so the schedule may not run. The **"Allow"**
@@ -918,6 +1020,17 @@ status "Allowed" or "Not allowed". Find Rxsync in the list and choose "Don't opt
 If Rxsync is not in the list or a different screen opens — phone settings → "Battery" →
 "Battery saving" (may differ) → Rxsync → "Don't optimize" / "Unrestricted"; some phones
 also have "Auto-start". On first install Rxsync offers to do this itself once.
+
+### External launch
+
+Rxsync can be launched not only from the main screen: shortcuts by a long press on the app
+icon, the tile in Quick Settings and a broadcast Intent from other apps — see section 6,
+"External launch: shortcuts, tile and Intent". All launch limits (profile activity, Wi-Fi
+and networks, charging, Data Saver) apply here as well.
+
+**"Quick Settings tile: what to run"** — a list: "All profiles" or one of the active
+configured profiles. The chosen action is run by the "Rxsync" tile in the Quick Settings
+panel; the tile is added to the panel by hand.
 
 ### Export and import of app settings
 

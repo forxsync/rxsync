@@ -45,6 +45,9 @@ internal class MemOps : FileOps {
     /** Проверка временного имени замены даёт сбой (stat бросает исключение). */
     var statFailPart = false
 
+    /** Как у FTP: проверка объекта в несуществующей папке — ошибка листинга, а не «нет объекта». */
+    var strictStatParent = false
+
     /** Не удаётся вернуть объект из скрытого резерва («.rxsync-old-…»). */
     var denyRenameOld = false
 
@@ -53,6 +56,9 @@ internal class MemOps : FileOps {
 
     /** Что выполнить после закрытия файла на запись (остановка между файлами). */
     var afterWriteClose: (() -> Unit)? = null
+
+    /** Папки, которые запрашивались списком (для проверки обхода). */
+    val listed = ArrayList<String>()
 
     /** Можно ли держать поток чтения и поток записи сразу (у FTP — нет). */
     override var dualStreams: Boolean = true
@@ -88,6 +94,7 @@ internal class MemOps : FileOps {
     override fun list(path: String): List<OpsEntry> {
         val p = OpsPath.trim(path)
         if (!dirs.contains(p)) throw OpsException("нет папки $p")
+        listed.add(p)
         val out = ArrayList<OpsEntry>()
         for (d in dirs) if (d != "/" && OpsPath.parent(d) == p) out.add(OpsEntry(OpsPath.name(d), true, -1L))
         for ((f, b) in files) if (OpsPath.parent(f) == p) out.add(OpsEntry(OpsPath.name(f), false, b.size.toLong()))
@@ -98,6 +105,9 @@ internal class MemOps : FileOps {
     override fun stat(path: String): OpsEntry? {
         val p = OpsPath.trim(path)
         if (statFailPart && p.contains(".rxsync-part-")) throw OpsException("сбой проверки $p")
+        if (strictStatParent && p != "/" && !dirs.contains(OpsPath.parent(p))) {
+            throw OpsException("${OpsPath.parent(p)}: нет такой папки")
+        }
         if (links.contains(p)) return OpsEntry(OpsPath.name(p), false, 0L, true)
         if (dirs.contains(p)) return OpsEntry(OpsPath.name(p), true, -1L)
         val b = files[p] ?: return null
