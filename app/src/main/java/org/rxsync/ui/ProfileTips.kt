@@ -12,6 +12,7 @@ object ProfileTips {
         InfoTipUi.Tip(R.id.label_access, R.string.profile_access_label, R.string.tip_label_access_text),
         InfoTipUi.Tip(R.id.ftp_compat, R.string.tip_ftp_compat_title, R.string.tip_ftp_compat_text),
         InfoTipUi.Tip(R.id.label_source, R.string.profile_source_label, R.string.tip_label_source_text),
+        InfoTipUi.Tip(R.id.label_filters, R.string.profile_filters_title, R.string.tip_label_filters_text),
         InfoTipUi.Tip(R.id.label_dest, R.string.profile_dest_label, R.string.tip_label_dest_text),
         InfoTipUi.Tip(R.id.label_protocol, R.string.profile_protocol_label, R.string.tip_label_protocol_text),
         InfoTipUi.Tip(R.id.label_schedule, R.string.profile_schedule_title, R.string.tip_label_schedule_text),

@@ -16,6 +16,17 @@ object ProfileValidator {
         return out
     }
 
+    /** Номер строки списка правил (с 1) с ошибкой; null — все правила верные. */
+    fun filterError(text: String): Int? {
+        val lines = text.lines()
+        for (i in lines.indices) {
+            val t = lines[i].trim()
+            if (t.isEmpty()) continue
+            if (org.rxsync.sync.RsyncFilters.error(t) != null) return i + 1
+        }
+        return null
+    }
+
     /** Нужно ли предупредить о входе по паролю SSH в интернете: профиль в интернете, вход по паролю
      * SSH используется, и о нём ещё не предупреждали. */
     fun sshPassWarn(internet: Boolean, usesSshPassword: Boolean, warned: Boolean): Boolean =

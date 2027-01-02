@@ -36,6 +36,8 @@ class EditProfileState : ViewModel() {
     var direction: String = ""
     var internet: Boolean = false
     var options: String = ""
+    var filters: String = ""
+    var trashDir: String = ""
     var slot: ProfileSlot = ProfileSlot()
     var schedEnabled: Boolean = false
     var schedAfter: Boolean = false

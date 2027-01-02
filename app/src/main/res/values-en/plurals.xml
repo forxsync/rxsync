@@ -8,6 +8,14 @@
         <item quantity="one">Transferred %d file</item>
         <item quantity="other">Transferred %d files</item>
     </plurals>
+    <plurals name="fmt_would_transfer">
+        <item quantity="one">To transfer: %d file</item>
+        <item quantity="other">To transfer: %d files</item>
+    </plurals>
+    <plurals name="fmt_would_delete">
+        <item quantity="one">To delete: %d file</item>
+        <item quantity="other">To delete: %d files</item>
+    </plurals>
     <plurals name="fmt_encrypted">
         <item quantity="one">Encrypted %d file</item>
         <item quantity="other">Encrypted %d files</item>

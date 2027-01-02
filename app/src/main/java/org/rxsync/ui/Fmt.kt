@@ -44,6 +44,14 @@ object Fmt {
     fun transferred(ctx: Context, files: Int): String =
         ctx.resources.getQuantityString(R.plurals.fmt_transferred, files, files)
 
+    /** Предпросмотр: «К передаче: 6 файлов». */
+    fun wouldTransfer(ctx: Context, files: Int): String =
+        ctx.resources.getQuantityString(R.plurals.fmt_would_transfer, files, files)
+
+    /** Предпросмотр: «К удалению: 2 файла». */
+    fun wouldDelete(ctx: Context, files: Int): String =
+        ctx.resources.getQuantityString(R.plurals.fmt_would_delete, files, files)
+
     fun encrypted(ctx: Context, files: Int): String =
         ctx.resources.getQuantityString(R.plurals.fmt_encrypted, files, files)
 

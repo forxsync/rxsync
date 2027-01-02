@@ -19,6 +19,7 @@ import org.rxsync.data.Protocol
 import org.rxsync.data.Schedule
 import org.rxsync.data.Secrets
 import org.rxsync.ops.OpsClipboard
+import org.rxsync.ops.TrashSite
 import org.rxsync.sync.ScheduleAlarm
 
 /** Верхние поля редактора профиля, слоты и сохранение: черновик, переключение слотов, запись. */
@@ -49,13 +50,14 @@ class ProfileFormUi(
         val source: EditText,
         val destination: EditText,
         val optionsView: EditText,
+        val filtersView: EditText,
         val protocol: Spinner,
         val ftpCompat: CheckBox,
         val encryptCheck: CheckBox,
         val deletePlain: CheckBox,
         val encPass: EditText
     ) {
-        fun textFields(): List<EditText> = listOf(name, host, source, destination, optionsView, encPass)
+        fun textFields(): List<EditText> = listOf(name, host, source, destination, optionsView, filtersView, encPass)
     }
 
     fun loadFromProfile() {
@@ -77,6 +79,8 @@ class ProfileFormUi(
         if (p.network == Network.INTERNET) f.netInternet.isChecked = true else f.netLan.isChecked = true
         applySlot(startSlot)
         f.optionsView.setText(p.options.joinToString(" "))
+        f.filtersView.setText(p.filters.joinToString("\n"))
+        state.trashDir = p.trashDir
         // Своё расписание — из профиля; «Как в общих настройках» — начинаем с общего времени,
         // чтобы при переключении на «Своё расписание» время не пришлось вводить заново.
         state.schedRows = Schedule.parse(
@@ -96,6 +100,7 @@ class ProfileFormUi(
         if (state.internet) f.netInternet.isChecked = true else f.netLan.isChecked = true
         applySlot(state.slot)
         f.optionsView.setText(state.options)
+        f.filtersView.setText(state.filters)
         schedule.show(state.schedEnabled, state.schedAfter, state.schedOwnMode)
         f.encryptCheck.isChecked = state.encrypt
         f.deletePlain.isChecked = state.deletePlain
@@ -110,6 +115,7 @@ class ProfileFormUi(
         state.direction = selectedDir()
         state.internet = f.netInternet.isChecked
         state.options = f.optionsView.text.toString()
+        state.filters = f.filtersView.text.toString()
         state.slot = captureSlot()
         state.schedEnabled = schedule.enabled
         state.schedAfter = schedule.afterLeaderChecked
@@ -154,6 +160,11 @@ class ProfileFormUi(
             Toast.makeText(activity, activity.getString(R.string.edit_enc_pass_short), Toast.LENGTH_SHORT).show()
             return
         }
+        val badLine = ProfileValidator.filterError(f.filtersView.text.toString())
+        if (badLine != null) {
+            Toast.makeText(activity, activity.getString(R.string.edit_filter_bad, badLine), Toast.LENGTH_LONG).show()
+            return
+        }
         if (ProfileValidator.sshPassWarn(f.netInternet.isChecked, usesSshPassword(), p.sshPassWarned)) {
             p.sshPassWarned = true
             Toast.makeText(
@@ -162,9 +173,45 @@ class ProfileFormUi(
                 Toast.LENGTH_LONG
             ).show()
         }
+        if (trashMoved()) {
+            ConfirmDialog.show(
+                activity,
+                EditProfileActivity.CONFIRM_TRASH,
+                title = activity.getString(R.string.edit_trash_moved_title),
+                message = activity.getString(R.string.edit_trash_moved_msg),
+                positive = activity.getString(R.string.edit_trash_moved_yes),
+                negative = activity.getString(R.string.common_cancel)
+            )
+            return
+        }
+        done()
+    }
+
+    /** Сохранение после подтверждения смены папки корзины: прежняя корзина очищается. */
+    fun saveConfirmed() {
+        val old = profile().copy()
+        val oldRoot = TrashSite.serverRootOf(old)
+        done()
+        if (oldRoot != null && oldRoot != TrashSite.serverRootOf(profile())) {
+            TrashCleanup.clearOld(activity.applicationContext, old, oldRoot)
+        }
+    }
+
+    private fun done() {
         persist()
         Toast.makeText(activity, activity.getString(R.string.edit_saved), Toast.LENGTH_SHORT).show()
         activity.finish()
+    }
+
+    /** Корзина на сервере переедет в другую папку: прежнюю нужно очистить, о чём предупреждаем. */
+    private fun trashMoved(): Boolean {
+        val old = TrashSite.serverRootOf(profile()) ?: return false
+        val cur = captureSlot()
+        val new = TrashSite.serverRoot(
+            selectedDir(), cur.access, cur.sshRoot, cur.destination, cur.sources,
+            ProfileForm.trashDir(state.trashDir)
+        )
+        return old != new
     }
 
     private fun usesSshPassword(): Boolean = ProfileForm.usesSshPassword(
@@ -225,12 +272,14 @@ class ProfileFormUi(
                 network = if (f.netInternet.isChecked) Network.INTERNET else Network.LAN,
                 follower = isFollower(),
                 options = ProfileForm.options(f.optionsView.text.toString()),
+                filters = ProfileForm.filters(f.filtersView.text.toString()),
                 encrypt = encOn,
                 deletePlain = encOn && f.deletePlain.isChecked,
                 schedEnabled = schedule.enabled,
                 runAfterLeader = schedule.afterLeaderChecked,
                 schedOwn = schedule.own,
-                schedRows = Schedule.format(state.schedRows)
+                schedRows = Schedule.format(state.schedRows),
+                trashDir = state.trashDir
             )
         )
         ProfileStore.save(p)

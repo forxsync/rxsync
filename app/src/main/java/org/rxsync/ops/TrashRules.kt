@@ -12,7 +12,7 @@ object TrashRules {
     /** Список удалённых объектов в папке даты: строки «исходный путь<TAB>путь в папке даты». */
     const val LIST = ".rxsync-list.txt"
 
-    const val DAYS_DEFAULT = 30
+    const val DAYS_DEFAULT = 1
     const val DAYS_MIN = 1
     const val DAYS_MAX = 30
 

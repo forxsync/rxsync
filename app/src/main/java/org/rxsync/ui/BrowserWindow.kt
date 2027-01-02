@@ -72,8 +72,6 @@ class BrowserWindow(
     /** Причина первого сбоя переноса в корзину (показывается в окне под сообщением). */
     var trashReason: String = ""
 
-    var trashWarn: Long = 0L
-
     var opsFailed: List<org.rxsync.ops.OpsItem>? = null
 
     var reload: Boolean = false

@@ -4,14 +4,16 @@ A file sync client for Android: profiles with folders on the device and on a ser
 
 Interface and guide languages: русский, English, 简体中文. [Русская версия](README.md) · [中文版说明](README.zh.md)
 
-**Current version: 0.9.3-beta (versionCode 200).** This is a beta: it is published as a GitHub Releases pre-release.
+**Current version: 0.9.4-beta (versionCode 201).** This is a beta: it is published as a GitHub Releases pre-release.
 
 ## Features
 
 - Profiles: syncing over rsync (daemon or over SSH); browsing server folders over FTP/FTPS (including anonymous), SFTP, SMB (SMB2/3) or an rsync daemon.
 - SMB/CIFS: Windows and Samba shares — folder browsing and file operations, SMB3 encryption, local network search over NetBIOS (UDP 137) and port 445.
+- File selection and preview: mask filters in a profile, size options `--max-size` and `--min-size`, plan preview ("To transfer", "To delete"), mass-deletion guard for `--delete`.
+- Launch conditions and external launch: "Charging only", battery level and data saver; profile shortcuts, Quick Settings tile and Intent for other apps.
 - File operations in the folder browser: copy, “Cut” and “Paste” with a shared clipboard, delete and rename — on the device and on the server (FTP/FTPS, SFTP, SMB).
-- Trash: deleted objects are moved to the hidden `.rxsync-trash` folder of the side, the “Trash” window with restore, retention 1–30 days, the rsync “backup folder” option.
+- Trash: deleted objects are moved to the hidden `.rxsync-trash` folder in the profile folder (on the device — in the top folder of shared storage), the “Trash” window with restore, retention 1–30 days, the rsync “backup folder” option.
 - rsync over SSH: uses `rxssh` and the sshj SSH client; SSH keys — import of OpenSSH/PEM/PuTTY and Ed25519 key creation; server key verification (TOFU) with a trusted-key list.
 - Schedule: a common time in Settings and an individual schedule per profile; the schedule is recalculated after reboot, app update, time zone change and time change.
 - Linked (transit) profile: “device → local folder → server” sync using two profiles.
@@ -29,7 +31,7 @@ Interface and guide languages: русский, English, 简体中文. [Русс�
 
 ## Installation
 
-- Ready builds are on the Releases page: `rxsync-0.9.3-beta.apk`.
+- Ready builds are on the Releases page: `rxsync-0.9.4-beta.apk`.
 - Signature: certificate CN=Rxsync, SHA-256 `5f29cf0a6ae861ec67fc2bba739b6326451f314c08c665fc759ba71d75ead65b`.
 - A new version installs over the old one; the certificate fingerprint must match the one above.
 

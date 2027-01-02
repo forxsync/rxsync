@@ -51,6 +51,27 @@ internal fun SettingsActivity.setupSwitches() {
             }
         })
 
+        binding.setChargeOnly.setOnCheckedChangeListener { _, checked ->
+            if (loading) return@setOnCheckedChangeListener
+            AppSettings.setChargeOnly(this, checked)
+        }
+        binding.setBatteryMin.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                if (loading) return
+                val n = s?.toString()?.trim()?.toIntOrNull() ?: return
+                AppSettings.setBatteryMin(this@setupSwitches, n)
+            }
+        })
+        binding.setBatteryMin.setOnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) this@setupSwitches.normalizeBatteryMinField()
+        }
+        binding.setDataSaver.setOnCheckedChangeListener { _, checked ->
+            if (loading) return@setOnCheckedChangeListener
+            AppSettings.setDataSaverRule(this, checked)
+        }
+
         binding.setTrashDays.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -63,6 +84,24 @@ internal fun SettingsActivity.setupSwitches() {
         })
         binding.setTrashDays.setOnFocusChangeListener { _, hasFocus ->
             if (!hasFocus) this@setupSwitches.normalizeTrashDaysField()
+        }
+
+        binding.setDeleteGuard.setOnCheckedChangeListener { _, checked ->
+            if (loading) return@setOnCheckedChangeListener
+            AppSettings.setDeleteGuard(this, checked)
+            binding.setDeleteGuardCount.isEnabled = checked
+        }
+        binding.setDeleteGuardCount.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                if (loading) return
+                val n = s?.toString()?.trim()?.toIntOrNull() ?: return
+                AppSettings.setDeleteGuardCount(this@setupSwitches, n)
+            }
+        })
+        binding.setDeleteGuardCount.setOnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) this@setupSwitches.normalizeDeleteGuardField()
         }
 
         binding.setSchedEnabled.setOnCheckedChangeListener { btn, checked ->
@@ -96,6 +135,30 @@ internal fun SettingsActivity.setupSwitches() {
 }
 
 /** Поле срока хранения корзины: значение в пределах 1–30 сохраняется, иначе в поле возвращается сохранённое раньше. */
+/** Поле порога предохранителя: пустое или нечисловое значение возвращается к сохранённому. */
+/** Поле порога заряда: пустое, нечисловое или вне 0–100 возвращается к сохранённому. */
+internal fun SettingsActivity.normalizeBatteryMinField() {
+    val n = binding.setBatteryMin.text?.toString()?.trim()?.toIntOrNull()
+    if (n != null && n in 0..100) {
+        if (n != AppSettings.batteryMin(this)) AppSettings.setBatteryMin(this, n)
+        return
+    }
+    loading = true
+    binding.setBatteryMin.setText(String.format(java.util.Locale.ROOT, "%d", AppSettings.batteryMin(this)))
+    loading = false
+}
+
+internal fun SettingsActivity.normalizeDeleteGuardField() {
+    val n = binding.setDeleteGuardCount.text?.toString()?.trim()?.toIntOrNull()
+    if (n != null && n >= 0) {
+        if (n != AppSettings.deleteGuardCount(this)) AppSettings.setDeleteGuardCount(this, n)
+        return
+    }
+    loading = true
+    binding.setDeleteGuardCount.setText(String.format(java.util.Locale.ROOT, "%d", AppSettings.deleteGuardCount(this)))
+    loading = false
+}
+
 internal fun SettingsActivity.normalizeTrashDaysField() {
     val n = binding.setTrashDays.text?.toString()?.trim()?.toIntOrNull()
     if (n != null && n in TrashRules.DAYS_MIN..TrashRules.DAYS_MAX) {

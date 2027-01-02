@@ -42,12 +42,20 @@
         android:supportsRtl="false"
         android:theme="@style/AppTheme">
 
+        <!-- launchMode singleTop: запуск извне (ярлык, плитка, Tasker) на уже открытом экране
+             приходит в onNewIntent, без второго экрана поверх. -->
         <activity
             android:name="org.rxsync.ui.MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Запуск профиля или всех профилей из другого приложения (Tasker и подобные). -->
+            <intent-filter>
+                <action android:name="org.rxsync.app.action.RUN" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
 
@@ -99,6 +107,29 @@
             android:name="org.rxsync.sync.SyncService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- Запуск извне широковещательным Intent: действие org.rxsync.app.action.RUN,
+             дополнительное поле profile (код или имя) или batch. -->
+        <receiver
+            android:name="org.rxsync.sync.RunReceiver"
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="org.rxsync.app.action.RUN" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Плитка быстрых настроек: запускает все профили или выбранный в настройках. -->
+        <service
+            android:name="org.rxsync.sync.RunTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <receiver
             android:name="org.rxsync.sync.ScheduleReceiver"

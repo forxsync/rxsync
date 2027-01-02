@@ -46,6 +46,24 @@ internal object TrashCleanup {
         }
     }
 
+    /** Корзина переехала в другую папку: прежняя очищается (подключение — по прежним настройкам профиля). */
+    fun clearOld(app: Context, oldProfile: Profile, oldRoot: String) {
+        appScope.launch {
+            var ops: FileOps? = null
+            try {
+                ops = OpsDrivers.open(app, oldProfile, false)
+                val n = TrashOps.clear(ops, oldRoot)
+                if (n > 0) RsyncRunner.appendNote(app, oldProfile.id, Str.get(R.string.trash_log_old_cleared, n))
+            } catch (e: Exception) {
+            } finally {
+                try {
+                    ops?.close()
+                } catch (ignored: Exception) {
+                }
+            }
+        }
+    }
+
     fun log(app: Context, profileId: String, text: String) {
         RsyncRunner.appendNote(app, profileId, text)
     }

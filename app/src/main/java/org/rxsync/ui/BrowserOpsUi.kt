@@ -23,7 +23,6 @@ internal object BrowserOpsUi {
     internal const val DELETE_ID = "browser:ops_delete"
     internal const val DELETE_WARN_ID = "browser:ops_delete_warn"
     internal const val DELETE_FAIL_ID = "browser:ops_delete_fail"
-    internal const val TRASH_WARN_ID = "browser:trash_size_warn"
     internal const val RENAME_ID = "browser:ops_rename"
     internal const val SHARE_ID = "browser:smb_share"
 
@@ -239,35 +238,11 @@ internal object BrowserOpsUi {
     }
 
     /** Корзина больше 1 ГБ: одно предупреждение с кнопками «Очистить корзину» и «Не сейчас». */
-    fun warnTrashSize(f: BrowserFragment, size: Long) {
-        val act = f.activity as? FragmentActivity ?: return
-        ConfirmDialog.show(
-            act, TRASH_WARN_ID,
-            title = act.getString(R.string.trash_warn_title),
-            message = act.getString(
-                R.string.trash_warn_text,
-                BrowserFragment.formatSize(act, size),
-                AppSettings.trashDays(act.applicationContext)
-            ),
-            positive = act.getString(R.string.trash_menu_clear),
-            negative = act.getString(R.string.trash_warn_later),
-            resultKey = BrowserFragment.BROWSER_RESULT
-        )
-    }
-
     private fun openTrash(f: BrowserFragment) {
         val w = f.win ?: return
         val act = f.activity ?: return
         val mode = if (w.local) TrashActivity.MODE_DEVICE else TrashActivity.MODE_SERVER
         TrashActivity.start(act, w.profile, mode, Links.title(w.profile))
-    }
-
-    /** «Очистить корзину» из предупреждения о размере: окно «Корзина» сразу спрашивает об очистке. */
-    fun openTrashClear(f: BrowserFragment) {
-        val w = f.win ?: return
-        val act = f.activity ?: return
-        val mode = if (w.local) TrashActivity.MODE_DEVICE else TrashActivity.MODE_SERVER
-        TrashActivity.start(act, w.profile, mode, Links.title(w.profile), clear = true)
     }
 
     private fun askRename(f: BrowserFragment) {

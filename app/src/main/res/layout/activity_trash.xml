@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
@@ -30,20 +31,102 @@
         android:textColor="@color/lab_text_primary"
         android:textSize="14sp" />
 
+    <!--
+        Полоса отметок и меню над списком, как в окне обзора: «Выбрать все» и «Сбросить
+        выбор» видны при выборе объектов (долгое нажатие на строке), «⋮» (обновить,
+        очистить корзину) — всегда справа.
+    -->
+    <LinearLayout
+        android:id="@+id/trash_top_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="end|center_vertical"
+        android:orientation="horizontal"
+        tools:ignore="ButtonStyle,ButtonOrder">
+
+        <Button
+            android:id="@+id/trash_pick_all"
+            android:tag="themebg:theme_btn_bg"
+            android:layout_width="0dp"
+            android:layout_height="34dp"
+            android:layout_weight="1"
+            android:paddingLeft="4dp"
+            android:paddingRight="4dp"
+            android:singleLine="true"
+            android:text="@string/ops_pick_all"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/trash_pick_none"
+            android:tag="themebg:theme_btn_bg"
+            android:layout_width="0dp"
+            android:layout_height="34dp"
+            android:layout_marginLeft="6dp"
+            android:layout_weight="1"
+            android:paddingLeft="4dp"
+            android:paddingRight="4dp"
+            android:singleLine="true"
+            android:text="@string/ops_pick_none"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/trash_ops_menu"
+            android:tag="themebg:theme_btn_bg"
+            android:layout_width="40dp"
+            android:layout_height="34dp"
+            android:layout_marginLeft="6dp"
+            android:paddingLeft="0dp"
+            android:paddingRight="0dp"
+            android:singleLine="true"
+            android:text="@string/glyph_menu"
+            android:textSize="16sp" />
+    </LinearLayout>
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/trash_list"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="6dp"
         android:layout_weight="1" />
 
-    <Button
-        android:id="@+id/trash_clear"
-        android:tag="themebg:theme_btn_bg"
+    <!-- Действия с отмеченными объектами: видны, когда идёт выбор. -->
+    <LinearLayout
+        android:id="@+id/trash_pick_actions"
         android:layout_width="match_parent"
-        android:layout_height="38dp"
+        android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
-        android:text="@string/trash_menu_clear" />
+        android:orientation="horizontal"
+        android:visibility="gone"
+        tools:ignore="ButtonStyle,ButtonOrder">
+
+        <Button
+            android:id="@+id/trash_pick_restore"
+            android:tag="themebg:theme_btn_bg"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_weight="1"
+            android:paddingLeft="4dp"
+            android:paddingRight="4dp"
+            android:singleLine="true"
+            android:text="@string/trash_restore"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/trash_pick_delete"
+            android:tag="themebg:theme_btn_bg"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_marginLeft="6dp"
+            android:layout_weight="1"
+            android:paddingLeft="4dp"
+            android:paddingRight="4dp"
+            android:singleLine="true"
+            android:text="@string/ops_delete"
+            android:textSize="12sp" />
+    </LinearLayout>
 
     <Button
         android:id="@+id/trash_close"

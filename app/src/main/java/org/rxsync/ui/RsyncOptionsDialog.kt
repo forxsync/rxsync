@@ -5,24 +5,38 @@ import android.content.Context
 import android.content.DialogInterface
 import android.graphics.Typeface
 import android.os.Bundle
+import android.text.Editable
+import android.text.InputType
 import android.text.SpannableString
 import android.text.Spanned
+import android.text.TextWatcher
 import android.text.style.StyleSpan
 import android.util.TypedValue
+import android.view.View
 import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.FragmentActivity
 import org.rxsync.app.R
+import org.rxsync.sync.RsyncOptionValues
 
 /** Справочник опций rsync и окно их выбора, переживающее поворот; ответ приходит в
  * [ConfirmDialog.listen] со списком опций через пробел. */
 object RsyncOptionsDialog {
 
-    class Opt(val flag: String, @StringRes val title: Int, @StringRes val desc: Int, val service: Boolean = false)
+    class Opt(
+        val flag: String,
+        @StringRes val title: Int,
+        @StringRes val desc: Int,
+        val service: Boolean = false,
+        val value: Boolean = false,
+        @StringRes val hint: Int = 0
+    )
 
     val ALL = listOf(
         Opt("-v", R.string.rsopt_verbose_output, R.string.rsopt_list_which_files_are_transferred),
@@ -37,6 +51,8 @@ object RsyncOptionsDialog {
         Opt("--partial", R.string.rsopt_partial_files, R.string.rsopt_keep_partial_file_on_interruption),
         Opt("-u", R.string.rsopt_do_not_touch_newer, R.string.rsopt_do_not_touch_files_that_are_newer_on_the),
         Opt("-n", R.string.rsopt_dry_run, R.string.rsopt_dry_run_without_changes),
+        Opt("--max-size", R.string.rsopt_max_size, R.string.rsopt_max_size_desc, value = true, hint = R.string.rsopt_value_hint),
+        Opt("--min-size", R.string.rsopt_min_size, R.string.rsopt_min_size_desc, value = true, hint = R.string.rsopt_value_hint_min),
         Opt("--stats", R.string.rsopt_summary_statistics, R.string.rsopt_service_needed_for_the_log_summary, true),
         Opt("--info=progress2", R.string.rsopt_progress, R.string.rsopt_service_needed_for_percentages_and_speed, true),
         Opt("-8", R.string.rsopt_8_bit_names, R.string.rsopt_service_file_names_in_the_log_without_es, true)
@@ -46,6 +62,7 @@ object RsyncOptionsDialog {
 
     internal const val ARG_CURRENT = "arg_current"
     internal const val ARG_SELECTED = "arg_selected"
+    internal const val ARG_VALUES = "arg_values"
 
     fun show(
         activity: FragmentActivity,
@@ -74,13 +91,31 @@ class RsyncOptionsFragment : DialogFragment() {
 
     private val selected = LinkedHashSet<String>()
 
+    private val values = HashMap<String, String>()
+
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val a = requireArguments()
         val ctx = requireContext()
         selected.clear()
         val saved = savedInstanceState?.getStringArrayList(RsyncOptionsDialog.ARG_SELECTED)
-        if (saved != null) selected.addAll(saved)
-        else selected.addAll(a.getStringArrayList(RsyncOptionsDialog.ARG_CURRENT).orEmpty())
+        val savedValues = savedInstanceState?.getStringArrayList(RsyncOptionsDialog.ARG_VALUES)
+        if (saved != null) {
+            selected.addAll(saved)
+            for (item in savedValues.orEmpty()) {
+                val i = item.indexOf('=')
+                if (i > 0) values[item.substring(0, i)] = item.substring(i + 1)
+            }
+        } else {
+            selected.addAll(a.getStringArrayList(RsyncOptionsDialog.ARG_CURRENT).orEmpty())
+            // «Опция=значение»: значение — в поле ввода, опция — в набор отмеченных.
+            for (o in RsyncOptionsDialog.ALL) {
+                if (!o.value) continue
+                val hit = selected.firstOrNull { it.startsWith(o.flag + "=") } ?: continue
+                selected.remove(hit)
+                selected.add(o.flag)
+                values[o.flag] = hit.substringAfter("=")
+            }
+        }
         val dp = ctx.resources.displayMetrics.density
         val grey = attrColor(ctx, android.R.attr.textColorSecondary)
         val normal = attrColor(ctx, android.R.attr.textColorPrimary)
@@ -123,6 +158,28 @@ class RsyncOptionsFragment : DialogFragment() {
             }
             box.addView(cb)
             boxes[o.flag] = cb
+
+            if (o.value) {
+                val edit = EditText(ctx)
+                edit.textSize = 13f
+                edit.setText(values[o.flag].orEmpty())
+                edit.hint = ctx.getString(if (o.hint != 0) o.hint else R.string.rsopt_value_hint)
+                edit.inputType = InputType.TYPE_CLASS_TEXT
+                edit.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+                val left = (32 * dp).toInt()
+                edit.setPadding(left, edit.paddingTop, 0, edit.paddingBottom)
+                edit.addTextChangedListener(object : TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                    override fun afterTextChanged(s: Editable?) {
+                        val text = s?.toString().orEmpty()
+                        values[o.flag] = text
+                        // Значение введено — опция сама становится отмеченной.
+                        if (text.isNotBlank() && cb.isChecked != true) cb.isChecked = true
+                    }
+                })
+                box.addView(edit)
+            }
 
             val desc = TextView(ctx)
             desc.text = ctx.getString(o.desc)
@@ -169,6 +226,10 @@ class RsyncOptionsFragment : DialogFragment() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putStringArrayList(RsyncOptionsDialog.ARG_SELECTED, ArrayList(selected))
+        outState.putStringArrayList(
+            RsyncOptionsDialog.ARG_VALUES,
+            ArrayList(values.map { it.key + "=" + it.value })
+        )
     }
 
     private fun onDone(boxes: HashMap<String, CheckBox>) {
@@ -179,7 +240,15 @@ class RsyncOptionsFragment : DialogFragment() {
             if (o.service) continue
             if (boxes[o.flag]?.isChecked != true) continue
             if (archive && RsyncOptionsDialog.ARCHIVE_IMPLIED.contains(o.flag)) continue
-            result.add(o.flag)
+            if (o.value) {
+                val v = values[o.flag].orEmpty().trim()
+                if (!RsyncOptionValues.valid(o.flag, v)) {
+                    val msg = if (v.isEmpty()) R.string.rsopt_value_empty else R.string.rsopt_value_bad
+                    Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show()
+                    return
+                }
+                result.add(RsyncOptionValues.arg(o.flag, v))
+            } else result.add(o.flag)
         }
         answer(ConfirmDialog.ACTION_POSITIVE, result.joinToString(" "))
         dismissAllowingStateLoss()

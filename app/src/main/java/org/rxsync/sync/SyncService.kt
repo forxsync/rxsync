@@ -35,7 +35,8 @@ class SyncService : Service() {
         // (внутри SyncQueue): иначе профиль, добавленный в момент остановки, мог потеряться.
         val startWorker = queue.start(ids, startId)
         val foreground = try {
-            startForeground(FG_ID, Notifier.foreground(this, getString(R.string.profile_schedule_title)))
+            val title = if (firedAt > 0) R.string.profile_schedule_title else R.string.service_run_title
+            startForeground(FG_ID, Notifier.foreground(this, getString(title)))
             true
         } catch (e: Exception) {
             Diag.warn("SyncService", e)
@@ -172,7 +173,7 @@ class SyncService : Service() {
         if (!profile.active) return
         if (RsyncRunner.validate(this, profile) != null) return
         // Ограничение по сети из общих настроек: не по Wi-Fi или сеть не в списке — пропускаем.
-        NetRule.denyReason(this)?.let { reason ->
+        RunRule.denyReason(this)?.let { reason ->
             RsyncRunner.appendNote(this, profile.id, getString(R.string.sync_skipped, reason))
             return
         }

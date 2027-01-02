@@ -4,15 +4,13 @@ import java.security.SecureRandom
 import org.rxsync.app.R
 import org.rxsync.ui.Str
 
-/** Замена существующего объекта: скрытые временные и резервные имена и уборка остатков прошлых замен. */
+/** Замена существующего объекта: скрытые временные и резервные имена. */
 internal object OpsReplace {
 
     private const val PART = ".rxsync-part-"
     private const val OLD = ".rxsync-old-"
     private const val CHARS = "0123456789abcdef"
     private val random = SecureRandom()
-
-    private val STALE = Regex("""\.rxsync-(part|old)-[0-9a-f]{6}$""")
 
     fun partName(ops: FileOps, dir: String, name: String): String {
         // Длинное имя не влезает в предел файловой системы — берём короткое без имени.
@@ -39,21 +37,6 @@ internal object OpsReplace {
     }
 
     private fun suffix(): String = buildString(SUFFIX) { repeat(SUFFIX) { append(CHARS[random.nextInt(CHARS.length)]) } }
-
-    fun isOurs(name: String): Boolean = STALE.containsMatchIn(name)
-
-    /** Убирает из папки [dir] остатки замен, оставшиеся от прошлых заданий (сбой, закрытое приложение, отключённая батарея). */
-    fun sweep(ops: FileOps, dir: String) {
-        val entries = try {
-            ops.list(dir)
-        } catch (e: Exception) {
-            return
-        }
-        for (e in entries) {
-            if (!isOurs(e.name)) continue
-            OpsRemove.tree(ops, OpsPath.join(dir, e.name), e.dir && !e.link, { false }) { _, _ -> }
-        }
-    }
 
     private const val TRIES = 5
     private const val SUFFIX = 6

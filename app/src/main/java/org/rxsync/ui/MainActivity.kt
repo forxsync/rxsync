@@ -13,6 +13,7 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.RecyclerView
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.rxsync.app.databinding.ActivityMainBinding
 import org.rxsync.data.AppSettings
@@ -20,12 +21,15 @@ import org.rxsync.data.Links
 import org.rxsync.data.Profile
 import org.rxsync.data.ProfileStore
 import org.rxsync.data.Secrets
+import org.rxsync.sync.ExternalRun
 import org.rxsync.sync.RsyncRunner
 import org.rxsync.sync.RunBus
+import org.rxsync.sync.RunTileService
 import org.rxsync.sync.ScheduleAlarm
 import org.rxsync.sync.SyncOutcome
 import org.rxsync.sync.recordOutcome
 import org.rxsync.util.Storage
+import org.rxsync.util.appScope
 import org.rxsync.app.R
 
 class MainActivity : ThemedActivity(), BrowserHost {
@@ -120,6 +124,12 @@ class MainActivity : ThemedActivity(), BrowserHost {
         RunBus.addListener(runBusListener)
         for ((id, line) in RunBus.snapshot()) adapter.setProgress(id, line)
         resumePending()
+        handleExternalRun()
+        // Ярлыки и плитка быстрого запуска следуют за списком профилей.
+        appScope.launch(Dispatchers.IO) {
+            Shortcuts.sync(applicationContext)
+            RunTileService.requestUpdate(applicationContext)
+        }
         // При первом запуске — один вопрос за раз: сначала уведомления (Android 13+), затем фон.
         if (!promptNotifications()) maybePromptBackground()
     }
@@ -189,6 +199,39 @@ class MainActivity : ThemedActivity(), BrowserHost {
         )
     }
 
+    /** Запуск извне: экран открыт по Intent действия [ExternalRun.ACTION] — ярлык, Tasker и
+     * подобные. Запрос выполняется один раз, затем Intent очищается. */
+    internal fun handleExternalRun() {
+        val i = intent ?: return
+        if (i.action != ExternalRun.ACTION) return
+        val extras = i.extras
+        val batch = when (val v = extras?.get(ExternalRun.EXTRA_BATCH)) {
+            null -> false
+            is Boolean -> v
+            is Number -> v.toInt() != 0
+            else -> ExternalRun.wantBatch(v.toString())
+        }
+        val key = extras?.getString(ExternalRun.EXTRA_PROFILE)
+        setIntent(Intent(this, MainActivity::class.java))
+        if (batch) {
+            Shortcuts.reportUsed(applicationContext, Shortcuts.ALL_ID)
+            MainBatchUi.startBatch(this)
+            return
+        }
+        val p = ExternalRun.pick(ProfileStore.all(), key, false).firstOrNull()
+        if (p == null) {
+            Toast.makeText(this, R.string.ext_not_found, Toast.LENGTH_LONG).show()
+            return
+        }
+        Shortcuts.reportUsed(applicationContext, Shortcuts.profileId(p.id))
+        MainRunUi.startSync(this, p)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+    }
+
     internal fun refresh() {
         val items = ProfileStore.all()
         val fixed = adapter.submit(items)
@@ -248,5 +291,6 @@ class MainActivity : ThemedActivity(), BrowserHost {
         internal const val CONFIRM_BACKGROUND = "main:background"
         internal const val CONFIRM_MAIN_MENU = "main:menu"
         internal const val CONFIRM_STORAGE = "main:storage"
+        internal const val CONFIRM_DELETE_GUARD = "main:delete_guard"
     }
 }

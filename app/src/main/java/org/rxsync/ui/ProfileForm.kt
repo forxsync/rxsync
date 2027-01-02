@@ -2,6 +2,7 @@ package org.rxsync.ui
 
 import org.rxsync.data.Direction
 import org.rxsync.data.ProfileSlot
+import org.rxsync.data.SshPaths
 
 /** Чистые правила формы профиля, вынесенные из [EditProfileActivity]: направление в спиннере,
  * доступность шифрования, вход по паролю SSH, разбор полей ввода и отпечаток сертификата FTP. */
@@ -49,11 +50,20 @@ object ProfileForm {
 
     fun options(text: String): List<String> = text.split(" ").filter { it.isNotBlank() }
 
+    /** Правила отбора из многострочного поля: по строке, с обрезкой пробелов, пустые пропускаются. */
+    fun filters(text: String): List<String> = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+
     /** Пути-источники из многострочного поля: по строке, с обрезкой пробелов, пустые пропускаются. */
     fun sources(text: String): List<String> =
         text.lines().map { it.trim() }.filter { it.isNotEmpty() }
 
     fun sshRsyncPath(path: String): String = path.ifEmpty { "rsync" }
+
+    /** Папка корзины из поля: пусто — корзина в папке профиля; иначе путь вида «/папка». */
+    fun trashDir(text: String): String {
+        val t = text.trim()
+        return if (t.isEmpty()) "" else SshPaths.normalize(t)
+    }
 
     /** Отпечаток сертификата FTP после сохранения: другой адрес или порт — другой сервер, поэтому
      * сохранённый отпечаток [current] больше не подходит и сбрасывается. */

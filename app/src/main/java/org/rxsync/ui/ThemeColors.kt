@@ -117,14 +117,14 @@ object ThemeColors {
         // Простой вид: «Терминал» — зелёный текст, «Утилитарное» — белый/чёрный без оттенков.
         val plain = t.plain
         val textPrimary = when (plain) {
-            ThemeData.PLAIN_TERMINAL -> if (dark) 0xFF33FF33.toInt() else 0xFF007A00.toInt()
+            ThemeData.PLAIN_TERMINAL -> if (dark) 0xFF33FF33.toInt() else 0xFF00A000.toInt()
             ThemeData.PLAIN_UTIL -> if (dark) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
             else -> if (dark) 0xFFE8E8EA.toInt() else 0xFF1B1B1D.toInt()
         }
         val textSecondary = blend(textPrimary, bg, 0.38f)
         val cardDark = luma(card) < 128
         val cardTextPrimary = when (plain) {
-            ThemeData.PLAIN_TERMINAL -> if (cardDark) 0xFF33FF33.toInt() else 0xFF007A00.toInt()
+            ThemeData.PLAIN_TERMINAL -> if (cardDark) 0xFF33FF33.toInt() else 0xFF00A000.toInt()
             ThemeData.PLAIN_UTIL -> if (cardDark) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
             else -> if (cardDark) 0xFFE8E8EA.toInt() else 0xFF1B1B1D.toInt()
         }

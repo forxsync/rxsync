@@ -79,6 +79,8 @@ data class Profile(
     var destination: String = "",
     var options: List<String> = emptyList(),
     var optionsSet: Boolean = false,
+    var filters: List<String> = emptyList(),
+    var trashDir: String = "",
     var deleteWarned: Boolean = false,
     var schedEnabled: Boolean = false,
     var schedOwn: Boolean = false,

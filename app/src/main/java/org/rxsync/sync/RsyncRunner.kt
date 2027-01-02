@@ -45,6 +45,10 @@ object RsyncRunner {
     fun logFile(context: Context, profileId: String) =
         File(context.filesDir, "log_$profileId.txt")
 
+    /** Журнал предпросмотра: не затирает журнал последнего запуска профиля. */
+    fun previewLogFile(context: Context, profileId: String) =
+        File(context.filesDir, "preview_$profileId.txt")
+
     /** Короткая запись в конец журнала профиля, не стирая прошлый запуск: так отмечается
      * пропущенный запуск (например, по расписанию не по Wi-Fi). */
     fun appendNote(context: Context, profileId: String, text: String) {
@@ -87,4 +91,11 @@ object RsyncRunner {
         listener: Listener?,
         prompt: Ssh.HostKeyPrompt? = null
     ): SyncOutcome = RsyncRun.run(context, profile, listener, prompt)
+
+    /** Предпросмотр: rsync с пробным запуском (-n) сообщает, что передал бы и удалил. */
+    fun preview(
+        context: Context,
+        profile: Profile,
+        prompt: Ssh.HostKeyPrompt? = null
+    ): SyncOutcome = RsyncRun.run(context, profile, null, prompt, preview = true)
 }

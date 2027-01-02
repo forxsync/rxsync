@@ -58,6 +58,7 @@ import org.rxsync.data.SshKnownHosts
                 ConfirmDialog.ACTION_POSITIVE -> form.save()
                 ConfirmDialog.ACTION_NEGATIVE -> finish()
             }
+            EditProfileActivity.CONFIRM_TRASH -> if (positive) form.saveConfirmed()
             ProfileMenuUi.CONFIRM_DELETE_PLAIN -> {
                 if (positive) {
                     updateEncryptUi()

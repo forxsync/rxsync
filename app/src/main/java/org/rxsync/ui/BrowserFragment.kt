@@ -93,9 +93,6 @@ class BrowserFragment : DialogFragment() {
                 BrowserOpsUi.DELETE_FAIL_ID -> if (action == ConfirmDialog.ACTION_POSITIVE) {
                     BrowserOpsUi.deleteFailedNow(this)
                 }
-                BrowserOpsUi.TRASH_WARN_ID -> if (action == ConfirmDialog.ACTION_POSITIVE) {
-                    BrowserOpsUi.openTrashClear(this)
-                }
                 BrowserOpsUi.RENAME_ID -> if (action == ConfirmDialog.ACTION_POSITIVE) {
                     BrowserOpsUi.renameEntered(this, extra.orEmpty().trim())
                 }
@@ -203,11 +200,6 @@ class BrowserFragment : DialogFragment() {
         w.trashFail?.let { list ->
             w.trashFail = null
             BrowserOpsUi.askDeleteFailed(this, list)
-        }
-        if (w.trashWarn > 0L) {
-            val size = w.trashWarn
-            w.trashWarn = 0L
-            BrowserOpsUi.warnTrashSize(this, size)
         }
     }
 

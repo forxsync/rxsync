@@ -10,9 +10,15 @@ import org.rxsync.data.Profile
 import org.rxsync.data.ProfileStore
 import org.rxsync.data.Secrets
 import org.rxsync.ops.OpsClipboard
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.rxsync.sync.RunRule
 import org.rxsync.sync.RestoreRunner
 import org.rxsync.sync.RsyncRunner
 import org.rxsync.sync.ScheduleAlarm
+import org.rxsync.sync.SyncOutcome
+import org.rxsync.util.appScope
 
 /** Меню профиля на главном экране (долгое нажатие на карточку) и действия из него: копия профиля,
  * восстановление архива, включение и выключение, удаление, журнал. */
@@ -32,11 +38,13 @@ class MainProfileMenu(
         cloneAllowed = p.linkLeaderId.isEmpty(),
         hasRestore = RestoreRunner.candidates(p).isNotEmpty(),
         active = p.active,
-        hasTrash = MainRules.hasTrash(p.direction, p.access)
+        hasTrash = MainRules.hasTrash(p.direction, p.access),
+        canPreview = !p.encrypt
     ).map {
         when (it) {
             MainRules.Item.CLONE -> R.string.menu_clone
             MainRules.Item.RESTORE -> R.string.menu_restore
+            MainRules.Item.PREVIEW -> R.string.menu_preview
             MainRules.Item.ACTIVATE -> R.string.menu_activate
             MainRules.Item.DEACTIVATE -> R.string.menu_deactivate
             MainRules.Item.EMPTY_TRASH -> R.string.trash_menu_clear
@@ -50,6 +58,7 @@ class MainProfileMenu(
         val id = profileMenuRes(p).getOrNull(which) ?: return
         if (id == R.string.menu_clone) cloneProfile(p)
         else if (id == R.string.menu_restore) openRestore(p)
+        else if (id == R.string.menu_preview) previewProfile(p)
         else if (id == R.string.menu_activate || id == R.string.menu_deactivate) toggleActive(p)
         else if (id == R.string.trash_menu_clear) openTrash(p)
         else if (id == R.string.menu_delete) confirmDelete(p)
@@ -214,6 +223,74 @@ class MainProfileMenu(
         TrashActivity.start(activity, p, TrashActivity.MODE_BOTH, Links.title(p))
     }
 
+    /** Предпросмотр: пробный запуск без изменений; по согласию — обычный запуск. */
+    private fun previewProfile(p: Profile) {
+        if (!p.active) {
+            Toast.makeText(activity, R.string.main_activate_first, Toast.LENGTH_SHORT).show()
+            return
+        }
+        RunRule.denyReason(activity)?.let { reason ->
+            Toast.makeText(activity, reason, Toast.LENGTH_LONG).show()
+            return
+        }
+        if (!activity.hasStorage()) {
+            state.pendingStart = p.id
+            activity.requestStorage()
+            return
+        }
+        if (!RsyncRunner.claim(p.id)) {
+            Toast.makeText(activity, R.string.main_running, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val checking = activity.getString(R.string.preview_title) + "…"
+        state.lines[p.id] = checking
+        activity.adapter.setRunning(p.id, true)
+        activity.adapter.setProgress(p.id, checking)
+        val app = activity.applicationContext
+        appScope.launch {
+            val outcome = try {
+                withContext(Dispatchers.IO) { RsyncRunner.preview(app, p, HostKeyPromptUi.create()) }
+            } catch (e: Exception) {
+                SyncOutcome(false, e.message ?: e.javaClass.simpleName)
+            }
+            RsyncRunner.release(p.id)
+            state.running.remove(p.id)
+            state.lines.remove(p.id)
+            activity.onUi {
+                it.adapter.setRunning(p.id, false)
+                it.refresh()
+            }
+            // Итог пробного запуска пришёл из фоновой задачи: окно и сообщение — из главного потока.
+            withContext(Dispatchers.Main) {
+                if (!outcome.ok) {
+                    val msg = if (outcome.message == activity.getString(R.string.preview_done)) outcome.message
+                    else activity.getString(R.string.preview_failed, outcome.message)
+                    Toast.makeText(activity, msg, Toast.LENGTH_LONG).show()
+                    return@withContext
+                }
+                ConfirmDialog.show(
+                    activity,
+                    CONFIRM_PREVIEW,
+                    title = activity.getString(R.string.preview_title),
+                    message = previewText(activity, outcome),
+                    positive = activity.getString(R.string.preview_run),
+                    negative = activity.getString(R.string.common_close),
+                    extra = p.id
+                )
+            }
+        }
+    }
+
+    private fun previewText(ctx: android.content.Context, outcome: SyncOutcome): String {
+        val lines = ArrayList<String>()
+        // Пробный запуск показывает план: что rsync передал бы и удалил бы, если запустить сейчас.
+        if (outcome.files > 0) lines.add(Fmt.wouldTransfer(ctx, outcome.files))
+        if (outcome.deleted > 0) lines.add(Fmt.wouldDelete(ctx, outcome.deleted))
+        if (lines.isEmpty()) lines.add(ctx.getString(R.string.preview_no_changes))
+        if (outcome.bytes > 0) lines.add(ctx.getString(R.string.preview_bytes, Fmt.bytes(ctx, outcome.bytes)))
+        return lines.joinToString("\n")
+    }
+
     private fun openLog(p: Profile) {
         activity.startActivity(
             Intent(activity, LogActivity::class.java)
@@ -234,5 +311,6 @@ class MainProfileMenu(
         const val CONFIRM_DELETE = "main:delete"
         const val CONFIRM_PROFILE_MENU = "main:profile_menu:"
         const val CONFIRM_CLONE = "main:clone:"
+        const val CONFIRM_PREVIEW = "main:preview"
     }
 }

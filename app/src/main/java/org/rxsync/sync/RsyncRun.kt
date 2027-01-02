@@ -18,7 +18,8 @@ internal object RsyncRun {
         context: Context,
         profile: Profile,
         listener: RsyncRunner.Listener?,
-        prompt: Ssh.HostKeyPrompt?
+        prompt: Ssh.HostKeyPrompt?,
+        preview: Boolean = false
     ): SyncOutcome {
         // Снимаем признак остановки от прошлого запуска до всякой подготовки: «Остановить»,
         // нажатое во время подключения, должно остаться в силе, а не стёрться.
@@ -35,6 +36,7 @@ internal object RsyncRun {
         }
         // Шифрованный (транзитный) запуск идёт своим путём: данные шифруются на устройстве.
         if (profile.encrypt) {
+            if (preview) return SyncOutcome(false, context.getString(R.string.preview_enc_unavailable))
             return EncryptRunner.run(context, profile, listener, prompt)
         }
         val rsync = Binaries.rsync(context)
@@ -61,7 +63,11 @@ internal object RsyncRun {
             else CharArray(0)
 
         // Журнал пишется на диск по ходу работы, чтобы его можно было смотреть во время синхронизации.
-        val journal = RsyncJournal(context, RsyncRunner.logFile(context, profile.id))
+        // Предпросмотр пишет свой журнал: журнал последнего запуска профиля остаётся цел.
+        val journal = RsyncJournal(
+            context,
+            if (preview) RsyncRunner.previewLogFile(context, profile.id) else RsyncRunner.logFile(context, profile.id)
+        )
 
         var totalFiles = 0
         var anyStats = false
@@ -123,7 +129,7 @@ internal object RsyncRun {
         // План выборки по списку файлов у связанного профиля (см. RsyncCachePlan).
         val cachePlan = RsyncCachePlan.Plan(jobs)
         try {
-            RsyncCachePlan.fill(cachePlan, context, profile, rsync, jobs, isSsh, helperCmd, pass, journal)
+            if (!preview) RsyncCachePlan.fill(cachePlan, context, profile, rsync, jobs, isSsh, helperCmd, pass, journal)
             for ((index, pair) in cachePlan.jobs.withIndex()) {
                 val job = pair.first
                 val fromList = pair.second
@@ -143,6 +149,8 @@ internal object RsyncRun {
                 }
                 // При выборке по списку файлов удаление делает сам кэш (--delete не передаём).
                 if (fromList != null) extra.add("--files-from=$fromList")
+                // Предпросмотр: rsync только сообщает, что сделал бы, данные не меняются.
+                if (preview) extra.add("-n")
                 val runProfile = if (fromList != null) {
                     profile.copy(options = profile.options.filter { it != "--delete" }, optionsSet = true)
                 } else profile
@@ -236,9 +244,21 @@ internal object RsyncRun {
             totalFiles = 0
         }
         for (lf in cachePlan.listFiles) lf.delete()
-        RsyncCachePlan.save(
-            cachePlan, context, profile, jobs, wasStopped, stopped, failedCode, isSsh, sshFailure
-        )
+        if (!preview) {
+            RsyncCachePlan.save(
+                cachePlan, context, profile, jobs, wasStopped, stopped, failedCode, isSsh, sshFailure
+            )
+        }
+        if (preview && !wasStopped && failedCode < 0 && !(isSsh && sshFailure != null)) {
+            journal.finish(null)
+            return SyncOutcome(
+                ok = true,
+                message = context.getString(R.string.preview_done),
+                files = if (anyStats) totalFiles else -1,
+                deleted = totalDeleted,
+                bytes = totalBytes
+            )
+        }
         return when {
             wasStopped -> {
                 journal.finish(context.getString(R.string.rs_stopped))

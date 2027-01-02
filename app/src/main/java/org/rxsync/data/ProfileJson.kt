@@ -45,6 +45,8 @@ internal object ProfileJson {
         o.put("destination", p.destination)
         o.put("options", JSONArray(p.options))
         o.put("optionsSet", p.optionsSet)
+        o.put("filters", JSONArray(p.filters))
+        o.put("trashDir", p.trashDir)
         o.put("deleteWarned", p.deleteWarned)
         o.put("schedEnabled", p.schedEnabled)
         o.put("schedOwn", p.schedOwn)
@@ -108,6 +110,8 @@ internal object ProfileJson {
             destination = o.optString("destination"),
             options = o.optJSONArray("options").toStringList(),
             optionsSet = o.optBoolean("optionsSet", false),
+            filters = o.optJSONArray("filters").toStringList(),
+            trashDir = o.optString("trashDir", ""),
             deleteWarned = o.optBoolean("deleteWarned", false),
             // Старые профили со своим расписанием считались участвующими в расписании.
             schedEnabled = o.optBoolean("schedEnabled", o.optBoolean("schedOwn", false)),

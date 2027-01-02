@@ -3,6 +3,9 @@ package org.rxsync.ui
 import android.view.View
 import org.rxsync.app.R
 import org.rxsync.data.AppSettings
+import org.rxsync.data.ProfileStore
+import org.rxsync.sync.RsyncRunner
+import org.rxsync.sync.RunTileService
 import org.rxsync.sync.ScheduleAlarm
 
 
@@ -24,6 +27,32 @@ internal fun SettingsActivity.setupLanguage() {
             AppTheme.refresh(this@setupLanguage)
             // Язык сменился — пересобираем экран целиком на новом языке.
             recreate()
+        }
+        override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+    }
+}
+
+/** Плитка быстрых настроек: что она запускает — все профили или один выбранный. */
+internal fun SettingsActivity.setupTile() {
+    val items = ArrayList<String>()
+    val codes = ArrayList<String>()
+    items.add(getString(R.string.tile_all))
+    codes.add("")
+    val active = ProfileCards.batchItems(ProfileStore.all()) { RsyncRunner.validate(this, it) == null }
+    for (p in active) {
+        items.add(p.name)
+        codes.add(p.id)
+    }
+    state.tileIds = codes
+    val spinner = tileSpinner
+    spinner.adapter = AppTheme.spinnerAdapter(this, items)
+    spinner.setSelection(codes.indexOf(AppSettings.tileProfile(this)).coerceAtLeast(0))
+    spinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+        override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+            val code = codes.getOrNull(position) ?: return
+            if (code == AppSettings.tileProfile(this@setupTile)) return
+            AppSettings.setTileProfile(this@setupTile, code)
+            RunTileService.requestUpdate(this@setupTile)
         }
         override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
     }
@@ -58,7 +87,13 @@ internal fun SettingsActivity.bind() {
     binding.setWifiOnly.isChecked = AppSettings.wifiOnly(this)
     binding.setWifiSsidOnly.isChecked = AppSettings.wifiSsidOnly(this)
     binding.setWifiSsids.setText(AppSettings.wifiSsids(this))
+    binding.setChargeOnly.isChecked = AppSettings.chargeOnly(this)
+    binding.setBatteryMin.setText(String.format(java.util.Locale.ROOT, "%d", AppSettings.batteryMin(this)))
+    binding.setDataSaver.isChecked = AppSettings.dataSaverRule(this)
     binding.setTrashDays.setText(String.format(java.util.Locale.ROOT, "%d", AppSettings.trashDays(this)))
+    binding.setDeleteGuard.isChecked = AppSettings.deleteGuard(this)
+    binding.setDeleteGuardCount.setText(String.format(java.util.Locale.ROOT, "%d", AppSettings.deleteGuardCount(this)))
+    binding.setDeleteGuardCount.isEnabled = AppSettings.deleteGuard(this)
     binding.setSchedEnabled.isChecked = AppSettings.scheduleEnabled(this)
     state.schedRow = ScheduleAlarm.generalRow(this)
     loading = false
@@ -78,10 +113,15 @@ object SettingsTips {
         InfoTipUi.Tip(R.id.set_sched_enabled, R.string.settings_sched_enable, R.string.tip_set_sched_enabled_text),
         InfoTipUi.Tip(R.id.label_set_sched_rows, R.string.settings_sched_time, R.string.tip_label_set_sched_rows_text),
         InfoTipUi.Tip(R.id.label_set_trash_days, R.string.settings_trash_days, R.string.tip_set_trash_days_text),
+        InfoTipUi.Tip(R.id.label_set_delete_guard_count, R.string.settings_delete_guard_count, R.string.tip_set_delete_guard_text),
         InfoTipUi.Tip(R.id.label_set_exact, R.string.settings_exact_title, R.string.tip_set_exact_text),
         InfoTipUi.Tip(R.id.set_wifi_only, R.string.settings_wifi_only, R.string.tip_set_wifi_only_text),
         InfoTipUi.Tip(R.id.set_wifi_ssid_only, R.string.settings_wifi_ssid_only, R.string.tip_set_wifi_ssid_only_text),
         InfoTipUi.Tip(R.id.set_wifi_ssids, R.string.tip_set_wifi_ssids_title, R.string.tip_set_wifi_ssids_text),
+        InfoTipUi.Tip(R.id.set_charge_only, R.string.settings_charge_only, R.string.tip_set_charge_only_text),
+        InfoTipUi.Tip(R.id.label_set_battery_min, R.string.settings_battery_min, R.string.tip_set_battery_min_text),
+        InfoTipUi.Tip(R.id.set_data_saver, R.string.settings_data_saver, R.string.tip_set_data_saver_text),
+        InfoTipUi.Tip(R.id.label_set_tile_action, R.string.settings_tile_action, R.string.tip_set_tile_text),
         InfoTipUi.Tip(R.id.label_set_bg, R.string.settings_bg_title, R.string.tip_label_set_bg_text),
         InfoTipUi.Tip(R.id.set_encrypt, R.string.settings_export_encrypt, R.string.tip_set_encrypt_text),
         InfoTipUi.Tip(R.id.set_with_passwords, R.string.settings_export_include_passwords, R.string.tip_set_with_passwords_text),

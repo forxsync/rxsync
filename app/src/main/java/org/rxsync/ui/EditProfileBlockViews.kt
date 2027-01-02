@@ -50,6 +50,7 @@ import java.util.Locale
     internal val EditProfileBlocks.sshRootEdit: EditText get() = advancedBlock.findViewById(R.id.edit_ssh_root)
     internal val EditProfileBlocks.rsshRootEdit: EditText get() = advancedBlock.findViewById(R.id.edit_rssh_root)
     internal val EditProfileBlocks.rsyncRemotePath: EditText get() = advancedBlock.findViewById(R.id.edit_rsync_remote_path)
+    internal val EditProfileBlocks.trashDirEdit: EditText get() = advancedBlock.findViewById(R.id.edit_trash_dir)
 
     internal fun EditProfileBlocks.bindBlock(stub: ViewStub, bind: (View) -> Unit): View {
         val root = stub.inflate()
@@ -222,7 +223,7 @@ import java.util.Locale
         fillAdvanced()
         for (f in listOf(
             root.findViewById<EditText>(R.id.edit_ssh_root), root.findViewById<EditText>(R.id.edit_rssh_root),
-            root.findViewById<EditText>(R.id.edit_rsync_remote_path)
+            root.findViewById<EditText>(R.id.edit_rsync_remote_path), root.findViewById<EditText>(R.id.edit_trash_dir)
         )) f.addTextChangedListener(activity.simpleWatcher { activity.markDirty() })
     }
 

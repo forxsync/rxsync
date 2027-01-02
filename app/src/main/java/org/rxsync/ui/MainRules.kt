@@ -18,17 +18,19 @@ object MainRules {
         return list
     }
 
-    enum class Item { CLONE, RESTORE, ACTIVATE, DEACTIVATE, EMPTY_TRASH, DELETE, LOG }
+    enum class Item { CLONE, RESTORE, PREVIEW, ACTIVATE, DEACTIVATE, EMPTY_TRASH, DELETE, LOG }
 
     fun profileMenu(
         cloneAllowed: Boolean,
         hasRestore: Boolean,
         active: Boolean,
-        hasTrash: Boolean = true
+        hasTrash: Boolean = true,
+        canPreview: Boolean = true
     ): List<Item> {
         val list = ArrayList<Item>()
         if (cloneAllowed) list.add(Item.CLONE)
         if (hasRestore) list.add(Item.RESTORE)
+        if (canPreview) list.add(Item.PREVIEW)
         list.add(if (active) Item.DEACTIVATE else Item.ACTIVATE)
         if (hasTrash) list.add(Item.EMPTY_TRASH)
         list.add(Item.DELETE)

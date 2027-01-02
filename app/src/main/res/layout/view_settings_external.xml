@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <TextView
+        style="@style/SectionTitle"
+        android:text="@string/settings_external_title" />
+
+    <TextView
+        style="@style/SettingNote"
+        android:layout_marginLeft="0dp"
+        android:text="@string/settings_external_note" />
+
+    <TextView
+        android:id="@+id/label_set_tile_action"
+        style="@style/FieldLabel"
+        android:labelFor="@+id/set_tile_spinner"
+        android:text="@string/settings_tile_action" />
+
+    <org.rxsync.ui.ThemedSpinner
+        android:id="@+id/set_tile_spinner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp" />
+
+    <TextView
+        style="@style/SettingNote"
+        android:layout_marginLeft="0dp"
+        android:text="@string/settings_tile_note" />
+
+</LinearLayout>

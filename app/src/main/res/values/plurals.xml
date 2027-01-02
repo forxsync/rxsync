@@ -12,6 +12,18 @@
         <item quantity="many">Передано %d файлов</item>
         <item quantity="other">Передано %d файлов</item>
     </plurals>
+    <plurals name="fmt_would_transfer">
+        <item quantity="one">К передаче: %d файл</item>
+        <item quantity="few">К передаче: %d файла</item>
+        <item quantity="many">К передаче: %d файлов</item>
+        <item quantity="other">К передаче: %d файлов</item>
+    </plurals>
+    <plurals name="fmt_would_delete">
+        <item quantity="one">К удалению: %d файл</item>
+        <item quantity="few">К удалению: %d файла</item>
+        <item quantity="many">К удалению: %d файлов</item>
+        <item quantity="other">К удалению: %d файлов</item>
+    </plurals>
     <plurals name="fmt_encrypted">
         <item quantity="one">Зашифрован %d файл</item>
         <item quantity="few">Зашифровано %d файла</item>

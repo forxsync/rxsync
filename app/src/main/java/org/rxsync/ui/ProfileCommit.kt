@@ -15,12 +15,14 @@ object ProfileCommit {
         val network: String,
         val follower: Boolean,
         val options: List<String>,
+        val filters: List<String>,
         val encrypt: Boolean,
         val deletePlain: Boolean,
         val schedEnabled: Boolean,
         val runAfterLeader: Boolean,
         val schedOwn: Boolean,
-        val schedRows: String
+        val schedRows: String,
+        val trashDir: String = ""
     )
 
     /** Слоты, которые пойдут в профиль: все сохранённые ([existingKeys]) и изменённые
@@ -51,6 +53,8 @@ object ProfileCommit {
         profile.sshRsyncPath = ProfileForm.sshRsyncPath(form.cur.sshRsyncPath)
         profile.options = form.options
         profile.optionsSet = true
+        profile.filters = form.filters
+        profile.trashDir = ProfileForm.trashDir(form.trashDir)
         profile.encrypt = form.encrypt
         profile.deletePlain = form.deletePlain
         profile.schedEnabled = form.schedEnabled
