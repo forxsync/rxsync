@@ -11,7 +11,7 @@ Interface and guide languages: русский, English, 简体中文. [Русс�
 - Profiles: syncing over rsync (daemon or over SSH); browsing server folders over FTP/FTPS (including anonymous), SFTP, SMB (SMB2/3) or an rsync daemon.
 - SMB/CIFS: Windows and Samba shares — folder browsing and file operations, SMB3 encryption, local network search over NetBIOS (UDP 137) and port 445.
 - File selection and preview: mask filters in a profile, size options `--max-size` and `--min-size`, plan preview ("To transfer", "To delete"), mass-deletion guard for `--delete`.
-- Launch conditions and external launch: "Charging only", battery level and data saver; profile shortcuts, Quick Settings tile and Intent for other apps.
+- Launch conditions and external launch: "Charging only", battery level and data saver; profile shortcuts, Quick Settings tile and Intent for other apps (accepted only when "Allow external launch" is on, off by default).
 - File operations in the folder browser: copy, “Cut” and “Paste” with a shared clipboard, delete and rename — on the device and on the server (FTP/FTPS, SFTP, SMB).
 - Trash: deleted objects are moved to the hidden `.rxsync-trash` folder in the profile folder (on the device — in the top folder of shared storage), the “Trash” window with restore, retention 1–30 days, the rsync “backup folder” option.
 - rsync over SSH: uses `rxssh` and the sshj SSH client; SSH keys — import of OpenSSH/PEM/PuTTY and Ed25519 key creation; server key verification (TOFU) with a trusted-key list.

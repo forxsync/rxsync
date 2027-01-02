@@ -36,7 +36,7 @@ internal object RsyncRun {
         }
         // Шифрованный (транзитный) запуск идёт своим путём: данные шифруются на устройстве.
         if (profile.encrypt) {
-            if (preview) return SyncOutcome(false, context.getString(R.string.preview_enc_unavailable))
+            if (preview) return EncryptPreview.run(context, profile)
             return EncryptRunner.run(context, profile, listener, prompt)
         }
         val rsync = Binaries.rsync(context)

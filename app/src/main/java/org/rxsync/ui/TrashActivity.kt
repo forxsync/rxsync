@@ -1,33 +1,23 @@
 package org.rxsync.ui
 
 import android.annotation.SuppressLint
-import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import android.widget.Toast
 import androidx.fragment.app.FragmentActivity
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.rxsync.app.R
 import org.rxsync.app.databinding.ActivityTrashBinding
-import org.rxsync.app.databinding.ItemTrashBinding
 import org.rxsync.data.Access
 import org.rxsync.data.AppSettings
 import org.rxsync.data.Direction
 import org.rxsync.data.Profile
 import org.rxsync.data.ProfileStore
-import org.rxsync.ops.FileOps
-import org.rxsync.ops.OpsDrivers
 import org.rxsync.ops.TrashEntry
 import org.rxsync.ops.TrashOps
 import org.rxsync.ops.TrashRules
-import org.rxsync.ops.TrashSite
 
 /** Окно «Корзина»: объекты, удалённые с этой стороны, — исходный путь, размер, дата; восстановление,
  * удаление и очистка корзины. Просроченное убирается при открытии окна. */
@@ -40,8 +30,7 @@ class TrashActivity : ThemedActivity() {
     private val entries = ArrayList<TrashEntry>()
     private val sideOf = HashMap<TrashEntry, Boolean>()
     private var rowEntry: TrashEntry? = null
-    private var picking = false
-    private val picked = HashSet<TrashEntry>()
+    private val selection = TrashSelection()
     private var busyPending: List<Pair<TrashEntry, Boolean>> = emptyList()
     private var busy = false
 
@@ -67,7 +56,7 @@ class TrashActivity : ThemedActivity() {
 
         binding.trashTitle.text = getString(R.string.trash_title)
         binding.trashSubtitle.text = intent.getStringExtra(EXTRA_TITLE) ?: profile.name
-        adapter = TrashAdapter(entries, { picking }, { picked.contains(it) }, { pos -> onRowClick(pos) }, { pos -> onRowLong(pos) })
+        adapter = TrashAdapter(entries, { selection.picking }, { selection.isPicked(it) }, { pos -> onRowClick(pos) }, { pos -> onRowLong(pos) })
         binding.trashList.layoutManager = LinearLayoutManager(this)
         binding.trashList.adapter = adapter
         binding.trashOpsMenu.setOnClickListener { showMenu() }
@@ -87,47 +76,20 @@ class TrashActivity : ThemedActivity() {
     private fun load() {
         setBusy(true, getString(R.string.browser_loading))
         val app = applicationContext
-        val days = AppSettings.trashDays(app)
-        val now = System.currentTimeMillis()
         val sides = sides()
         uiScope.launch {
-            val res = withContext(Dispatchers.IO) {
-                val failed = ArrayList<Boolean>()
-                val out = ArrayList<Pair<TrashEntry, Boolean>>()
-                for (local in sides) {
-                    var ops: FileOps? = null
-                    try {
-                        ops = OpsDrivers.open(app, profile, local)
-                        var expired = 0
-                        for (root in TrashSite.rootsOf(app, profile, local, ops)) {
-                            expired += TrashOps.expire(ops, root, days, now)
-                            for (e in TrashOps.list(ops, root)) out.add(e to local)
-                        }
-                        if (expired > 0) TrashCleanup.log(app, profile.id, Str.get(R.string.trash_log_expire, expired))
-                    } catch (e: Exception) {
-                        failed.add(local)
-                    } finally {
-                        try {
-                            ops?.close()
-                        } catch (ignored: Exception) {
-                        }
-                    }
-                }
-                out.sortByDescending { TrashRules.dateMillis(it.first.date) ?: 0L }
-                out to failed
-            }
+            val res = TrashWork.load(app, profile, sides)
             if (isFinishing || isDestroyed) return@launch
             entries.clear()
             sideOf.clear()
-            for ((e, local) in res.first) {
+            for ((e, local) in res.items) {
                 entries.add(e)
                 sideOf[e] = local
             }
-            picking = false
-            picked.clear()
+            selection.reset()
             setBusy(false)
             refreshPick()
-            val failedSides = res.second
+            val failedSides = res.failed
             if (failedSides.isNotEmpty() && entries.isEmpty()) {
                 binding.trashStatus.text = getString(R.string.browser_error, getString(R.string.browser_ftp_error))
             } else if (entries.isEmpty()) {
@@ -172,8 +134,8 @@ class TrashActivity : ThemedActivity() {
         binding.trashOpsMenu.isEnabled = v
         binding.trashPickAll.isEnabled = v
         binding.trashPickNone.isEnabled = v
-        binding.trashPickRestore.isEnabled = v && picked.isNotEmpty()
-        binding.trashPickDelete.isEnabled = v && picked.isNotEmpty()
+        binding.trashPickRestore.isEnabled = v && selection.count > 0
+        binding.trashPickDelete.isEnabled = v && selection.count > 0
     }
 
     private fun showMenu() {
@@ -204,13 +166,13 @@ class TrashActivity : ThemedActivity() {
 
     @SuppressLint("NotifyDataSetChanged")
     private fun refreshPick() {
-        val show = picking && entries.isNotEmpty()
+        val show = selection.picking && entries.isNotEmpty()
         val v = if (show) View.VISIBLE else View.GONE
         binding.trashPickAll.visibility = v
         binding.trashPickNone.visibility = v
         binding.trashPickActions.visibility = v
-        binding.trashPickRestore.text = getString(R.string.trash_restore_picked, picked.size)
-        binding.trashPickDelete.text = getString(R.string.trash_remove_picked, picked.size)
+        binding.trashPickRestore.text = getString(R.string.trash_restore_picked, selection.count)
+        binding.trashPickDelete.text = getString(R.string.trash_remove_picked, selection.count)
         refreshButtons()
         adapter.notifyDataSetChanged()
     }
@@ -218,35 +180,26 @@ class TrashActivity : ThemedActivity() {
     private fun onRowClick(pos: Int) {
         if (busy) return
         val e = entries.getOrNull(pos) ?: return
-        if (picking) togglePick(e) else askRow(pos)
+        if (selection.picking) selection.toggle(e) else askRow(pos)
+        refreshPick()
     }
 
     private fun onRowLong(pos: Int) {
         if (busy) return
         val e = entries.getOrNull(pos) ?: return
-        picking = true
-        picked.add(e)
-        refreshPick()
-    }
-
-    private fun togglePick(e: TrashEntry) {
-        if (!picked.remove(e)) picked.add(e)
-        // Отметок не осталось — режим отметок выключается.
-        if (picked.isEmpty()) picking = false
+        selection.longPress(e)
         refreshPick()
     }
 
     private fun pickAll() {
         if (busy) return
-        picked.clear()
-        picked.addAll(entries)
+        selection.pickAll(entries)
         refreshPick()
     }
 
     private fun pickNone() {
         if (busy) return
-        picked.clear()
-        picking = false
+        selection.reset()
         refreshPick()
     }
 
@@ -302,17 +255,17 @@ class TrashActivity : ThemedActivity() {
 
     private fun askRestorePicked() {
         if (busy) return
-        val list = picked.toList().map { it to (sideOf[it] ?: false) }
+        val list = selection.list().map { it to (sideOf[it] ?: false) }
         if (list.isEmpty()) return
         doRestoreMany(list, replace = false)
     }
 
     private fun askRemovePicked() {
-        if (busy || picked.isEmpty()) return
+        if (busy || selection.count == 0) return
         ConfirmDialog.show(
             this, REMOVE_MANY_CONFIRM,
             title = getString(R.string.ops_delete),
-            message = getString(R.string.trash_remove_many_confirm, picked.size),
+            message = getString(R.string.trash_remove_many_confirm, selection.count),
             positive = getString(R.string.ops_delete),
             negative = getString(R.string.common_cancel)
         )
@@ -328,16 +281,15 @@ class TrashActivity : ThemedActivity() {
             val taken = ArrayList<Pair<TrashEntry, Boolean>>()
             for ((e, local) in list) {
                 binding.trashStatus.text = getString(R.string.trash_restoring, e.original)
-                when (restore(e, local, replace)) {
-                    RESTORED -> done++
-                    BUSY -> taken.add(e to local)
+                when (TrashWork.restore(applicationContext, profile, e, local, replace).first) {
+                    TrashWork.RESTORED -> done++
+                    TrashWork.BUSY -> taken.add(e to local)
                     else -> fail++
                 }
             }
             if (isFinishing || isDestroyed) return@launch
             setBusy(false)
-            picking = false
-            picked.clear()
+            selection.reset()
             if (fail == 0) toast(getString(R.string.trash_restore_many_done, done))
             else toast(getString(R.string.trash_restore_many_fail, done, fail))
             if (taken.isNotEmpty() && !replace) busyPending = taken
@@ -346,22 +298,21 @@ class TrashActivity : ThemedActivity() {
     }
 
     private fun doRemovePicked() {
-        if (busy || picked.isEmpty()) return
-        val list = picked.toList()
+        if (busy || selection.count == 0) return
+        val list = selection.list()
         setBusy(true, getString(R.string.trash_removing, list.first().original))
         uiScope.launch {
             var done = 0
             var fail = 0
             for (e in list) {
                 binding.trashStatus.text = getString(R.string.trash_removing, e.original)
-                if (act(e) { ops -> TrashOps.remove(ops, e) }) done++ else fail++
+                if (TrashWork.remove(applicationContext, profile, e, sideOf[e] ?: false)) done++ else fail++
             }
             if (isFinishing || isDestroyed) return@launch
             setBusy(false)
             if (fail == 0) toast(getString(R.string.trash_remove_many_done, done))
             else toast(getString(R.string.trash_remove_many_fail, done, fail))
-            picking = false
-            picked.clear()
+            selection.reset()
             load()
         }
     }
@@ -386,13 +337,14 @@ class TrashActivity : ThemedActivity() {
         val e = rowEntry ?: return
         setBusy(true, getString(R.string.trash_restoring, e.original))
         uiScope.launch {
-            when (restore(e, sideOf[e] ?: false, replace = false)) {
-                RESTORED -> {
+            val (status, error) = TrashWork.restore(applicationContext, profile, e, sideOf[e] ?: false, replace = false)
+            when (status) {
+                TrashWork.RESTORED -> {
                     setBusy(false)
                     toast(getString(R.string.trash_restored, e.original))
                     load()
                 }
-                BUSY -> {
+                TrashWork.BUSY -> {
                     setBusy(false)
                     if (!isFinishing && !isDestroyed) ConfirmDialog.show(
                         this@TrashActivity, RESTORE_CONFIRM,
@@ -404,7 +356,7 @@ class TrashActivity : ThemedActivity() {
                 }
                 else -> {
                     setBusy(false)
-                    toast(getString(R.string.trash_restore_fail, restoreError.ifEmpty { e.name }))
+                    toast(getString(R.string.trash_restore_fail, error.ifEmpty { e.name }))
                 }
             }
         }
@@ -415,13 +367,14 @@ class TrashActivity : ThemedActivity() {
         val e = rowEntry ?: return
         setBusy(true, getString(R.string.trash_restoring, e.original))
         uiScope.launch {
-            if (restore(e, sideOf[e] ?: false, replace) == RESTORED) {
+            val (status, error) = TrashWork.restore(applicationContext, profile, e, sideOf[e] ?: false, replace)
+            if (status == TrashWork.RESTORED) {
                 setBusy(false)
                 toast(getString(R.string.trash_restored, e.original))
                 load()
             } else {
                 setBusy(false)
-                toast(getString(R.string.trash_restore_fail, restoreError.ifEmpty { e.name }))
+                toast(getString(R.string.trash_restore_fail, error.ifEmpty { e.name }))
             }
         }
     }
@@ -431,7 +384,7 @@ class TrashActivity : ThemedActivity() {
         val e = rowEntry ?: return
         setBusy(true, getString(R.string.trash_removing, e.original))
         uiScope.launch {
-            val ok = act(e) { ops -> TrashOps.remove(ops, e) }
+            val ok = TrashWork.remove(applicationContext, profile, e, sideOf[e] ?: false)
             setBusy(false)
             if (ok) load()
             else if (!isFinishing && !isDestroyed) toast(getString(R.string.trash_remove_fail, e.name))
@@ -445,65 +398,10 @@ class TrashActivity : ThemedActivity() {
         val sides = sides()
         setBusy(true, getString(R.string.trash_clearing))
         uiScope.launch {
-            val n = withContext(Dispatchers.IO) {
-                var count = 0
-                for (local in sides) {
-                    var ops: FileOps? = null
-                    try {
-                        ops = OpsDrivers.open(applicationContext, profile, local)
-                        for (root in TrashSite.rootsOf(applicationContext, profile, local, ops)) {
-                            count += TrashOps.clear(ops, root)
-                        }
-                    } catch (e: Exception) {
-                    } finally {
-                        try {
-                            ops?.close()
-                        } catch (ignored: Exception) {
-                        }
-                    }
-                }
-                count
-            }
+            val n = TrashWork.clear(applicationContext, profile, sides)
             if (isFinishing || isDestroyed) return@launch
             toast(getString(R.string.trash_clear_done, n, sizeText))
             load()
-        }
-    }
-
-    private var restoreError: String = ""
-
-    private suspend fun restore(e: TrashEntry, local: Boolean, replace: Boolean): Int = withContext(Dispatchers.IO) {
-        var ops: FileOps? = null
-        try {
-            ops = OpsDrivers.open(applicationContext, profile, local)
-            if (!TrashOps.restore(ops, e, replace)) return@withContext BUSY
-            TrashCleanup.log(applicationContext, profile.id, Str.get(R.string.trash_log_restore, e.original))
-            RESTORED
-        } catch (ex: Exception) {
-            restoreError = (ex.message ?: "").trim().ifEmpty { ex.javaClass.simpleName }
-            FAILED
-        } finally {
-            try {
-                ops?.close()
-            } catch (ignored: Exception) {
-            }
-        }
-    }
-
-    /** Короткое действие в фоне со своим соединением стороны объекта: true — без сбоя. */
-    private suspend fun act(e: TrashEntry, block: (FileOps) -> Unit): Boolean = withContext(Dispatchers.IO) {
-        var ops: FileOps? = null
-        try {
-            ops = OpsDrivers.open(applicationContext, profile, sideOf[e] ?: false)
-            block(ops)
-            true
-        } catch (ex: Exception) {
-            false
-        } finally {
-            try {
-                ops?.close()
-            } catch (ignored: Exception) {
-            }
         }
     }
 
@@ -525,10 +423,6 @@ class TrashActivity : ThemedActivity() {
         private const val CLEAR_CONFIRM = "trash:clear_confirm"
         private const val WARN_ID = "trash:size_warn"
 
-        private const val RESTORED = 0
-        private const val BUSY = 1
-        private const val FAILED = 2
-
         /** Открывает окно корзины: [mode] — какая сторона (сервер, устройство или обе). */
         fun start(
             activity: FragmentActivity,
@@ -543,42 +437,5 @@ class TrashActivity : ThemedActivity() {
                     .putExtra(EXTRA_TITLE, title)
             )
         }
-    }
-}
-
-internal class TrashAdapter(
-    private val items: List<TrashEntry>,
-    private val isPicking: () -> Boolean,
-    private val isPicked: (TrashEntry) -> Boolean,
-    private val onClick: (Int) -> Unit,
-    private val onLongClick: (Int) -> Unit
-) : RecyclerView.Adapter<TrashAdapter.Holder>() {
-
-    class Holder(val b: ItemTrashBinding) : RecyclerView.ViewHolder(b.root)
-
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
-        Holder(ItemTrashBinding.inflate(LayoutInflater.from(parent.context), parent, false))
-
-    override fun getItemCount(): Int = items.size
-
-    override fun onBindViewHolder(holder: Holder, position: Int) {
-        val e = items[position]
-        val ctx: Context = holder.itemView.context
-        holder.b.trashName.text = e.original
-        holder.b.trashDetail.text = ctx.getString(
-            R.string.trash_row,
-            BrowserFragment.formatSize(ctx, e.size),
-            e.date
-        )
-        val pick = isPicking()
-        holder.b.trashCheck.visibility = if (pick) View.VISIBLE else View.GONE
-        holder.b.trashCheck.isChecked = pick && isPicked(e)
-        holder.itemView.setOnClickListener { onClick(position) }
-        holder.itemView.setOnLongClickListener {
-            onLongClick(position)
-            true
-        }
-        // Рамка строки — как у карточки профиля: скругление из настройки вида и тень темы.
-        ThemePaint.applyShadows(holder.itemView, ctx.resources.displayMetrics.density, true)
     }
 }

@@ -5,6 +5,9 @@ class SyncQueue {
 
     private val ids = ArrayDeque<String>()
 
+    /** Профили, пришедшие внешним запуском: для них действует свой порядок предохранителя. */
+    private val external = HashSet<String>()
+
     @Volatile
     var working: Boolean = false
         private set
@@ -13,11 +16,13 @@ class SyncQueue {
     var lastStartId: Int = 0
         private set
 
-    /** Новый запуск службы: добавить [ids] и вернуть true, если надо запускать работника. */
+    /** Новый запуск службы: добавить [ids] и вернуть true, если надо запускать работника.
+     * [external] — профили запущены внешним запросом (широковещательный Intent). */
     @Synchronized
-    fun start(ids: List<String>, startId: Int): Boolean {
+    fun start(ids: List<String>, startId: Int, external: Boolean = false): Boolean {
         lastStartId = startId
         this.ids.addAll(ids)
+        if (external) this.external.addAll(ids)
         if (!working && this.ids.isNotEmpty()) {
             working = true
             return true
@@ -32,6 +37,10 @@ class SyncQueue {
 
     @Synchronized
     fun poll(): String? = ids.removeFirstOrNull()
+
+    /** Признак внешнего запуска профиля [id]; снимается при первом обращении. */
+    @Synchronized
+    fun takeExternal(id: String): Boolean = external.remove(id)
 
     @Synchronized
     fun add(id: String) {
@@ -53,5 +62,6 @@ class SyncQueue {
     @Synchronized
     fun clear() {
         ids.clear()
+        external.clear()
     }
 }

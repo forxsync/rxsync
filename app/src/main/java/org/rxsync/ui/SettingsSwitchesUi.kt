@@ -86,6 +86,11 @@ internal fun SettingsActivity.setupSwitches() {
             if (!hasFocus) this@setupSwitches.normalizeTrashDaysField()
         }
 
+        externalRun.setOnCheckedChangeListener { _, checked ->
+            if (loading) return@setOnCheckedChangeListener
+            AppSettings.setExternalRun(this, checked)
+        }
+
         binding.setDeleteGuard.setOnCheckedChangeListener { _, checked ->
             if (loading) return@setOnCheckedChangeListener
             AppSettings.setDeleteGuard(this, checked)
@@ -134,8 +139,6 @@ internal fun SettingsActivity.setupSwitches() {
         }
 }
 
-/** Поле срока хранения корзины: значение в пределах 1–30 сохраняется, иначе в поле возвращается сохранённое раньше. */
-/** Поле порога предохранителя: пустое или нечисловое значение возвращается к сохранённому. */
 /** Поле порога заряда: пустое, нечисловое или вне 0–100 возвращается к сохранённому. */
 internal fun SettingsActivity.normalizeBatteryMinField() {
     val n = binding.setBatteryMin.text?.toString()?.trim()?.toIntOrNull()
@@ -148,6 +151,7 @@ internal fun SettingsActivity.normalizeBatteryMinField() {
     loading = false
 }
 
+/** Поле порога предохранителя: пустое или нечисловое значение возвращается к сохранённому. */
 internal fun SettingsActivity.normalizeDeleteGuardField() {
     val n = binding.setDeleteGuardCount.text?.toString()?.trim()?.toIntOrNull()
     if (n != null && n >= 0) {
@@ -159,6 +163,7 @@ internal fun SettingsActivity.normalizeDeleteGuardField() {
     loading = false
 }
 
+/** Поле срока хранения корзины: значение в пределах 1–30 сохраняется, иначе в поле возвращается сохранённое раньше. */
 internal fun SettingsActivity.normalizeTrashDaysField() {
     val n = binding.setTrashDays.text?.toString()?.trim()?.toIntOrNull()
     if (n != null && n in TrashRules.DAYS_MIN..TrashRules.DAYS_MAX) {

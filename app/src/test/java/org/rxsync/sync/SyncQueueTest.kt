@@ -89,6 +89,19 @@ class SyncQueueTest {
     }
 
     @Test
+    fun externalFlagIsKeptPerProfile() {
+        val q = SyncQueue()
+        q.start(listOf("a"), 1, external = true)
+        q.start(listOf("b"), 2)
+        assertEquals("a", q.poll())
+        assertTrue(q.takeExternal("a"))
+        assertEquals("b", q.poll())
+        assertFalse(q.takeExternal("b"))
+        // Признак снимается при первом обращении.
+        assertFalse(q.takeExternal("a"))
+    }
+
+    @Test
     fun clearEmptiesQueue() {
         val q = SyncQueue()
         q.start(listOf("a", "b"), 1)

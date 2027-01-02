@@ -5,18 +5,21 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import org.rxsync.app.R
+import org.rxsync.data.AppSettings
 import org.rxsync.data.Diag
 import org.rxsync.data.Profile
 import org.rxsync.data.ProfileStore
 import org.rxsync.ui.Notifier
 
 /** Запуск извне по широковещательному Intent: действие [ExternalRun.ACTION], дополнительное поле
- * profile (код или имя) или batch (все профили). Служба синхронизации работает в фоне. */
+ * profile (код или имя) или batch (все профили). Служба синхронизации работает в фоне. Приёмник
+ * открыт, поэтому запросы принимаются только при включённой настройке «Разрешить внешний запуск». */
 class RunReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
         val app = context.applicationContext
         try {
+            if (!AppSettings.externalRun(app)) return
             when (intent?.action) {
                 ExternalRun.ACTION -> startRequest(app, intent)
                 RunAlarm.ACTION -> startIds(app, intent)
@@ -45,7 +48,7 @@ class RunReceiver : BroadcastReceiver() {
         val picked = ids.mapNotNull { ProfileStore.get(it) }
         if (picked.isEmpty()) return
         val list = picked.map { it.id }
-        when (SyncService.start(context, list)) {
+        when (SyncService.start(context, list, external = true)) {
             SyncStart.Result.STARTED, SyncStart.Result.EMPTY -> {}
             // Фоновая служба из приёмника запрещена — пробуем через будильник, затем сообщаем.
             SyncStart.Result.BLOCKED ->

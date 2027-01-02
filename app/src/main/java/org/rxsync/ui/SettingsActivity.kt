@@ -10,6 +10,7 @@ import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import android.widget.CheckBox
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
@@ -49,6 +50,9 @@ class SettingsActivity : ThemedActivity(), BrowserHost {
 
     /** Список «Плитка в шторке: что запускать» из раздутого блока «Внешний запуск». */
     internal lateinit var tileSpinner: ThemedSpinner
+
+    /** Галка «Разрешить внешний запуск» из раздутого блока «Внешний запуск». */
+    internal lateinit var externalRun: CheckBox
 
     internal lateinit var state: SettingsState
 
@@ -92,6 +96,7 @@ class SettingsActivity : ThemedActivity(), BrowserHost {
         // Блок «Внешний запуск» раздувается сразу: подсказка «i» ставится на его подпись.
         binding.setExternalStub.inflate()
         tileSpinner = findViewById(R.id.set_tile_spinner)
+        externalRun = findViewById(R.id.set_external_run)
         setupLanguage()
         setupTile()
 

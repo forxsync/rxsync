@@ -16,13 +16,13 @@ class OpsEngine(
 ) {
     internal val rep = OpsReport(events)
 
-    private val oneSpace = sameSpace || src === dst
+    internal val oneSpace = sameSpace || src === dst
 
     /** Скрытые имена, созданные этим заданием: путь → сторона. Убираются в конце задания. */
-    private val own = LinkedHashMap<String, FileOps>()
+    internal val own = LinkedHashMap<String, FileOps>()
 
     fun copy(items: List<OpsItem>, destDir: String): OpsSummary {
-        begin(items, true)
+        OpsSizing.begin(this, items, true)
         for (it in items) {
             if (cancelled()) break
             if (copyOne(it.path, it.name, it.dir, destDir, isLink(src, it.path), 0)) rep.done++
@@ -31,7 +31,7 @@ class OpsEngine(
     }
 
     fun move(items: List<OpsItem>, destDir: String): OpsSummary {
-        begin(items, true)
+        OpsSizing.begin(this, items, true)
         for (it in items) {
             if (cancelled()) break
             if (moveOne(it, destDir)) rep.done++
@@ -48,7 +48,7 @@ class OpsEngine(
     private fun linkText(path: String): String = Str.get(R.string.ops_err_link, OpsPath.name(path))
 
     fun delete(items: List<OpsItem>): OpsSummary {
-        begin(items, false)
+        OpsSizing.begin(this, items, false)
         for (it in items) {
             if (cancelled()) break
             rep.note(it.name)
@@ -124,17 +124,17 @@ class OpsEngine(
             }
             copyChildren(srcPath, target, depth)
         } else if (!copyFile(srcPath, target, name)) {
-            if (replace) cleanup(target, false)
+            if (replace) OpsRename.cleanup(this, target, false)
             return false
         }
         if (replace) {
             // Замена неполной копией не делается: старая остаётся, временная убирается.
             if (cancelled() || rep.failures.size != before || rep.skipped != skipBefore) {
-                cleanup(target, dir)
+                OpsRename.cleanup(this, target, dir)
                 own.remove(target)
                 return false
             }
-            val placed = putInPlace(target, dest, dir, have != null && have.dir, srcPath)
+            val placed = OpsRename.putInPlace(this, target, dest, dir, have != null && have.dir, srcPath)
             own.remove(target)
             if (!placed) return false
             return rep.failures.size == before && rep.skipped == skipBefore
@@ -142,60 +142,10 @@ class OpsEngine(
         if (dir && cancelled()) {
             // Остановка: недокопированную новую папку убираем; папку, в которую шло
             // слияние, не трогаем — в ней было чужое содержимое.
-            if (!merge) cleanup(target, true)
+            if (!merge) OpsRename.cleanup(this, target, true)
             return false
         }
         return rep.failures.size == before && rep.skipped == skipBefore
-    }
-
-    private fun putInPlace(target: String, dest: String, dir: Boolean, oldDir: Boolean, srcPath: String): Boolean {
-        if (tryRename(dst, target, dest) == null) return true
-        // Переименование поверх не прошло: старый объект уводится в резерв, копия встаёт
-        // на его место, резерв удаляется только после этого.
-        val e = renameOver(dst, target, dest, oldDir)
-        if (e != null) {
-            rep.fail(srcPath, e)
-            cleanup(target, dir)
-            return false
-        }
-        return true
-    }
-
-    private fun tryRename(ops: FileOps, from: String, to: String): Exception? = try {
-        ops.rename(from, to)
-        null
-    } catch (e: Exception) {
-        e
-    }
-
-    /** Замена через резерв: старый объект уводится в скрытый резерв, новый встаёт на его место;
-     * null — замена удалась, иначе — ошибка (старый объект возвращается на место). */
-    private fun renameOver(ops: FileOps, from: String, dest: String, oldDir: Boolean): Exception? {
-        val parent = OpsPath.parent(dest)
-        val oldPath = try {
-            OpsPath.join(parent, OpsReplace.oldName(ops, parent))
-        } catch (e: Exception) {
-            return e
-        }
-        val e0 = tryRename(ops, dest, oldPath)
-        if (e0 != null) return e0
-        own[oldPath] = ops
-        val e = tryRename(ops, from, dest)
-        if (e != null) {
-            // Старый объект возвращается на место; если и это не вышло — сообщаем, под каким
-            // скрытым именем он остался, и не убираем его в конце задания.
-            own.remove(oldPath)
-            if (tryRename(ops, oldPath, dest) == null) return e
-            val text = (e.message ?: "").trim().ifEmpty { e.javaClass.simpleName }
-            return OpsException(Str.get(R.string.ops_err_kept, text, OpsPath.name(oldPath)))
-        }
-        OpsRemove.tree(ops, oldPath, oldDir, { false }) { _, _ -> }
-        own.remove(oldPath)
-        return null
-    }
-
-    private fun cleanup(path: String, dir: Boolean) {
-        OpsRemove.tree(dst, path, dir, { false }) { _, _ -> }
     }
 
     private fun copyChildren(srcDir: String, destDir: String, depth: Int) {
@@ -252,9 +202,9 @@ class OpsEngine(
                 replace = true
             }
             // Та же сторона: перемещение — переименование; поверх существующего — через резерв.
-            if (tryRename(src, it.path, dest) == null) return true
+            if (OpsRename.tryRename(src, it.path, dest) == null) return true
             if (replace) {
-                val e = renameOver(src, it.path, dest, have != null && have.dir)
+                val e = OpsRename.renameOver(this, src, it.path, dest, have != null && have.dir)
                 if (e == null) return true
                 // Замена через резерв не вышла — пробуем копированием; сбой пойдёт в итог,
                 // только если не выйдет и оно.
@@ -274,46 +224,9 @@ class OpsEngine(
         return OpsRemove.tree(src, it.path, it.dir, cancelled, rep::fail) && rep.failures.size == before
     }
 
-    fun rename(item: OpsItem, newName: String): OpsSummary {
-        begin(listOf(item), false)
-        rep.note(item.name)
-        if (!OpsNames.valid(newName)) {
-            rep.fail(item.path, Str.get(R.string.ops_invalid_name))
-            return end()
-        }
-        val dest = OpsPath.join(OpsPath.parent(item.path), newName)
-        if (OpsPath.trim(dest) == OpsPath.trim(item.path)) {
-            rep.skipped++
-            return end()
-        }
-        val have = try {
-            src.stat(dest)
-        } catch (e: Exception) {
-            rep.fail(item.path, e)
-            return end()
-        }
-        var replace = false
-        if (have != null) {
-            val c = rep.ask(dest, item.dir, have.dir, allowMerge = false)
-            if (c == OpsChoice.SKIP) {
-                rep.skipped++
-                return end()
-            }
-            replace = true
-        }
-        val e = tryRename(src, item.path, dest)
-        if (e == null) {
-            rep.done++
-        } else if (!replace) {
-            rep.fail(item.path, e)
-        } else {
-            val e2 = renameOver(src, item.path, dest, have != null && have.dir)
-            if (e2 == null) rep.done++ else rep.fail(item.path, e2)
-        }
-        return end()
-    }
+    fun rename(item: OpsItem, newName: String): OpsSummary = OpsRename.rename(this, item, newName)
 
-    private fun end(): OpsSummary {
+    internal fun end(): OpsSummary {
         if (cancelled()) rep.stopped = true
         sweepOwn()
         return rep.summary()
@@ -334,31 +247,7 @@ class OpsEngine(
         own.clear()
     }
 
-    private fun begin(items: List<OpsItem>, estimate: Boolean) {
-        var total = 0L
-        if (estimate) for (it in items) {
-            if (cancelled()) break
-            total += sizeOf(it.path, it.dir, it.size, 0)
-        }
-        rep.begin(total)
-    }
-
-    private fun sizeOf(path: String, dir: Boolean, size: Long, depth: Int): Long {
-        if (cancelled()) return 0L
-        if (!dir) return if (size > 0) size else 0L
-        if (depth > MAX_DEPTH) return 0L
-        return try {
-            var sum = 0L
-            for (e in src.list(path)) {
-                if (!e.link) sum += sizeOf(OpsPath.join(path, e.name), e.dir, e.size, depth + 1)
-            }
-            sum
-        } catch (e: Exception) {
-            0L
-        }
-    }
-
     companion object {
-        private const val MAX_DEPTH = 64
+        internal const val MAX_DEPTH = 64
     }
 }
