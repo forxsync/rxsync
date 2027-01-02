@@ -91,6 +91,7 @@ internal fun SettingsActivity.bind() {
     binding.setBatteryMin.setText(String.format(java.util.Locale.ROOT, "%d", AppSettings.batteryMin(this)))
     binding.setDataSaver.isChecked = AppSettings.dataSaverRule(this)
     binding.setTrashDays.setText(String.format(java.util.Locale.ROOT, "%d", AppSettings.trashDays(this)))
+    externalRun.isChecked = AppSettings.externalRun(this)
     binding.setDeleteGuard.isChecked = AppSettings.deleteGuard(this)
     binding.setDeleteGuardCount.setText(String.format(java.util.Locale.ROOT, "%d", AppSettings.deleteGuardCount(this)))
     binding.setDeleteGuardCount.isEnabled = AppSettings.deleteGuard(this)
@@ -121,6 +122,7 @@ object SettingsTips {
         InfoTipUi.Tip(R.id.set_charge_only, R.string.settings_charge_only, R.string.tip_set_charge_only_text),
         InfoTipUi.Tip(R.id.label_set_battery_min, R.string.settings_battery_min, R.string.tip_set_battery_min_text),
         InfoTipUi.Tip(R.id.set_data_saver, R.string.settings_data_saver, R.string.tip_set_data_saver_text),
+        InfoTipUi.Tip(R.id.set_external_run, R.string.settings_external_allow, R.string.tip_set_external_text),
         InfoTipUi.Tip(R.id.label_set_tile_action, R.string.settings_tile_action, R.string.tip_set_tile_text),
         InfoTipUi.Tip(R.id.label_set_bg, R.string.settings_bg_title, R.string.tip_label_set_bg_text),
         InfoTipUi.Tip(R.id.set_encrypt, R.string.settings_export_encrypt, R.string.tip_set_encrypt_text),

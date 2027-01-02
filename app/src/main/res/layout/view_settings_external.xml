@@ -8,6 +8,19 @@
         style="@style/SectionTitle"
         android:text="@string/settings_external_title" />
 
+    <CheckBox
+        android:id="@+id/set_external_run"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:text="@string/settings_external_allow"
+        android:textSize="15sp" />
+
+    <TextView
+        style="@style/SettingNote"
+        android:layout_marginLeft="0dp"
+        android:text="@string/settings_external_allow_note" />
+
     <TextView
         style="@style/SettingNote"
         android:layout_marginLeft="0dp"

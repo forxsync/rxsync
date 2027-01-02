@@ -55,6 +55,8 @@ internal object TrashCleanup {
                 val n = TrashOps.clear(ops, oldRoot)
                 if (n > 0) RsyncRunner.appendNote(app, oldProfile.id, Str.get(R.string.trash_log_old_cleared, n))
             } catch (e: Exception) {
+                val reason = (e.message ?: "").trim().ifEmpty { e.javaClass.simpleName }
+                RsyncRunner.appendNote(app, oldProfile.id, Str.get(R.string.trash_log_old_fail, reason))
             } finally {
                 try {
                     ops?.close()

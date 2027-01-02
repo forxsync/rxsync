@@ -31,9 +31,10 @@ class SyncService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val ids = intent?.getStringArrayListExtra(EXTRA_IDS).orEmpty()
         val firedAt = intent?.getLongExtra(EXTRA_FIRED_AT, 0L) ?: 0L
+        val external = intent?.getBooleanExtra(EXTRA_EXTERNAL, false) ?: false
         // Добавление в очередь и запуск потока — под одной блокировкой с workLoop
         // (внутри SyncQueue): иначе профиль, добавленный в момент остановки, мог потеряться.
-        val startWorker = queue.start(ids, startId)
+        val startWorker = queue.start(ids, startId, external)
         val foreground = try {
             val title = if (firedAt > 0) R.string.profile_schedule_title else R.string.service_run_title
             startForeground(FG_ID, Notifier.foreground(this, getString(title)))
@@ -135,7 +136,7 @@ class SyncService : Service() {
             }
             try {
                 currentId = id
-                runOne(profile)
+                runOne(profile, queue.takeExternal(id))
             } finally {
                 currentId = null
                 RsyncRunner.release(id)
@@ -169,13 +170,32 @@ class SyncService : Service() {
         stopSelf()
     }
 
-    private fun runOne(profile: Profile) {
+    private fun runOne(profile: Profile, external: Boolean) {
         if (!profile.active) return
         if (RsyncRunner.validate(this, profile) != null) return
         // Ограничение по сети из общих настроек: не по Wi-Fi или сеть не в списке — пропускаем.
         RunRule.denyReason(this)?.let { reason ->
             RsyncRunner.appendNote(this, profile.id, getString(R.string.sync_skipped, reason))
             return
+        }
+        // Внешний запуск: предохранитель массового удаления не спрашивает — при превышении
+        // порога запуск отменяется, причина пишется в журнал профиля.
+        val guardOn = DeleteGuard.needed(
+            profile.encrypt,
+            DeleteGuard.hasDelete(profile.options, profile.optionsSet),
+            AppSettings.deleteGuard(this)
+        )
+        if (external && guardOn) {
+            val check = try {
+                RsyncRunner.preview(this, profile, NoPrompt)
+            } catch (e: Exception) {
+                null
+            }
+            val limit = AppSettings.deleteGuardCount(this)
+            if (check != null && check.ok && DeleteGuard.over(check.deleted, limit)) {
+                RsyncRunner.appendNote(this, profile.id, getString(R.string.ext_guard_note, check.deleted, limit))
+                return
+            }
         }
         // Ведомый пары продолжает уведомление ведущего: одно уведомление на всю пару.
         val leader = pairLeader?.takeIf { profile.linkLeaderId == it.id }
@@ -228,14 +248,21 @@ class SyncService : Service() {
     companion object {
         private const val EXTRA_IDS = "ids"
         private const val EXTRA_FIRED_AT = "firedAt"
+        private const val EXTRA_EXTERNAL = "external"
         private const val FG_ID = 7101
         private const val WAKE_TIMEOUT_MS = 6L * 60 * 60 * 1000
 
-        fun start(context: Context, profileIds: List<String>, firedAt: Long = 0L): SyncStart.Result {
+        fun start(
+            context: Context,
+            profileIds: List<String>,
+            firedAt: Long = 0L,
+            external: Boolean = false
+        ): SyncStart.Result {
             if (profileIds.isEmpty()) return SyncStart.Result.EMPTY
             val i = Intent(context.applicationContext, SyncService::class.java)
                 .putStringArrayListExtra(EXTRA_IDS, ArrayList(profileIds))
                 .putExtra(EXTRA_FIRED_AT, firedAt)
+                .putExtra(EXTRA_EXTERNAL, external)
             try {
                 ContextCompat.startForegroundService(context.applicationContext, i)
             } catch (e: Exception) {

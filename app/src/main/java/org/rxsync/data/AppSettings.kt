@@ -161,6 +161,13 @@ object AppSettings {
         prefs(context).edit { putString("tileProfile", id) }
     }
 
+    /** Разрешить внешний запуск широковещательным Intent из других приложений (Tasker и подобные). */
+    fun externalRun(context: Context): Boolean = prefs(context).getBoolean("externalRun", false)
+
+    fun setExternalRun(context: Context, value: Boolean) {
+        prefs(context).edit { putBoolean("externalRun", value) }
+    }
+
     /** Предохранитель массового удаления: включён и порог числа удаляемых файлов. */
     fun deleteGuard(context: Context): Boolean = prefs(context).getBoolean("deleteGuard", true)
 

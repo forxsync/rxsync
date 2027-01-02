@@ -38,8 +38,7 @@ class MainProfileMenu(
         cloneAllowed = p.linkLeaderId.isEmpty(),
         hasRestore = RestoreRunner.candidates(p).isNotEmpty(),
         active = p.active,
-        hasTrash = MainRules.hasTrash(p.direction, p.access),
-        canPreview = !p.encrypt
+        hasTrash = MainRules.hasTrash(p.direction, p.access)
     ).map {
         when (it) {
             MainRules.Item.CLONE -> R.string.menu_clone

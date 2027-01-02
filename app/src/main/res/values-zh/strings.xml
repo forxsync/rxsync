@@ -189,7 +189,9 @@
     <string name="cond_err_data_saver">已开启流量节省模式：「流量节省模式下不运行」设置已禁用同步。</string>
     <string name="cond_err_metered">当前网络按流量计费：「流量节省模式下不运行」设置已禁用同步。</string>
     <string name="settings_external_title">外部启动</string>
-    <string name="settings_external_note">从其他应用和系统工具启动配置文件：快捷方式 —— 长按应用图标；磁贴 —— 在快捷设置中；Intent（Tasker 等）—— 动作 org.rxsync.app.action.RUN，附带 profile 字段（配置文件名或代码）或 batch=true（全部配置文件）。</string>
+    <string name="settings_external_allow">允许外部启动</string>
+    <string name="settings_external_allow_note">来自其他应用的广播请求（Tasker 等）。风险：设备上的任何应用都能启动同步；这种启动不会弹出大批删除保护的确认 —— 要删除的文件超过阈值时，启动会被取消并记入日志。</string>
+    <string name="settings_external_note">从其他应用和系统工具启动配置文件：快捷方式 —— 长按应用图标；磁贴 —— 在快捷设置中；Intent（Tasker 等）—— 动作 org.rxsync.app.action.RUN，附带 profile 字段（配置文件名或代码）或 batch=true（全部配置文件）。快捷方式和磁贴始终可用；广播 Intent —— 仅当上方复选框开启时。</string>
     <string name="settings_tile_action">快捷设置磁贴：运行什么</string>
     <string name="settings_tile_note">需要手动把「Rxsync」磁贴添加到快捷设置面板：它会出现在磁贴列表中。</string>
     <string name="tile_all">全部配置文件</string>
@@ -200,7 +202,7 @@
     <string name="tip_set_charge_only_text" tools:ignore="TypographyDashes">如果开启，仅在手机充电时（连接充电器或无线充电器）才启动同步。\n\n该限制适用于所有配置文件和所有启动方式：手动、批量、定时、快捷方式、磁贴及外部 Intent。手动或批量运行时，Rxsync 会显示原因消息并且不启动任何任务；定时运行时该配置文件会被跳过，并在其日志中添加一行「已跳过。…」。\n\n如果关闭（默认），不检查充电。\n\n旁边还可以设置最低电量——「电量不低于以下百分比时运行」。</string>
     <string name="tip_set_battery_min_text" tools:ignore="TypographyDashes">最低电量百分比：只有当电量不低于所设值时才会启动同步。0（默认）—— 不检查。\n\n该限制适用于所有启动方式：手动、批量、定时、快捷方式、磁贴及外部 Intent。\n\n电量在启动时从系统电池信息读取。如果系统未提供电量，则跳过检查，不阻止运行。\n\n取值为 0 到 100；空白或无效的值会恢复为已保存的值。</string>
     <string name="tip_set_data_saver_text" tools:ignore="TypographyDashes">如果开启，当系统开启流量节省模式或手机处于按流量计费的网络（移动网络或在系统中标记为计费的 Wi-Fi 网络）时不启动同步。\n\n该限制适用于所有启动方式：手动、批量、定时、快捷方式、磁贴及外部 Intent。\n\n如果关闭（默认），不检查流量节省。</string>
-    <string name="tip_set_tile_text" tools:ignore="TypographyDashes">快捷设置中的 Rxsync 磁贴运行什么：全部配置文件（与顶部「▶」按钮相同）或一个选定的配置文件。\n\n磁贴需要手动添加：打开快捷设置面板，然后「编辑」（铅笔图标），把「Rxsync」磁贴拖入面板。具体菜单名称可能因机型而异。\n\n磁贴上显示所选配置文件的名字或「全部配置文件」（Android 10 及更高版本）。\n\n从磁贴启动同样遵守通用设置：配置文件是否启用，以及网络、充电和流量节省的限制。\n\n也可以通过其他应用（Tasker 等）以广播 Intent 启动 Rxsync：动作为 org.rxsync.app.action.RUN，附带 profile 字段（配置文件名或代码）或 batch=true（全部配置文件）；还可以通过长按应用图标出现的快捷方式启动。\n\n发送广播 Intent 时请务必指定包名 org.rxsync.app——否则 Android 8 及更高版本不会把它送达后台运行的应用。</string>
+    <string name="tip_set_tile_text" tools:ignore="TypographyDashes">快捷设置中的 Rxsync 磁贴运行什么：全部配置文件（与顶部「▶」按钮相同）或一个选定的配置文件。\n\n磁贴需要手动添加：打开快捷设置面板，然后「编辑」（铅笔图标），把「Rxsync」磁贴拖入面板。具体菜单名称可能因机型而异。\n\n磁贴上显示所选配置文件的名字或「全部配置文件」（Android 10 及更高版本）。\n\n从磁贴启动同样遵守通用设置：配置文件是否启用，以及网络、充电和流量节省的限制。\n\n也可以通过其他应用（Tasker 等）以广播 Intent 启动 Rxsync：动作为 org.rxsync.app.action.RUN，附带 profile 字段（配置文件名或代码）或 batch=true（全部配置文件）—— 仅当设置中开启「允许外部启动」复选框时；还可以通过长按应用图标出现的快捷方式启动。\n\n发送广播 Intent 时请务必指定包名 org.rxsync.app——否则 Android 8 及更高版本不会把它送达后台运行的应用。</string>
     <string name="tip_edit_direction_text">文件夹从何处复制到何处。\n\n• 「从设备到服务器」——源在手机上，目标在服务器上。\n• 「从服务器到设备」——源在服务器上，目标在手机上。\n• 「仅在设备上」——两端都在手机上，不需要服务器。\n\n每个方向和网络各自保存设置：可以为局域网和互联网分别配置配置文件，并在两者之间切换。\n\n关联（中转）配置文件只有「从设备到服务器」和「仅在设备上」两个方向：它的源始终是主配置文件的目标。</string>
     <string name="tip_edit_direction_title">同步方向</string>
     <string name="tip_label_access_text">Rxsync 如何浏览服务器上的文件夹以选择源和目标。\n\n• 「FTP」——不加密的普通 FTP。只适合家庭或可信的局域网。\n• 「FTPS」——加密的 FTP（AUTH TLS）。首次连接时 Rxsync 会显示服务器证书指纹并询问是否信任；指纹在配置文件的「服务器证书（FTPS）」区块中显示并可重置；访问类型选择框下方显示上次连接的 TLS 版本：TLS 1.2/1.3 为绿色，TLS 1.0/1.1 会以警告标出。对于使用 TLS 1.0/1.1 的旧服务器有「兼容模式（仅使用过时的 TLS 1.1/1.0）」复选框：不勾选时只提供 TLS 1.3/1.2。\n• 「SFTP」——通过 SSH 浏览。以上方式中最安全，推荐用于互联网上的服务器。浏览窗口打开期间，SSH 连接和 SFTP 通道保持打开：切换文件夹不会重新连接。\n• 「Rsync（守护进程）」——通过 rsync 守护进程浏览：顶部是模块列表，模块内是文件夹和文件。浏览仅供查看：没有标记、文件操作和回收站；「新建文件夹」在模块允许写入（read only = no）时创建文件夹，否则守护进程会拒绝。要让同步时的误删除可以撤销，请在 rsync 附加选项中启用「备份文件夹」选项。没有持续连接：每次切换都是一次独立的列表请求，无需握手。此时同步协议就是 rsync 守护进程，守护进程设置和 rsync 附加选项紧接在访问类型下方——位于选择来源与目标之前。\n• 「SMB」——Windows 和 Samba 共享（SMB2/3），仅限本地网络：文件夹浏览和文件操作。仅支持 SMB1 的旧 NAS 无法使用。服务器支持时自动启用加密；来宾登录（登录名留空）不加密。访问类型下方会显示 SMB 版本和加密算法：加密时为绿色，未加密时为橙色。同步本身不走 SMB——仍使用下方设置中的协议。\n\n浏览仅用于选择文件夹和路径。同步本身使用下面设置中的协议；访问类型为「Rsync（守护进程）」时不选择协议。</string>
@@ -482,7 +484,6 @@
     <string name="menu_preview">预览</string>
     <string name="preview_title">预览</string>
     <string name="preview_done">预览完成</string>
-    <string name="preview_enc_unavailable">加密运行不支持预览</string>
     <string name="preview_no_changes">数据未更改。</string>
     <string name="preview_bytes">大小：%1$s</string>
     <string name="preview_run">运行</string>
@@ -493,8 +494,10 @@
     <string name="main_checking_delete">正在检查删除…</string>
     <string name="settings_delete_guard">大量删除保护</string>
     <string name="settings_delete_guard_count">每次运行最多删除的文件数</string>
-    <string name="settings_delete_guard_note">带删除多余文件的运行之前，应用会先试运行；如果要删除的文件数超过指定值，应用会请求确认。0 —— 不检查阈值。</string>
-    <string name="tip_set_delete_guard_text">每次带删除多余文件的运行之前，应用先试运行：rsync 只报告它会删除目标中的多少个文件。如果该数量超过阈值，运行会停止并请求确认。保护不适用于加密配置文件或没有删除多余文件的配置文件。它只针对从主屏幕启动的运行；定时运行和批量运行不会询问。</string>
+    <string name="settings_delete_guard_note">带删除多余文件的运行之前，应用会先试运行；如果要删除的文件数超过指定值，应用会请求确认。0 —— 不检查阈值。通过 Intent 进行的启动超过阈值时，运行会被取消并记入日志。</string>
+    <string name="tip_set_delete_guard_text">每次带删除多余文件的运行之前，应用先试运行：rsync 只报告它会删除目标中的多少个文件。如果该数量超过阈值，运行会停止并请求确认。保护不适用于加密配置文件或没有删除多余文件的配置文件。确认只会在从主屏幕或快捷方式启动时询问；通过 Intent 的外部启动超过阈值时，运行会被取消，原因记入配置文件日志；定时运行、磁贴和批量运行不使用保护。</string>
+    <string name="ext_guard_note">外部启动已取消：大量删除保护 —— 要删除的文件：%1$d（阈值 %2$d）。</string>
+    <string name="tip_set_external_text" tools:ignore="TypographyDashes">开启后，其他应用可以通过携带动作 org.rxsync.app.action.RUN 的广播请求启动同步（Tasker 等）。关闭时（默认），此类请求会被忽略。\n\n风险：请求可来自设备上的任何应用 —— 它可以启动任意活动的配置文件或一次启动全部配置文件。启动在后台进行，不会打开 Rxsync 窗口。\n\n运行条件（充电、电量、流量节省、Wi-Fi）同样适用于外部启动。\n\n外部启动时大批删除保护不会请求确认：启动前应用会先试运行，如果要删除的文件超过阈值，启动会被取消，并在配置文件日志中添加带原因的「已跳过」一行。\n\n长按应用图标的快捷方式和快捷设置磁贴不受此复选框影响。发送广播请求时务必指定包名 org.rxsync.app —— 否则 Android 8 及更新版本不会在后台把它送达应用。</string>
     <string name="menu_clone">克隆配置文件</string>
     <string name="menu_deactivate">停用配置文件</string>
     <string name="menu_delete">删除配置文件</string>
@@ -1047,6 +1050,7 @@
     <string name="trash_log_restore">从回收站恢复：%1$s</string>
     <string name="trash_log_expire">回收站：已删除过期对象：%1$d</string>
     <string name="trash_log_old_cleared">原文件夹中的回收站已清空：对象数 %1$d</string>
+    <string name="trash_log_old_fail">旧回收站未清除：%1$s</string>
     <string name="trash_log_warn">回收站超过 1 GB：%1$s</string>
     <string name="trash_log_clear_fail">回收站未清空：服务器不可用</string>
     <string name="trash_profile_cleared">回收站已清空（对象：%1$d，%2$s）</string>

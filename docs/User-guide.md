@@ -575,14 +575,20 @@ changes. For a non-encrypted profile rsync reports how many files it would trans
 many it would delete and the size; the window shows the plan — the lines "To transfer: N
 files", "To delete: N files" and "Size: …" (if there is nothing to transfer or delete,
 "No data was changed.") — with the buttons "Run" and "Close". The preview writes its own
-log and does not overwrite the log of the last run. For
-an encrypted profile the preview is not available (a message is shown).
+log and does not overwrite the log of the last run. For an encrypted profile the plan is
+calculated from the archive working index on the device: how many files will be encrypted
+and the size, how many entries will be removed from the archive; the file contents are not
+read and nothing is sent to the server. The number of deletions may differ from a run if
+the index on the device is not there yet or «Delete unencrypted transit data» is on.
 
 **Mass deletion guard** — for a profile with `--delete` (not encrypted) a run from the main
 screen first makes a trial run. If more files would be deleted than set in the settings
 (50 by default), the app stops and asks for confirmation ("Many files to delete", the number
-of files and the threshold); "Continue" starts the sync. The guard does not apply in a batch
-or to a scheduled run.
+of files and the threshold); "Continue" starts the sync. Confirmation is asked on runs
+started from the main screen and from a shortcut. In a batch, from the tile and on a
+scheduled run the guard does not apply. On an external Intent launch above the threshold
+the run is cancelled and the profile log gets "External launch cancelled: mass deletion
+guard — files to delete: N (threshold M).".
 
 ## 6. Running, stopping and batch
 
@@ -624,10 +630,14 @@ or to a scheduled run.
   and later) the name of the selected profile or "All profiles" is shown.
 - **Intent (Tasker and similar)** — a broadcast Intent with action `org.rxsync.app.action.RUN`;
   the package `org.rxsync.app` (or the class `org.rxsync.app.sync.RunReceiver`) must be set,
-  otherwise Android 8 and later does not deliver the broadcast to a background app. Extra
-  fields: `profile` — profile code or name (a string), or `batch` — `true` (all active
-  profiles, like the "▶" button in the header). The run goes in the background, the app need
-  not open; the result comes as a notification. If Android does not allow the receiver to
+  otherwise Android 8 and later does not deliver the broadcast to a background app. It is
+  accepted only when the «Allow external launch» checkbox is on in the settings (off by
+  default — then requests are ignored). Risk: the request is accepted from any app on the
+  device, and it can start synchronization. The mass deletion guard does not ask here: if
+  more than the threshold would be deleted, the run is cancelled and the profile log gets a
+  line. Extra fields: `profile` — profile code or name (a string), or `batch` — `true` (all
+  active profiles, like the "▶" button in the header). The run goes in the background, the
+  app need not open; the result comes as a notification. If Android does not allow the receiver to
   start the service (Android 12 and later, the app is closed), the run is retried a second
   later by an alarm — this needs the "Alarms & reminders" (exact alarms) permission, as for
   the schedule; it can be granted in the app's system settings. Without it the profile log
@@ -969,7 +979,9 @@ update, a time or time zone change the schedule is recalculated.
 **"Mass deletion guard"** (on) — before a run from the main screen for a profile with
 `--delete` (not encrypted) the app makes a trial run and asks for confirmation if more files
 would be deleted than set in "Delete no more than this many files per run" (50 by default;
-0 — do not check the threshold). A batch and a scheduled run go without a question.
+0 — do not check the threshold). A batch, the tile and a scheduled run go without a
+question; on an external Intent launch above the threshold the run is cancelled and
+recorded in the log.
 
 **"Trash retention, days"** (1) — how many days to keep objects deleted to the
 trash: 1 to 30. Expired objects (and the leftovers of the old trash in the root) are deleted
@@ -1027,6 +1039,11 @@ Rxsync can be launched not only from the main screen: shortcuts by a long press 
 icon, the tile in Quick Settings and a broadcast Intent from other apps — see section 6,
 "External launch: shortcuts, tile and Intent". All launch limits (profile activity, Wi-Fi
 and networks, charging, Data Saver) apply here as well.
+
+**"Allow external launch"** (off) — accept a broadcast Intent from other apps (Tasker and
+similar). Shortcuts and the tile work regardless of this checkbox. Risk: any app on the
+device can start synchronization; such a launch does not ask for the mass deletion guard
+confirmation — above the threshold it is cancelled and recorded in the log.
 
 **"Quick Settings tile: what to run"** — a list: "All profiles" or one of the active
 configured profiles. The chosen action is run by the "Rxsync" tile in the Quick Settings
